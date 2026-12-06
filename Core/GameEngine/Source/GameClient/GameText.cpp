@@ -1172,6 +1172,13 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 			}
 		}
 
+		if ( listCount >= m_mapTextCount )
+		{
+			DEBUG_CRASH ( ("Map string file has more labels than its counted size of %d", m_mapTextCount ));
+			ok = FALSE;
+			break;
+		}
+
 		m_mapStringInfo[listCount].label = m_buffer;
 		len = strlen ( m_buffer );
 
@@ -1204,7 +1211,7 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 				if ( readString )
 				{
 					// only one string per label allowed
-						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", m_stringInfo[listCount].label.str()));
+						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", m_mapStringInfo[listCount].label.str()));
 				}
 				else
 				{
