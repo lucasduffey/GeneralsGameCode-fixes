@@ -1090,6 +1090,11 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 					break;
 				}
 			}
+			if (texClass->firstTile < 0 || texClass->firstTile > NUM_SOURCE_TILES - width*width) {
+				DEBUG_CRASH(("Texture class tiles %d to %d are outside the tile array.", texClass->firstTile, texClass->firstTile + width*width));
+				theFile->close();
+				throw ERROR_CORRUPT_FILE_FORMAT;
+			}
 			WorldHeightMap::readTiles(pStr, tileData+texClass->firstTile, width);
 		}
 		theFile->close();
@@ -1208,9 +1213,15 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 	} else {
 		m_numCliffInfo = 1;	// cliffInfo[0] is the default info.
 	}
+	if (m_numBlendedTiles < 0 || m_numBlendedTiles > NUM_BLEND_TILES || m_numCliffInfo < 0 || m_numCliffInfo > NUM_CLIFF_INFO) {
+		throw ERROR_CORRUPT_FILE_FORMAT;
+	}
 // --> file loading here
 	m_numTextureClasses	= file.readInt();
 	DEBUG_ASSERTCRASH(m_numTextureClasses>0 && m_numTextureClasses<200, ("Unlikely m_numTextureClasses."));
+	if (m_numTextureClasses < 0 || m_numTextureClasses > NUM_TEXTURE_CLASSES) {
+		throw ERROR_CORRUPT_FILE_FORMAT;
+	}
 	for (i=0; i<m_numTextureClasses; i++) {
 		m_textureClasses[i].globalTextureClass = -1;
 		m_textureClasses[i].firstTile = file.readInt();
@@ -1229,6 +1240,9 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 	if (info->version >= K_BLEND_TILE_VERSION_4) {
 		m_numEdgeTiles	= file.readInt();
 		m_numEdgeTextureClasses	= file.readInt();
+		if (m_numEdgeTextureClasses < 0 || m_numEdgeTextureClasses > NUM_TEXTURE_CLASSES) {
+			throw ERROR_CORRUPT_FILE_FORMAT;
+		}
 		for (i=0; i<m_numEdgeTextureClasses; i++) {
 			m_edgeTextureClasses[i].globalTextureClass = -1;
 			m_edgeTextureClasses[i].firstTile = file.readInt();
