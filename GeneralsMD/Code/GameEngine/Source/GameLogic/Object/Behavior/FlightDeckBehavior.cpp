@@ -83,13 +83,25 @@ void FlightDeckBehaviorModuleData::parseRunwayStrip( INI* ini, void *instance, v
 }
 
 //-------------------------------------------------------------------------------------------------
+static void parseNumRunways( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
+{
+	Int numRunways = INI::scanInt( ini->getNextToken() );
+	if( numRunways < 0 || numRunways > MAX_RUNWAYS )
+	{
+		DEBUG_CRASH(( "NumRunways %d is out of range, max is %d", numRunways, MAX_RUNWAYS ));
+		throw INI_INVALID_DATA;
+	}
+	*(Int *)store = numRunways;
+}
+
+//-------------------------------------------------------------------------------------------------
 void FlightDeckBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	AIUpdateModuleData::buildFieldParse(p);
 
 	static const FieldParse dataFieldParse[] =
 	{
-		{ "NumRunways",							INI::parseInt,										nullptr, offsetof( FlightDeckBehaviorModuleData, m_numCols ) },
+		{ "NumRunways",							parseNumRunways,									nullptr, offsetof( FlightDeckBehaviorModuleData, m_numCols ) },
 		{ "NumSpacesPerRunway",			INI::parseInt,										nullptr, offsetof( FlightDeckBehaviorModuleData, m_numRows ) },
 
 		{ "Runway1Spaces",					INI::parseAsciiStringVector,			nullptr, offsetof( FlightDeckBehaviorModuleData, m_runwayInfo[ 0 ].m_spacesBoneNames ) },
