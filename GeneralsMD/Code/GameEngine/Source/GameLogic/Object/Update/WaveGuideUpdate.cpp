@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/GameState.h"
 #include "Common/Radar.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -912,6 +913,13 @@ void WaveGuideUpdate::xfer( Xfer *xfer )
 
 	// shape point count
 	xfer->xferInt( &m_shapePointCount );
+	if( m_shapePointCount < 0 || m_shapePointCount > MAX_WAVEGUIDE_SHAPE_POINTS )
+	{
+
+		DEBUG_CRASH(( "WaveGuideUpdate::xfer - Invalid shape point count %d", m_shapePointCount ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// splash sound frame
 	xfer->xferUnsignedInt( &m_splashSoundFrame );

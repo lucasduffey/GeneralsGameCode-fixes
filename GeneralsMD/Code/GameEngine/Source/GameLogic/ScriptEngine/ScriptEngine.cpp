@@ -8957,6 +8957,13 @@ void ScriptEngine::xfer( Xfer *xfer )
 
 	// num counters
 	xfer->xferInt( &m_numCounters );
+	if( m_numCounters != countersSize )
+	{
+
+		DEBUG_CRASH(( "ScriptEngine::xfer - Counter count %d does not match %d saved counters", m_numCounters, countersSize ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// flags
 	UnsignedShort flagsSize = m_numFlags;
@@ -8981,6 +8988,13 @@ void ScriptEngine::xfer( Xfer *xfer )
 
 	// num flags
 	xfer->xferInt( &m_numFlags );
+	if( m_numFlags != flagsSize )
+	{
+
+		DEBUG_CRASH(( "ScriptEngine::xfer - Flag count %d does not match %d saved flags", m_numFlags, flagsSize ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// attack priority info
 	UnsignedShort attackPriorityInfoSize = m_numAttackInfo;
@@ -9002,6 +9016,13 @@ void ScriptEngine::xfer( Xfer *xfer )
 
 	// num attack info
 	xfer->xferInt( &m_numAttackInfo );
+	if( m_numAttackInfo != attackPriorityInfoSize )
+	{
+
+		DEBUG_CRASH(( "ScriptEngine::xfer - Attack info count %d does not match %d saved entries", m_numAttackInfo, attackPriorityInfoSize ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// end game timers
 	xfer->xferInt( &m_endGameTimer );

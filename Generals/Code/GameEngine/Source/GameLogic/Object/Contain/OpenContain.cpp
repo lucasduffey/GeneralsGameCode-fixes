@@ -943,7 +943,7 @@ void OpenContain::exitObjectViaDoor( Object *exitObj, ExitDoorType exitDoor )
 		Coord3D endPosition;
 		if( numberExits > 1 )
 		{
-			char suffix[8];
+			char suffix[12];
 			itoa(m_whichExitPath, suffix, 10);
 			if( m_whichExitPath < 10 )
 			{
@@ -1062,7 +1062,7 @@ void OpenContain::exitObjectInAHurry( Object *exitObj )
 		Coord3D endPosition;
 		if( numberExits > 1 )
 		{
-			char suffix[8];
+			char suffix[12];
 			itoa(m_whichExitPath, suffix, 10);
 			if( m_whichExitPath < 10 )
 			{
@@ -1660,6 +1660,13 @@ void OpenContain::xfer( Xfer *xfer )
 
 	// fire point size
 	xfer->xferInt( &m_firePointSize );
+	if( m_firePointNext < 0 || m_firePointNext >= MAX_FIRE_POINTS || m_firePointSize < 0 || m_firePointSize > MAX_FIRE_POINTS )
+	{
+
+		DEBUG_CRASH(( "OpenContain::xfer - Invalid fire point index %d or count %d", m_firePointNext, m_firePointSize ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// no fire points in art
 	xfer->xferBool( &m_noFirePointsInArt );

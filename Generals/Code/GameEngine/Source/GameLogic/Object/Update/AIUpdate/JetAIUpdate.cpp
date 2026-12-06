@@ -29,6 +29,7 @@
 #define DEFINE_LOCOMOTORSET_NAMES
 
 #include "Common/ActionManager.h"
+#include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/MiscAudio.h"
 #include "Common/ThingFactory.h"
@@ -777,6 +778,13 @@ protected:
 		xfer->xferCoord3D(&m_path[0]);
 		xfer->xferCoord3D(&m_path[1]);
 		xfer->xferInt(&m_index);
+		if( m_index < 0 || m_index >= 2 )
+		{
+
+			DEBUG_CRASH(( "HeliTakeoffOrLandingState::xfer - Invalid path index %d", m_index ));
+			throw SC_INVALID_DATA;
+
+		}
 		xfer->xferCoord3D(&m_parkingLoc);
 		xfer->xferReal(&m_parkingOrientation);
 	}

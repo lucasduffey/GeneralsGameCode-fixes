@@ -3172,6 +3172,13 @@ void AIPlayer::xfer( Xfer *xfer )
 	xfer->xferUser( m_structuresToRepair, sizeof( ObjectID ) * MAX_STRUCTURES_TO_REPAIR );
 	xfer->xferObjectID( &m_repairDozer );
 	xfer->xferInt( &m_structuresInQueue );
+	if( m_structuresInQueue < 0 || m_structuresInQueue > MAX_STRUCTURES_TO_REPAIR )
+	{
+
+		DEBUG_CRASH(( "AIPlayer::xfer - Invalid repair queue count %d", m_structuresInQueue ));
+		throw SC_INVALID_DATA;
+
+	}
 	xfer->xferBool( &m_dozerQueuedForRepair );
 	xfer->xferBool( &m_dozerIsRepairing );
 	xfer->xferInt( &m_bridgeTimer );
