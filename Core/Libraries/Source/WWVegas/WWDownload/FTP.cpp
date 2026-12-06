@@ -662,7 +662,9 @@ HRESULT  Cftp::FindFile( LPCSTR szRemoteFileName, int * piSize )
 	static char listline[ 256 ] = {0};
 
 	int i, iReply;
-	char ext[ 10 ];
+	char dir[ _MAX_PATH ];
+	char fname[ _MAX_PATH ];
+	char ext[ _MAX_PATH ];
 
 	if (m_findStart==0)
       m_findStart=time(nullptr);
@@ -675,10 +677,21 @@ HRESULT  Cftp::FindFile( LPCSTR szRemoteFileName, int * piSize )
 	}
 
 	//strcpy(m_szRemoteFilePath, "/");  // start at home
-	_splitpath( szRemoteFileName, nullptr, m_szRemoteFilePath+strlen(m_szRemoteFilePath),
-		m_szRemoteFileName, ext );
+	if( strlen( szRemoteFileName ) >= _MAX_PATH )
+	{
+		m_findStart=0;
+		return( FTP_FAILED );
+	}
 
-	strlcat(m_szRemoteFileName, ext, ARRAY_SIZE(m_szRemoteFileName));
+	_splitpath( szRemoteFileName, nullptr, dir, fname, ext );
+
+	if( strlcpy( m_szRemoteFilePath, dir, ARRAY_SIZE(m_szRemoteFilePath) ) >= ARRAY_SIZE(m_szRemoteFilePath)
+		|| strlcpy( m_szRemoteFileName, fname, ARRAY_SIZE(m_szRemoteFileName) ) >= ARRAY_SIZE(m_szRemoteFileName)
+		|| strlcat( m_szRemoteFileName, ext, ARRAY_SIZE(m_szRemoteFileName) ) >= ARRAY_SIZE(m_szRemoteFileName) )
+	{
+		m_findStart=0;
+		return( FTP_FAILED );
+	}
 
 	for( i = 0; i < (int)strlen( m_szRemoteFilePath ); i++ )
 	{
