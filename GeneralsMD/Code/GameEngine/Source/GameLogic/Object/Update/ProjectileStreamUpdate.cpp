@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/GameState.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -239,6 +240,13 @@ void ProjectileStreamUpdate::xfer( Xfer *xfer )
 
 	// first valid index
 	xfer->xferInt( &m_firstValidIndex );
+	if( m_nextFreeIndex < 0 || m_nextFreeIndex >= MAX_PROJECTILE_STREAM || m_firstValidIndex < 0 || m_firstValidIndex >= MAX_PROJECTILE_STREAM )
+	{
+
+		DEBUG_CRASH(( "ProjectileStreamUpdate::xfer - Invalid stream indices %d and %d", m_nextFreeIndex, m_firstValidIndex ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// owning object
 	xfer->xferObjectID( &m_owningObject );

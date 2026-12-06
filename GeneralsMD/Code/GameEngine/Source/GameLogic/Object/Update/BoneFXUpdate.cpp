@@ -635,6 +635,13 @@ void BoneFXUpdate::xfer( Xfer *xfer )
 
 	// current body state
 	xfer->xferUser( &m_curBodyState, sizeof( BodyDamageType ) );
+	if( m_curBodyState < 0 || m_curBodyState >= BODYDAMAGETYPE_COUNT )
+	{
+
+		DEBUG_CRASH(( "BoneFXUpdate::xfer - Invalid body state %d", m_curBodyState ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// bones resolved
 	xfer->xferUser( m_bonesResolved, sizeof( Bool ) * BODYDAMAGETYPE_COUNT );

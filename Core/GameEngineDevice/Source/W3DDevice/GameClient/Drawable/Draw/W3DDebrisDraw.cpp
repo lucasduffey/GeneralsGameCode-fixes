@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 
 #include "Common/FileSystem.h"	// this is only here to pull in LOAD_TEST_ASSETS
+#include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -313,6 +314,13 @@ void W3DDebrisDraw::xfer( Xfer *xfer )
 
 	// state
 	xfer->xferInt( &m_state );
+	if( m_state < 0 || m_state >= STATECOUNT )
+	{
+
+		DEBUG_CRASH(( "W3DDebrisDraw::xfer - Invalid state %d", m_state ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// frames
 	xfer->xferInt( &m_frames );

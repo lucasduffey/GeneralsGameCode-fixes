@@ -1434,6 +1434,13 @@ void Radar::xfer( Xfer *xfer )
 
 	// last event index
 	xfer->xferInt( &m_lastRadarEvent );
+	if( m_nextFreeRadarEvent < 0 || m_nextFreeRadarEvent >= MAX_RADAR_EVENTS || m_lastRadarEvent < -1 || m_lastRadarEvent >= MAX_RADAR_EVENTS )
+	{
+
+		DEBUG_CRASH(( "Radar::xfer - Invalid radar event indices %d and %d", m_nextFreeRadarEvent, m_lastRadarEvent ));
+		throw SC_INVALID_DATA;
+
+	}
 
 }
 
