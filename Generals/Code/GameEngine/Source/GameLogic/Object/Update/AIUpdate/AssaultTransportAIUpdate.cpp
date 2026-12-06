@@ -30,6 +30,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/GameState.h"
 #include "Common/Player.h"
 #include "Common/ThingFactory.h"
 #include "GameClient/Drawable.h"
@@ -509,6 +510,13 @@ void AssaultTransportAIUpdate::xfer( Xfer *xfer )
 	AIUpdateInterface::xfer(xfer);
 
 	xfer->xferInt( &m_currentMembers );
+	if( m_currentMembers < 0 || m_currentMembers > MAX_TRANSPORT_SLOTS )
+	{
+
+		DEBUG_CRASH(( "AssaultTransportAIUpdate::xfer - Invalid member count %d, max is %d", m_currentMembers, MAX_TRANSPORT_SLOTS ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	for( int i = 0; i < m_currentMembers; i++ )
 	{
