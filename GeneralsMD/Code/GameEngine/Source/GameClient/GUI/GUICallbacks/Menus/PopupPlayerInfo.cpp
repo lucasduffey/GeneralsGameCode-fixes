@@ -827,12 +827,8 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		weHaveStats = TRUE;
 	}
 
-	Int currentRank = 0;
 	Int rankPoints = CalculateRank(stats);
-	Int i = 0;
-	while( rankPoints >= TheRankPointValues->m_ranks[i + 1])
-		++i;
-	currentRank = i;
+	Int currentRank = TheRankPointValues->getRankForPoints(rankPoints);
 
 	PerGeneralMap::iterator it;
 	Int numWins = 0;
