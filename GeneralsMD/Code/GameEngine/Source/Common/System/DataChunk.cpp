@@ -65,7 +65,7 @@ Bool CachedFileInputStream::open(AsciiString path)
 	{
 		//DEBUG_LOG(("CachedFileInputStream::open() - file %s is uncompressed at %d bytes!", path.str(), m_size));
 	}
-	else
+	else if (CompressionManager::getUncompressedSize(m_buffer, m_size) > 0) // TheSuperHackers @bugfix lucasduffey 06/12/2026 Skip a negative or zero size.
 	{
 		Int uncompLen = CompressionManager::getUncompressedSize(m_buffer, m_size);
 		//DEBUG_LOG(("CachedFileInputStream::open() - file %s is compressed!  It should go from %d to %d", path.str(),

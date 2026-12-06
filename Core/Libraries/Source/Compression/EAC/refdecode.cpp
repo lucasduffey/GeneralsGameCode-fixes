@@ -182,5 +182,125 @@ int GCALL REF_decode(void *dest, const void *compresseddata, int *compressedsize
     return(ulen);
 }
 
+// TheSuperHackers @bugfix lucasduffey 06/12/2026 Decode RefPack data without reading or writing past the given buffers.
+// Returns the uncompressed size, or 0 if the data is invalid or does not fit in dest.
+int GCALL REF_decode_bounded(void *dest, int destsize, const void *compresseddata, int compressedsize)
+{
+    const unsigned char *s;
+    const unsigned char *send;
+    const unsigned char *ref;
+    unsigned char *d;
+    unsigned char *dstart;
+    unsigned char *dend;
+    unsigned int  first;
+    unsigned int  second;
+    unsigned int  third;
+    unsigned int  forth;
+    unsigned int  run;
+    unsigned int  refrun;
+    unsigned int  dist;
+    unsigned int  type;
+    unsigned int  ulen;
+    int           sizebytes;
+    int           i;
+    bool          eof;
+
+    if (!dest || !compresseddata || destsize < 0 || compressedsize < 2)
+        return 0;
+
+    s = (const unsigned char *) compresseddata;
+    send = s + compressedsize;
+    d = (unsigned char *) dest;
+    dstart = d;
+
+    type = *s++;
+    type = (type<<8) + *s++;
+
+    sizebytes = (type&0x8000) ? 4 : 3;
+    if (type&0x100)                               /* skip ulen */
+    {
+        if (send-s < sizebytes)
+            return 0;
+        s += sizebytes;
+    }
+    if (send-s < sizebytes)
+        return 0;
+    ulen = 0;
+    for (i=0; i<sizebytes; ++i)
+        ulen = (ulen<<8) + *s++;
+
+    if (ulen > (unsigned int)destsize)
+        return 0;
+    dend = dstart + ulen;
+
+    for (;;)
+    {
+        if (s >= send)
+            return 0;
+        first = *s++;
+        if (!(first&0x80))          /* short form */
+        {
+            if (send-s < 1)
+                return 0;
+            second = *s++;
+            run = first&3;
+            dist = ((first&0x60)<<3) + second;
+            refrun = ((first&0x1c)>>2)+3;
+        }
+        else if (!(first&0x40))     /* int form */
+        {
+            if (send-s < 2)
+                return 0;
+            second = *s++;
+            third = *s++;
+            run = second>>6;
+            dist = ((second&0x3f)<<8) + third;
+            refrun = (first&0x3f)+4;
+        }
+        else if (!(first&0x20))     /* very int form */
+        {
+            if (send-s < 3)
+                return 0;
+            second = *s++;
+            third = *s++;
+            forth = *s++;
+            run = first&3;
+            dist = ((first&0x10)>>4<<16) + (second<<8) + third;
+            refrun = ((first&0x0c)>>2<<8) + forth + 5;
+        }
+        else
+        {
+            run = ((first&0x1f)<<2)+4;  /* literal */
+            eof = (run>112);
+            if (eof)
+                run = first&3;          /* eof (+0..3 literal) */
+            if ((unsigned int)(send-s) < run || (unsigned int)(dend-d) < run)
+                return 0;
+            memcpy(d, s, run);
+            d += run;
+            s += run;
+            if (eof)
+                break;
+            continue;
+        }
+
+        if ((unsigned int)(send-s) < run || (unsigned int)(dend-d) < run)
+            return 0;
+        memcpy(d, s, run);
+        d += run;
+        s += run;
+
+        if (dist >= (unsigned int)(d-dstart) || (unsigned int)(dend-d) < refrun)
+            return 0;
+        ref = d-1-dist;
+        while (refrun--)
+            *d++ = *ref++;      /* may overlap, so copy one byte at a time */
+    }
+
+    if (d != dend)
+        return 0;
+    return (int)ulen;
+}
+
 #endif
 
