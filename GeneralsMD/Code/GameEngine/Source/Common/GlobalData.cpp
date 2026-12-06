@@ -1199,6 +1199,20 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	// parse the ini weapon definition
 	ini->initFromINI( TheWritableGlobalData, s_GlobalDataFieldParseTable );
 
+	// Buffers are sized from these values once at startup, so an override (a map's map.ini) must not change them.
+	if( ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES && TheWritableGlobalData->m_next )
+	{
+		const GlobalData *startup = TheWritableGlobalData->m_next;
+		TheWritableGlobalData->m_maxVisibleTranslucentObjects = startup->m_maxVisibleTranslucentObjects;
+		TheWritableGlobalData->m_maxVisibleOccluderObjects = startup->m_maxVisibleOccluderObjects;
+		TheWritableGlobalData->m_maxVisibleOccludeeObjects = startup->m_maxVisibleOccludeeObjects;
+		TheWritableGlobalData->m_maxVisibleNonOccluderOrOccludeeObjects = startup->m_maxVisibleNonOccluderOrOccludeeObjects;
+		TheWritableGlobalData->m_maxLineBuildObjects = startup->m_maxLineBuildObjects;
+		TheWritableGlobalData->m_networkFPSHistoryLength = startup->m_networkFPSHistoryLength;
+		TheWritableGlobalData->m_networkLatencyHistoryLength = startup->m_networkLatencyHistoryLength;
+		TheWritableGlobalData->m_networkCushionHistoryLength = startup->m_networkCushionHistoryLength;
+	}
+
 
 	// override INI values with user preferences
 	OptionPreferences optionPref;
