@@ -5224,6 +5224,13 @@ void Drawable::xfer( Xfer *xfer )
 			// icon index name
 			xfer->xferAsciiString( &iconIndexName );
 			iconIndex = drawableIconNameToIndex( iconIndexName.str() );
+			if( iconIndex < ICON_FIRST || iconIndex >= MAX_ICONS )
+			{
+
+				DEBUG_CRASH(( "Drawable::xfer - Unknown icon '%s'", iconIndexName.str() ));
+				throw SC_INVALID_DATA;
+
+			}
 
 			// keep till frame
 			xfer->xferUnsignedInt( &iconKeepFrame );

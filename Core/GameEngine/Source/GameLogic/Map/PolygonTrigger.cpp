@@ -29,6 +29,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/DataChunk.h"
+#include "Common/GameState.h"
 #include "Common/MapObject.h"
 #include "Common/MapReaderWriterInfo.h"
 #include "Common/Xfer.h"
@@ -544,6 +545,13 @@ void PolygonTrigger::xfer( Xfer *xfer )
 
 	// number of data points
 	xfer->xferInt( &m_numPoints );
+	if( m_numPoints < 0 || m_numPoints > m_sizePoints )
+	{
+
+		DEBUG_CRASH(( "PolygonTrigger::xfer - Invalid point count %d, max is %d", m_numPoints, m_sizePoints ));
+		throw SC_INVALID_DATA;
+
+	}
 
 	// xfer all data points
 	ICoord3D *point;
