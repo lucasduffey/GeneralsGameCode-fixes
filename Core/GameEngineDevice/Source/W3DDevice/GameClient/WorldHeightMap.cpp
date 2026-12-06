@@ -1560,9 +1560,10 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 	}
 
 	for (i=0; i<m_numBitmapTiles; i++) {
-		if (m_sourceTiles[i]) {
-			m_sourceTiles[i]->m_tileLocationInTexture.x = 0;
-			m_sourceTiles[i]->m_tileLocationInTexture.y = 0;
+		TileData *tile = getSourceTile(i);
+		if (tile) {
+			tile->m_tileLocationInTexture.x = 0;
+			tile->m_tileLocationInTexture.y = 0;
 		}
 	}
 
@@ -1610,20 +1611,22 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 					availableGrid[row+j][column+i] = false;
 					Int baseNdx = m_textureClasses[texClass].firstTile + i + j*width;
 					// In case we are just checking for room...
-					if (m_sourceTiles[baseNdx] == nullptr) continue;
+					TileData *tile = getSourceTile(baseNdx);
+					if (tile == nullptr) continue;
 					Int x = xOrigin + i*TILE_PIXEL_EXTENT;
 					Int y = yOrigin + (width-j-1)*TILE_PIXEL_EXTENT;
-					m_sourceTiles[baseNdx]->m_tileLocationInTexture.x = x;
-					m_sourceTiles[baseNdx]->m_tileLocationInTexture.y = y;
+					tile->m_tileLocationInTexture.x = x;
+					tile->m_tileLocationInTexture.y = y;
 				}
 			}
 		}
 	}
 
 	for (i=0; i<m_numBitmapTiles; i++) {
-		if (m_edgeTiles[i]) {
-			m_edgeTiles[i]->m_tileLocationInTexture.x = 0;
-			m_edgeTiles[i]->m_tileLocationInTexture.y = 0;
+		TileData *tile = getEdgeTile(i);
+		if (tile) {
+			tile->m_tileLocationInTexture.x = 0;
+			tile->m_tileLocationInTexture.y = 0;
 		}
 	}
 
@@ -1674,12 +1677,13 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 				availableGrid[row+j][column+i] = false;
 				Int baseNdx = m_edgeTextureClasses[texClass].firstTile + i + j*width;
 				// In case we are just checking for room...
-				if (m_edgeTiles[baseNdx] == nullptr) continue;
+				TileData *tile = getEdgeTile(baseNdx);
+				if (tile == nullptr) continue;
 				Int x = xOrigin + i*TILE_PIXEL_EXTENT;
 				Int y = yOrigin + (width-j-1)*TILE_PIXEL_EXTENT;
 				// Use negative offsets to differentiate between tiles & edges.
-				m_edgeTiles[baseNdx]->m_tileLocationInTexture.x = x;
-				m_edgeTiles[baseNdx]->m_tileLocationInTexture.y = y;
+				tile->m_tileLocationInTexture.x = x;
+				tile->m_tileLocationInTexture.y = y;
 			}
 		}
 	}
@@ -1691,13 +1695,13 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 */
 void WorldHeightMap::getUVForNdx(Int tileNdx, float *minU, float *minV, float *maxU, float*maxV)
 {
-	Short baseNdx = tileNdx>>2;
-	if (m_sourceTiles[baseNdx] == nullptr) {
+	TileData *tile = getSourceTile(tileNdx>>2);
+	if (tile == nullptr) {
 		// Missing texture.
 		*minU = *minV = *maxU = *maxV = 0.0f;
 		return;
 	}
-	ICoord2D pos = m_sourceTiles[baseNdx]->m_tileLocationInTexture;
+	ICoord2D pos = tile->m_tileLocationInTexture;
 	*minU = pos.x;
 	*minV = pos.y;
 	*maxU = *minU+TILE_PIXEL_EXTENT;
@@ -2633,10 +2637,7 @@ void WorldHeightMap::setupAlphaTiles()
 Bool  WorldHeightMap::getRawTileData(Short tileNdx, Int width,
 																				 UnsignedByte *buffer, Int bufLen)
 {
-	TileData *pSrc = nullptr;
-	if (tileNdx/4 < NUM_SOURCE_TILES) {
-		pSrc = m_sourceTiles[tileNdx/4];
-	}
+	TileData *pSrc = getSourceTile(tileNdx/4);
 	if (bufLen < (width*width*TILE_BYTES_PER_PIXEL)) {
 		return(false);
 	}
