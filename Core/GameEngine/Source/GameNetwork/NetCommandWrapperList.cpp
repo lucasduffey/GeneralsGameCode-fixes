@@ -30,6 +30,9 @@
 #include "GameNetwork/NetCommandWrapperList.h"
 #include "GameNetwork/NetPacket.h"
 
+// Largest command a wrapper may rebuild: the largest file transfer allowed (5 MB .map), plus room for the file command header.
+static const UnsignedInt MAX_WRAPPED_COMMAND_LENGTH = 5 * 1024 * 1024 + MAX_PACKET_SIZE;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ////// NetCommandWrapperListNode ///////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -180,6 +183,14 @@ void NetCommandWrapperList::processWrapper(NetCommandRef *ref) {
 	}
 
 	if (temp == nullptr) {
+		// The chunk count and total length come from the packet. Every chunk carries at least one byte.
+		const UnsignedInt numChunks = msg->getNumChunks();
+		const UnsignedInt totalDataLength = msg->getTotalDataLength();
+		if (numChunks == 0 || totalDataLength == 0 || numChunks > totalDataLength || totalDataLength > MAX_WRAPPED_COMMAND_LENGTH) {
+			DEBUG_CRASH(("Ignoring wrapper with %u chunks and a total length of %u", numChunks, totalDataLength));
+			return;
+		}
+
 		temp = newInstance(NetCommandWrapperListNode)(msg);
 		temp->m_next = m_list;
 		m_list = temp;
@@ -200,11 +211,15 @@ NetCommandList * NetCommandWrapperList::getReadyCommands()
 		next = temp->m_next;
 		if (temp->isComplete()) {
 			NetCommandRef *msg = NetPacket::ConstructNetCommandMsgFromRawData(temp->getRawData(), temp->getRawDataLength());
-			NetCommandRef *ret = retlist->addMessage(msg->getCommand());
-			ret->setRelay(msg->getRelay());
+			if (msg != nullptr) {
+				NetCommandRef *ret = retlist->addMessage(msg->getCommand());
+				ret->setRelay(msg->getRelay());
 
-			deleteInstance(msg);
-			msg = nullptr;
+				deleteInstance(msg);
+				msg = nullptr;
+			} else {
+				DEBUG_LOG(("NetCommandWrapperList::getReadyCommands - dropping wrapped command %d, which is not a valid command", temp->getCommandID()));
+			}
 
 			removeFromList(temp);
 			temp = nullptr;
