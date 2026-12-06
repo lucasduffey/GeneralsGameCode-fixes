@@ -593,7 +593,16 @@ void Network::RelayCommandsToCommandList(UnsignedInt frame) {
 		if (cmdType == NETCOMMANDTYPE_GAMECOMMAND) {
 			NetGameCommandMsg* gmsg = static_cast<NetGameCommandMsg*>(msg->getCommand());
 #if RETAIL_COMPATIBLE_CRC
-			TheCommandList->appendMessage(gmsg->constructGameMessage());
+			// Clients only send network-range messages (see GetCommandsFromCommandList), so a game reset
+			// or new game message from the network never comes from an honest client. Running one mid-match
+			// tears down the game, so drop them even in retail-compatible builds.
+			const GameMessage::Type type = gmsg->getGameMessageType();
+			if (type != GameMessage::MSG_CLEAR_GAME_DATA && type != GameMessage::MSG_NEW_GAME) {
+				TheCommandList->appendMessage(gmsg->constructGameMessage());
+			} else {
+				DEBUG_LOG(("Network::RelayCommandsToCommandList - rejecting game message from player %d of type %s, which is not a network type.",
+					gmsg->getPlayerID(), GameMessage::getCommandTypeAsString(type)));
+			}
 #else
 			// TheSuperHackers @fix stephanmeesters 14/05/2026 Verify accepted type of incoming game messages
 			if (isMessageTypeWithinNetworkRange(gmsg->getGameMessageType())) {
