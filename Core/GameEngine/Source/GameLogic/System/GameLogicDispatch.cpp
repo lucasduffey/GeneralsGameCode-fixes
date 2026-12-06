@@ -2360,7 +2360,9 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 
 			if (!TheLookAtTranslator->hasMouseMovedRecently())
 			{
-				TheMouse->setCursor( mouseCursor );
+				// The cursor comes from the replay file, so only use it if it names a cursor.
+				if (mouseCursor >= Mouse::NONE && mouseCursor < Mouse::NUM_MOUSE_CURSORS)
+					TheMouse->setCursor( mouseCursor );
 				TheMouse->setPosition( mousePos.x, mousePos.y );
 				TheLookAtTranslator->setCurrentPos( mousePos );
 			}
