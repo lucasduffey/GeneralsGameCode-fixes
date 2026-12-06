@@ -369,6 +369,8 @@ protected:
 
 	Int allocateCounter( const AsciiString& name);
 	Int allocateFlag( const AsciiString& name);
+	Int getCounterIndex( Parameter *pParm );
+	Int getFlagIndex( Parameter *pParm );
 	void executeScripts( Script *pScriptHead );
 	void executeScript( Script *pScript );
 	Script *findScript(const AsciiString& name);
