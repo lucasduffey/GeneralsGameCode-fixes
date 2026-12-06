@@ -517,10 +517,11 @@ void DockUpdate::loadDockPositions()
 				// TheSuperHackers @fix helmutbuhler 19/04/2025 Zero initialize array to prevent uninitialized memory reads.
 				// Important: the entire target vector is used for serialization and crc and must not contain random data.
 				Coord3D approachBones[DEFAULT_APPROACH_VECTOR_SIZE] = {0};
-				m_numberApproachPositionBones = myDrawable->getPristineBonePositions( "DockWaiting", 1, approachBones, nullptr, m_numberApproachPositions);
+				const Int numApproachBones = min( m_numberApproachPositions, (Int)DEFAULT_APPROACH_VECTOR_SIZE );
+				m_numberApproachPositionBones = myDrawable->getPristineBonePositions( "DockWaiting", 1, approachBones, nullptr, numApproachBones);
 				if( m_numberApproachPositions == m_approachPositions.size() )//safeguard: will always be true
 				{
-					for( Int copyIndex = 0; copyIndex < m_numberApproachPositions; ++copyIndex )
+					for( Int copyIndex = 0; copyIndex < numApproachBones; ++copyIndex )
 					{
 						m_approachPositions[copyIndex] = approachBones[copyIndex];
 					}
