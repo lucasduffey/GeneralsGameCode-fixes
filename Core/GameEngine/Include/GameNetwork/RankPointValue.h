@@ -80,6 +80,16 @@ enum
 struct RankPoints
 {
 RankPoints();
+
+	// Returns the highest rank whose points threshold rankPoints reaches, never past the last rank.
+	Int getRankForPoints(Int rankPoints) const
+	{
+		Int rank = 0;
+		while (rank + 1 < MAX_RANKS && rankPoints >= m_ranks[rank + 1])
+			++rank;
+		return rank;
+	}
+
 	Int m_ranks[MAX_RANKS];
 	Real m_winMultiplier;
 	Real m_lostMultiplier;
