@@ -317,9 +317,16 @@ static GHTTPBool motdCallback( GHTTPRequest request, GHTTPResult result,
 	}
 
 	delete[] MOTDBuffer;
-	MOTDBuffer = NEW char[bufferLen];
-	memcpy(MOTDBuffer, buffer, bufferLen);
-	MOTDBuffer[bufferLen-1] = 0;
+	MOTDBuffer = nullptr;
+
+	// TheSuperHackers @bugfix lucasduffey 13/12/2026 A failed or empty MOTD reply has bufferLen 0, which would write one byte
+	// before the allocation. Leave the MOTD empty instead; SetUpGameSpy treats nullptr as "".
+	if (buffer && bufferLen > 0)
+	{
+		MOTDBuffer = NEW char[bufferLen];
+		memcpy(MOTDBuffer, buffer, bufferLen);
+		MOTDBuffer[bufferLen-1] = 0;
+	}
 
 	--checksLeftBeforeOnline;
 	DEBUG_ASSERTCRASH(checksLeftBeforeOnline>=0, ("Too many callbacks"));
@@ -460,9 +467,13 @@ static GHTTPBool configHeadCallback( GHTTPRequest request, GHTTPResult result,
 					FILE *fp = fopen(fname.str(), "rb");
 					if (fp)
 					{
-						configBuffer = NEW char[fileLen];
-						fread(configBuffer, fileLen, 1, fp);
-						configBuffer[fileLen-1] = 0;
+						// TheSuperHackers @bugfix lucasduffey 13/12/2026 An empty cached config would write one byte before the allocation.
+						if (fileLen > 0)
+						{
+							configBuffer = NEW char[fileLen];
+							fread(configBuffer, fileLen, 1, fp);
+							configBuffer[fileLen-1] = 0;
+						}
 						fclose(fp);
 
 						DEBUG_LOG(("Got Config before going online"));
