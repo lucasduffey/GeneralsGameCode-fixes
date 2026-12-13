@@ -102,6 +102,7 @@ public:
 	void setFrameGrouping(time_t frameGrouping);				///< Set the number of frames that are grouped together into packets.
 
 	PlayerLeaveCode processPlayerLeave(NetPlayerLeaveCommandMsg *msg);
+	Bool isFrameSynchronizedCommandAllowed(const NetCommandMsg *msg);		///< Checks a frame synchronized command before it is executed.
 	Bool canILeave();																///< Returns true if the local player is allowed to leave.
 
 	// Bandwidth metrics
@@ -152,7 +153,10 @@ private:
 	void sendRemoteCommand(NetCommandRef *msg);
 	void ackCommand(NetCommandRef *ref, UnsignedInt localSlot);
 
-	Bool processNetCommand(NetCommandRef *ref);
+	Bool processNetCommand(NetCommandRef *ref, Int sourceSlot);
+	Int findSlotForAddress(UnsignedInt addr, UnsignedShort port);		///< Returns the slot of the connected player at addr:port, or -1.
+	Bool isCommandFromValidSource(const NetCommandMsg *msg, Int sourceSlot);	///< Is the claimed sender plausible for a packet from sourceSlot?
+	Bool isCommandAllowed(const NetCommandMsg *msg);		///< May the claimed sender send this command, with these arguments?
 	void processAckStage1(NetCommandMsg *msg);
 	void processAckStage2(NetCommandMsg *msg);
 	void processAck(NetCommandMsg *msg);

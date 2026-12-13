@@ -630,6 +630,12 @@ void Network::RelayCommandsToCommandList(UnsignedInt frame) {
  */
 void Network::processFrameSynchronizedNetCommand(NetCommandRef *msg) {
 	NetCommandMsg *cmdMsg = msg->getCommand();
+	// TheSuperHackers @security lucasduffey 12/12/2026 Ignore commands the claimed sender is not allowed to send.
+	if (!m_conMgr->isFrameSynchronizedCommandAllowed(cmdMsg)) {
+		DEBUG_LOG(("Network::processFrameSynchronizedNetCommand - ignoring command type %d from player %d",
+			cmdMsg->getNetCommandType(), cmdMsg->getPlayerID()));
+		return;
+	}
 	if (cmdMsg->getNetCommandType() == NETCOMMANDTYPE_PLAYERLEAVE) {
 		PlayerLeaveCode retval = m_conMgr->processPlayerLeave((NetPlayerLeaveCommandMsg *)cmdMsg);
 		if (retval == PLAYERLEAVECODE_LOCAL) {
