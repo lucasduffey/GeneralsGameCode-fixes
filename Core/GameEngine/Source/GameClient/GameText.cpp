@@ -505,6 +505,10 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 	Int ccount = 0;
 	Int len = 0;
 	Int done = FALSE;
+	// TheSuperHackers @bugfix lucasduffey 06/12/2026 Build the text and speech name in strings and copy them out with strlcpy, so they cannot overrun their buffers.
+	AsciiString text;
+	AsciiString speech;
+	const Int bufLen = maxBufLen;
 
 	while ( maxBufLen )
 	{
@@ -525,6 +529,7 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 
 		if ( ch == EOF )
 		{
+			strlcpy( out, text.str(), bufLen );
 			return ;
 		}
 
@@ -557,11 +562,11 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 			ch = ' ';
 		}
 
-		*out++ = ch;
+		text.concat( ch );
 		maxBufLen--;
 	}
 
-	*out = 0;
+	strlcpy( out, text.str(), bufLen );
 
 	while ( !done )
 	{
@@ -599,8 +604,11 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 			case 1:
 				if ( ( ch >= 'a' && ch <= 'z') || ( ch >= 'A' && ch <='Z') || (ch >= '0' && ch <= '9') || ch == '_' )
 				{
-					*wavefile++ = ch;
-					len++;
+					if ( len < bufLen )
+					{
+						speech.concat( ch );
+						len++;
+					}
 					break;
 				}
 				state = 2;
@@ -610,16 +618,15 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 		}
 	}
 
-	*wavefile = 0;
-
 	if ( len )
 	{
-		if ( ( ch = *(wavefile-1)) >= '0' && ch <= '9' )
+		if ( ( ch = speech.getCharAt( len - 1 ) ) >= '0' && ch <= '9' )
 		{
-			*wavefile++ = 'e';
-			*wavefile = 0;
+			speech.concat( 'e' );
 		}
 	}
+
+	strlcpy( wavefile, speech.str(), bufLen );
 
 }
 
