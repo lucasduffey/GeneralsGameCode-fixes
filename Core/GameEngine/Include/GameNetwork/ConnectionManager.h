@@ -153,6 +153,8 @@ private:
 	void ackCommand(NetCommandRef *ref, UnsignedInt localSlot);
 
 	Bool processNetCommand(NetCommandRef *ref);
+	Int findSlotForAddress(UnsignedInt addr, UnsignedShort port);		///< Returns the slot of the connected player at addr:port, or -1.
+	Bool isCommandFromValidSource(const NetCommandMsg *msg, Int sourceSlot);	///< Is the claimed sender plausible for a packet from sourceSlot?
 	void processAckStage1(NetCommandMsg *msg);
 	void processAckStage2(NetCommandMsg *msg);
 	void processAck(NetCommandMsg *msg);

@@ -57,6 +57,9 @@
 
 #include <Utility/algorithm_adapter.h>
 
+// The host of a network game is always in slot 0, see GameInfo::amIHost().
+static constexpr const UnsignedInt HOST_SLOT = 0;
+
 static Bool hasValidTransferFileExtension(const AsciiString& filePath)
 {
 	static const char* const validExtensions[] = {
@@ -475,10 +478,20 @@ void ConnectionManager::doRelay() {
 			// Get the command list from the packet.
 			NetCommandList *cmdList = packet.getCommandList();
 
+			// TheSuperHackers @security lucasduffey 12/12/2026 The player ID inside a command is chosen by the sender.
+			// Find out which connected player this packet actually came from, so commands that claim to be from
+			// someone else can be rejected below.
+			const Int sourceSlot = findSlotForAddress(m_transport->m_inBuffer[i].addr, m_transport->m_inBuffer[i].port);
+
 			// Iterate through the commands in this packet and send them to the proper connections.
 			for (NetCommandRef* cmd = cmdList->getFirstMessage(); cmd; cmd = cmd->getNext()) {
 				//DEBUG_LOG(("ConnectionManager::doRelay() - Looking at a command of type %s",
 					//GetNetCommandTypeAsString(cmd->getCommand()->getNetCommandType())));
+
+				// Drop it before acking, so a command dropped by mistake is resent by its sender.
+				if (!isCommandFromValidSource(cmd->getCommand(), sourceSlot)) {
+					continue;
+				}
 
 				if (CommandRequiresAck(cmd->getCommand())) {
 					ackCommand(cmd, m_localSlot);
@@ -510,6 +523,75 @@ void ConnectionManager::doRelay() {
 
 	deleteInstance(cmdList);
 	cmdList = nullptr;
+}
+
+/**
+ * Returns the slot of the connected player whose address and port match a received packet, or -1 if the
+ * packet did not come from anyone in this game.
+ */
+Int ConnectionManager::findSlotForAddress(UnsignedInt addr, UnsignedShort port)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		if (m_connections[i] == nullptr) {
+			continue;
+		}
+		User *user = m_connections[i]->getUser();
+		if ((user != nullptr) && (user->GetIPAddr() == addr) && (user->GetPort() == port)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check the player ID a command claims to be from against the
+ * player the packet came from. Legitimate traffic only takes these forms:
+ * - The player sends its own command, directly or to the packet router (source == claimed player).
+ * - The packet router relays another player's command (source == packet router). This also covers the stage 2
+ *   ack the packet router creates, whose player ID is never set.
+ * - During the disconnect screen any player resends frame data of other players with sendFrameDataToPlayer().
+ *   That only carries frame synchronized commands, or wrappers of them.
+ * A player never receives its own command back from the network.
+ * Note that this only binds the command to the source address and port of the UDP packet, which can itself be
+ * forged by an attacker who can spoof IP packets.
+ */
+Bool ConnectionManager::isCommandFromValidSource(const NetCommandMsg *msg, Int sourceSlot)
+{
+	const NetCommandType cmdType = msg->getNetCommandType();
+	const UnsignedInt playerID = msg->getPlayerID();
+	const Bool isAck = (cmdType == NETCOMMANDTYPE_ACKSTAGE1) || (cmdType == NETCOMMANDTYPE_ACKSTAGE2) || (cmdType == NETCOMMANDTYPE_ACKBOTH);
+
+	if (sourceSlot < 0 || sourceSlot >= MAX_SLOTS) {
+		DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s claiming player %d from an address that is not in this game",
+			GetNetCommandTypeAsString(cmdType), playerID));
+		return FALSE;
+	}
+
+	if (playerID >= MAX_SLOTS) {
+		return FALSE;
+	}
+
+	if (playerID == (UnsignedInt)sourceSlot) {
+		return TRUE;
+	}
+
+	if ((playerID == (UnsignedInt)m_localSlot) && !isAck) {
+		DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s from player %d that claims to be from the local player",
+			GetNetCommandTypeAsString(cmdType), sourceSlot));
+		return FALSE;
+	}
+
+	if (sourceSlot == m_packetRouterSlot) {
+		return TRUE;
+	}
+
+	if (IsCommandSynchronized(cmdType) || (cmdType == NETCOMMANDTYPE_WRAPPER)) {
+		return TRUE;
+	}
+
+	DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s claiming player %d, sent by player %d",
+		GetNetCommandTypeAsString(cmdType), playerID, sourceSlot));
+	return FALSE;
 }
 
 /**
@@ -592,6 +674,10 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 
 		case NETCOMMANDTYPE_TIMEOUTSTART:
 			DEBUG_LOG(("ConnectionManager::processNetCommand - got a TimeOut GameStart net command from player %d", msg->getPlayerID()));
+			// TheSuperHackers @security lucasduffey 12/12/2026 Only the host may force the game to start.
+			if (msg->getPlayerID() != HOST_SLOT) {
+				return TRUE;
+			}
 			processTimeOutGameStart(msg);
 			return FALSE;
 
@@ -615,11 +701,18 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 			processChat((NetChatCommandMsg *)msg);
 			return FALSE;
 
+		// TheSuperHackers @security lucasduffey 12/12/2026 Only the host transfers files (see FileTransfer.cpp).
 		case NETCOMMANDTYPE_FILE:
+			if (msg->getPlayerID() != HOST_SLOT) {
+				return TRUE;
+			}
 			processFile((NetFileCommandMsg *)msg);
 			return FALSE;
 
 		case NETCOMMANDTYPE_FILEANNOUNCE:
+			if (msg->getPlayerID() != HOST_SLOT) {
+				return TRUE;
+			}
 			processFileAnnounce((NetFileAnnounceCommandMsg *)msg);
 			return FALSE;
 
@@ -1068,6 +1161,11 @@ void ConnectionManager::processAck(NetCommandMsg *msg) {
  */
 PlayerLeaveCode ConnectionManager::processPlayerLeave(NetPlayerLeaveCommandMsg *msg) {
 	UnsignedByte playerID = msg->getLeavingPlayerID();
+	// TheSuperHackers @security lucasduffey 12/12/2026 A player can only announce that it is leaving itself.
+	if ((playerID >= MAX_SLOTS) || (playerID != msg->getPlayerID())) {
+		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - ignoring leave of player %d sent by player %d", playerID, msg->getPlayerID()));
+		return PLAYERLEAVECODE_UNKNOWN;
+	}
 	if ((playerID != m_localSlot) && (m_connections[playerID] != nullptr)) {
 		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - setQuitting() on player %d on frame %d", playerID, TheGameLogic->getFrame()));
 		m_connections[playerID]->setQuitting();
