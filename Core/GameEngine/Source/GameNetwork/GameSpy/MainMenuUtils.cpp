@@ -25,13 +25,11 @@
 ///////////////////////////////////////////////////////////////////////////////////////
 // FILE: MainMenuUtils.cpp
 // Author: Matthew D. Campbell, Sept 2002
-// Description: GameSpy version check, patch download, etc utils
+// Description: GameSpy pre-online config/MOTD fetch, stats utils
 ///////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
-
-#include <fcntl.h>
 
 //#include "Common/Registry.h"
 #include "Common/UserPreferences.h"
@@ -45,137 +43,47 @@
 
 #include "gamespy/ghttp/ghttp.h"
 
-#include "GameNetwork/DownloadManager.h"
 #include "GameNetwork/GameSpy/BuddyThread.h"
 #include "GameNetwork/GameSpy/MainMenuUtils.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/PeerThread.h"
 
-#include "WWDownload/Registry.h"
 #include "WWDownload/urlBuilder.h"
 
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-static Bool checkingForPatchBeforeGameSpy = FALSE;
+static Bool checkingBeforeGameSpy = FALSE;
 static Int checksLeftBeforeOnline = 0;
 static Int timeThroughOnline = 0; // used to avoid having old callbacks cause problems
-static Bool mustDownloadPatch = FALSE;
 static Bool cantConnectBeforeOnline = FALSE;
-static std::list<QueuedDownload> queuedDownloads;
 
 static char *MOTDBuffer = nullptr;
 static char *configBuffer = nullptr;
 GameWindow *onlineCancelWindow = nullptr;
 
-static Bool s_asyncDNSThreadDone = TRUE;
-static Bool s_asyncDNSThreadSucceeded = FALSE;
-static Bool s_asyncDNSLookupInProgress = FALSE;
-static HANDLE s_asyncDNSThreadHandle = nullptr;
-enum {
-	LOOKUP_INPROGRESS,
-	LOOKUP_FAILED,
-	LOOKUP_SUCCEEDED,
-};
-
 ///////////////////////////////////////////////////////////////////////////////////////
 
 static void startOnline();
-static void reallyStartPatchCheck();
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-// someone has hit a button allowing downloads to start
-void StartDownloadingPatches()
+// TheSuperHackers @security The in-game patch check and patch download are removed.
+// Going online never contacts the patch server for a patch list and never downloads
+// or queues a patch. Only the GameSpy config and MOTD are fetched before going online.
+
+// the config could not be fetched, so we cannot go online
+static void cantConnectBeforeOnlineCallback()
 {
-	if (queuedDownloads.empty())
-	{
-		HandleCanceledDownload();
-		return;
-	}
-
-	WindowLayout *layout;
-	layout = TheWindowManager->winCreateLayout( "Menus/DownloadMenu.wnd" );
-	layout->runInit();
-	layout->hide( FALSE );
-	layout->bringForward();
-	HandleCanceledDownload(FALSE);
-	DEBUG_ASSERTCRASH(TheDownloadManager, ("No download manager!"));
-	if (TheDownloadManager)
-	{
-		std::list<QueuedDownload>::iterator it = queuedDownloads.begin();
-		while (it != queuedDownloads.end())
-		{
-			QueuedDownload q = *it;
-			TheDownloadManager->queueFileForDownload(q.server, q.userName, q.password,
-				q.file, q.localFile, q.regKey, q.tryResume);
-			queuedDownloads.pop_front();
-			it = queuedDownloads.begin();
-		}
-		TheDownloadManager->downloadNextQueuedFile();
-	}
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-// user agrees to patch before going online
-static void patchBeforeOnlineCallback()
-{
-	StartDownloadingPatches();
-}
-
-// user doesn't want to patch before going online
-static void noPatchBeforeOnlineCallback()
-{
-	queuedDownloads.clear();
-	if (mustDownloadPatch || cantConnectBeforeOnline)
-	{
-		// go back to normal
-		HandleCanceledDownload();
-	}
-	else
-	{
-		// clear out unneeded downloads and go on
-		startOnline();
-	}
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-static Bool hasWriteAccess()
-{
-	const char* filename = "PatchAccessTest.txt";
-
-	remove(filename);
-
-	int handle = _open( filename, _O_CREAT | _O_RDWR, _S_IREAD | _S_IWRITE);
-	if (handle == -1)
-	{
-		return false;
-	}
-
-	_close(handle);
-	remove(filename);
-
-	unsigned int val;
-	if (!GetUnsignedIntFromRegistry("", "Version", val))
-	{
-		return false;
-	}
-
-	if (!SetUnsignedIntInRegistry("", "Version", val))
-	{
-		return false;
-	}
-
-	return true;
+	// go back to normal
+	HandleCanceledDownload();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
 static void startOnline()
 {
-	checkingForPatchBeforeGameSpy = FALSE;
+	checkingBeforeGameSpy = FALSE;
 
 	DEBUG_ASSERTCRASH(checksLeftBeforeOnline==0, ("starting online with pending callbacks"));
 	if (onlineCancelWindow)
@@ -188,29 +96,7 @@ static void startOnline()
 	{
 		MessageBoxOk(TheGameText->fetch("GUI:CannotConnectToServservTitle"),
 			TheGameText->fetch("GUI:CannotConnectToServserv"),
-			noPatchBeforeOnlineCallback);
-		return;
-	}
-	if (!queuedDownloads.empty())
-	{
-		if (!hasWriteAccess())
-		{
-			MessageBoxOk(TheGameText->fetch("GUI:Error"),
-				TheGameText->fetch("GUI:MustHaveAdminRights"),
-				noPatchBeforeOnlineCallback);
-		}
-		else if (mustDownloadPatch)
-		{
-			MessageBoxOkCancel(TheGameText->fetch("GUI:PatchAvailable"),
-				TheGameText->fetch("GUI:MustPatchForOnline"),
-				patchBeforeOnlineCallback, noPatchBeforeOnlineCallback);
-		}
-		else
-		{
-			MessageBoxYesNo(TheGameText->fetch("GUI:PatchAvailable"),
-				TheGameText->fetch("GUI:CanPatchForOnline"),
-				patchBeforeOnlineCallback, noPatchBeforeOnlineCallback);
-		}
+			cantConnectBeforeOnlineCallback);
 		return;
 	}
 
@@ -242,70 +128,6 @@ static void startOnline()
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-static void queuePatch(Bool mandatory, AsciiString downloadURL)
-{
-	QueuedDownload q;
-	Bool success = TRUE;
-
-	AsciiString connectionType;
-	success &= downloadURL.nextToken(&connectionType, ":");
-
-	AsciiString server;
-	success &= downloadURL.nextToken(&server, ":/");
-
-	AsciiString user;
-	success &= downloadURL.nextToken(&user, ":@");
-
-	AsciiString pass;
-	success &= downloadURL.nextToken(&pass, "@/");
-
-	AsciiString filePath;
-	success &= downloadURL.nextToken(&filePath, "");
-
-	if (!success && user.isNotEmpty())
-	{
-		// no user/pass combo - move the file into it's proper place
-		filePath = user;
-		user = ""; // LFeenanEA - Credentials removed as per Security requirements
-		pass = "";
-		success = TRUE;
-	}
-
-	AsciiString fileStr = filePath;
-	const char *s = filePath.reverseFind('/');
-	if (s)
-		fileStr = s+1;
-	AsciiString fileName = "patches\\";
-	fileName.concat(fileStr);
-
-	DEBUG_LOG(("download URL split: %d [%s] [%s] [%s] [%s] [%s] [%s]",
-		success, connectionType.str(), server.str(), user.str(), pass.str(),
-		filePath.str(), fileName.str()));
-
-	if (!success)
-		return;
-
-	q.file = filePath;
-	q.localFile = fileName;
-	q.password = pass;
-	q.regKey = "";
-	q.server = server;
-	q.tryResume = TRUE;
-	q.userName = user;
-
-	std::list<QueuedDownload>::iterator it = queuedDownloads.begin();
-	while (it != queuedDownloads.end())
-	{
-		if (it->localFile == q.localFile)
-			return; // don't add it if it exists already (because we can check multiple times)
-		++it;
-	}
-
-	queuedDownloads.push_back(q);
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
 static GHTTPBool motdCallback( GHTTPRequest request, GHTTPResult result,
 															char * buffer, GHTTPByteCount bufferLen, void * param )
 {
@@ -317,9 +139,16 @@ static GHTTPBool motdCallback( GHTTPRequest request, GHTTPResult result,
 	}
 
 	delete[] MOTDBuffer;
-	MOTDBuffer = NEW char[bufferLen];
-	memcpy(MOTDBuffer, buffer, bufferLen);
-	MOTDBuffer[bufferLen-1] = 0;
+	MOTDBuffer = nullptr;
+
+	// TheSuperHackers @bugfix A failed or empty MOTD reply has no buffer to copy, and
+	// bufferLen 0 would write before the allocation. Go online without a MOTD instead.
+	if (result == GHTTPSuccess && buffer && bufferLen > 0)
+	{
+		MOTDBuffer = NEW char[bufferLen];
+		memcpy(MOTDBuffer, buffer, bufferLen);
+		MOTDBuffer[bufferLen-1] = 0;
+	}
 
 	--checksLeftBeforeOnline;
 	DEBUG_ASSERTCRASH(checksLeftBeforeOnline>=0, ("Too many callbacks"));
@@ -356,7 +185,7 @@ static GHTTPBool configCallback( GHTTPRequest request, GHTTPResult result,
 
 	if (result != GHTTPSuccess || bufferLen < 100)
 	{
-		if (!checkingForPatchBeforeGameSpy)
+		if (!checkingBeforeGameSpy)
 			return GHTTPTrue;
 		--checksLeftBeforeOnline;
 		if (onlineCancelWindow && !checksLeftBeforeOnline)
@@ -441,7 +270,8 @@ static GHTTPBool configHeadCallback( GHTTPRequest request, GHTTPResult result,
 					fclose(fp);
 				}
 
-				if (serverLen == fileLen)
+				// TheSuperHackers @bugfix An empty cached config has nothing to read back.
+				if (serverLen == fileLen && fileLen > 0)
 				{
 					// we don't need to download the MOTD again
 					--checksLeftBeforeOnline;
@@ -488,82 +318,22 @@ static GHTTPBool configHeadCallback( GHTTPRequest request, GHTTPResult result,
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-static GHTTPBool gamePatchCheckCallback( GHTTPRequest request, GHTTPResult result, char * buffer, GHTTPByteCount bufferLen, void * param )
-{
-	Int run = (Int)(intptr_t)param;
-	if (run != timeThroughOnline)
-	{
-		DEBUG_CRASH(("Old callback being called!"));
-		return GHTTPTrue;
-	}
-
-	--checksLeftBeforeOnline;
-	DEBUG_ASSERTCRASH(checksLeftBeforeOnline>=0, ("Too many callbacks"));
-
-	DEBUG_LOG(("Result=%d, buffer=[%s], len=%d", result, buffer, bufferLen));
-	if (result != GHTTPSuccess)
-	{
-		if (!checkingForPatchBeforeGameSpy)
-			return GHTTPTrue;
-		cantConnectBeforeOnline = TRUE;
-		if (!checksLeftBeforeOnline)
-		{
-			startOnline();
-		}
-		return GHTTPTrue;
-	}
-
-	AsciiString message = buffer;
-	AsciiString line;
-	while (message.nextToken(&line, "\r\n"))
-	{
-		AsciiString type, req, url;
-		Bool ok = TRUE;
-		ok &= line.nextToken(&type, " ");
-		ok &= line.nextToken(&req, " ");
-		ok &= line.nextToken(&url, " ");
-		if (ok && type == "patch")
-		{
-			DEBUG_LOG(("Saw a patch: %d/[%s]", atoi(req.str()), url.str()));
-			queuePatch( atoi(req.str()), url );
-			if (atoi(req.str()))
-			{
-				mustDownloadPatch = TRUE;
-			}
-		}
-		else if (ok && type == "server")
-		{
-		}
-	}
-
-	if (!checksLeftBeforeOnline)
-	{
-		startOnline();
-	}
-
-	return GHTTPTrue;
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-void CancelPatchCheckCallbackAndReopenDropdown()
+void CancelOnlineChecksCallbackAndReopenDropdown()
 {
 	HandleCanceledDownload();
-	CancelPatchCheckCallback();
+	CancelOnlineChecksCallback();
 }
 
-void CancelPatchCheckCallback()
+void CancelOnlineChecksCallback()
 {
-	s_asyncDNSLookupInProgress = FALSE;
 	HandleCanceledDownload(FALSE); // don't dropdown
-	checkingForPatchBeforeGameSpy = FALSE;
+	checkingBeforeGameSpy = FALSE;
 	checksLeftBeforeOnline = 0;
 	if (onlineCancelWindow)
 	{
 		TheWindowManager->winDestroy(onlineCancelWindow);
 		onlineCancelWindow = nullptr;
 	}
-	queuedDownloads.clear();
 
 	delete[] MOTDBuffer;
 	MOTDBuffer = nullptr;
@@ -711,60 +481,6 @@ void CheckNumPlayersOnline()
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-DWORD WINAPI asyncGethostbynameThreadFunc( void * szName )
-{
-	HOSTENT *he = gethostbyname( (const char *)szName );
-
-	if (he)
-	{
-		s_asyncDNSThreadSucceeded = TRUE;
-	}
-	else
-	{
-		s_asyncDNSThreadSucceeded = FALSE;
-	}
-
-	s_asyncDNSThreadDone = TRUE;
-	return 0;
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-int asyncGethostbyname(char * szName)
-{
-	static int            stat = 0;
-	static unsigned long  threadid;
-
-	if( stat == 0 )
-	{
-		/* Kick off gethostname thread */
-		s_asyncDNSThreadDone = FALSE;
-		s_asyncDNSThreadHandle = CreateThread( nullptr, 0, asyncGethostbynameThreadFunc, szName, 0, &threadid );
-
-		if( s_asyncDNSThreadHandle == nullptr )
-		{
-			return( LOOKUP_FAILED );
-		}
-		stat = 1;
-	}
-	if( stat == 1 )
-	{
-		if( s_asyncDNSThreadDone )
-		{
-			/* Thread finished */
-			stat = 0;
-			s_asyncDNSLookupInProgress = FALSE;
-			CloseHandle(s_asyncDNSThreadHandle);
-			s_asyncDNSThreadHandle = nullptr;
-			return( (s_asyncDNSThreadSucceeded)?LOOKUP_SUCCEEDED:LOOKUP_FAILED );
-		}
-	}
-
-	return( LOOKUP_INPROGRESS );
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
 // GameSpy's HTTP SDK has had at least 1 crash bug, so we're going to just bail and
 // never try again if they crash us.  We won't be able to get back online again (we'll
 // time out) but at least we'll live.
@@ -772,22 +488,6 @@ static Bool isHttpOk = TRUE;
 
 void HTTPThinkWrapper()
 {
-	if (s_asyncDNSLookupInProgress)
-	{
-		Char hostname[] = "servserv.generals.ea.com";
-		Int ret = asyncGethostbyname(hostname);
-		switch(ret)
-		{
-		case LOOKUP_FAILED:
-			cantConnectBeforeOnline = TRUE;
-			startOnline();
-			break;
-		case LOOKUP_SUCCEEDED:
-			reallyStartPatchCheck();
-			break;
-		}
-	}
-
 	if (isHttpOk)
 	{
 		try
@@ -805,66 +505,26 @@ void HTTPThinkWrapper()
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-void StopAsyncDNSCheck()
+void StartOnlineChecks()
 {
-	if (s_asyncDNSThreadHandle)
-	{
-		MAYBE_UNUSED Int res = TerminateThread(s_asyncDNSThreadHandle, 0);
-		(void)res;
-		DEBUG_ASSERTCRASH(res, ("Could not terminate the Async DNS Lookup thread!"));	// Thread still not killed!
-		CloseHandle(s_asyncDNSThreadHandle);
-	}
-	s_asyncDNSThreadHandle = nullptr;
-	s_asyncDNSLookupInProgress = FALSE;
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-void StartPatchCheck()
-{
-	checkingForPatchBeforeGameSpy = TRUE;
+	checkingBeforeGameSpy = TRUE;
 	cantConnectBeforeOnline = FALSE;
 	timeThroughOnline++;
-	checksLeftBeforeOnline = 0;
+	checksLeftBeforeOnline = 2;
 
 	onlineCancelWindow = MessageBoxCancel(TheGameText->fetch("GUI:CheckingForPatches"),
-		TheGameText->fetch("GUI:CheckingForPatches"), CancelPatchCheckCallbackAndReopenDropdown);
-
-	s_asyncDNSLookupInProgress = TRUE;
-	Char hostname[] = "servserv.generals.ea.com";
-	Int ret = asyncGethostbyname(hostname);
-	switch(ret)
-	{
-	case LOOKUP_FAILED:
-		cantConnectBeforeOnline = TRUE;
-		startOnline();
-		break;
-	case LOOKUP_SUCCEEDED:
-		reallyStartPatchCheck();
-		break;
-	}
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-static void reallyStartPatchCheck()
-{
-	checksLeftBeforeOnline = 4;
+		TheGameText->fetch("GUI:CheckingForPatches"), CancelOnlineChecksCallbackAndReopenDropdown);
 
 	std::string gameURL, mapURL;
 	std::string configURL, motdURL;
 
 	FormatURLFromRegistry(gameURL, mapURL, configURL, motdURL);
 
-	// check for a patch first
-	DEBUG_LOG(("Game patch check: [%s]", gameURL.c_str()));
-	DEBUG_LOG(("Map patch check: [%s]", mapURL.c_str()));
+	// gameURL and mapURL are the patch list URLs; they are not fetched any more
 	DEBUG_LOG(("Config: [%s]", configURL.c_str()));
 	DEBUG_LOG(("MOTD: [%s]", motdURL.c_str()));
-	ghttpGet(gameURL.c_str(), GHTTPFalse, gamePatchCheckCallback, (void *)timeThroughOnline);
-	ghttpGet(mapURL.c_str(), GHTTPFalse, gamePatchCheckCallback, (void *)timeThroughOnline);
-	ghttpHead(configURL.c_str(), GHTTPFalse, configHeadCallback, (void *)timeThroughOnline);
-	ghttpGet(motdURL.c_str(), GHTTPFalse, motdCallback, (void *)timeThroughOnline);
+	ghttpHead(configURL.c_str(), GHTTPFalse, configHeadCallback, (void *)(intptr_t)timeThroughOnline);
+	ghttpGet(motdURL.c_str(), GHTTPFalse, motdCallback, (void *)(intptr_t)timeThroughOnline);
 
 	// check total game stats
 	CheckOverallStats();
