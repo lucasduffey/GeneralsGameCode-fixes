@@ -42,6 +42,7 @@ int        GCALL REF_decode(void *dest, const void *compresseddata, int *compres
 #else
 int        GCALL REF_decode(void *dest, const void *compresseddata, int *compressedsize);
 #endif
+int        GCALL REF_decode_bounded(void *dest, int destsize, const void *compresseddata, int compressedsize);
 
 /* Encode Functions */
 
