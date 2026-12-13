@@ -313,18 +313,6 @@ void DisconnectManager::processDisconnectPlayer(NetCommandMsg *msg, ConnectionMa
 	NetDisconnectPlayerCommandMsg *cmdMsg = (NetDisconnectPlayerCommandMsg *)msg;
 	DEBUG_LOG(("DisconnectManager::processDisconnectPlayer - Got disconnect player command from player %d.  Disconnecting player %d on frame %d", msg->getPlayerID(), cmdMsg->getDisconnectSlot(), cmdMsg->getDisconnectFrame()));
 	DEBUG_ASSERTCRASH(TheGameLogic->getFrame() == cmdMsg->getDisconnectFrame(), ("disconnecting player on the wrong frame!!!"));
-
-	// TheSuperHackers @security lucasduffey 12/12/2026 A player is only disconnected from the disconnect screen, after
-	// it was voted out or timed out (see updateDisconnectStatus()), and never by itself. Ignore the command when we
-	// are not on the disconnect screen ourselves.
-	if (m_disconnectState == DISCONNECTSTATETYPE_SCREENOFF) {
-		DEBUG_LOG(("DisconnectManager::processDisconnectPlayer - ignoring disconnect of player %d from player %d while the disconnect screen is off", cmdMsg->getDisconnectSlot(), msg->getPlayerID()));
-		return;
-	}
-	if (cmdMsg->getDisconnectSlot() == msg->getPlayerID()) {
-		return;
-	}
-
 	disconnectPlayer(cmdMsg->getDisconnectSlot(), conMgr);
 }
 
@@ -375,11 +363,6 @@ void DisconnectManager::processDisconnectVote(NetCommandMsg *msg, ConnectionMana
 
 	if (isPlayerInGame(transSlot, conMgr) == FALSE) {
 		// if they've been timed out, voted out, disconnected, don't count their vote.
-		return;
-	}
-
-	// TheSuperHackers @security lucasduffey 12/12/2026 The voted slot indexes m_playerVotes.
-	if (cmdMsg->getSlot() >= MAX_SLOTS) {
 		return;
 	}
 

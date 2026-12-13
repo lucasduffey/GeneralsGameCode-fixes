@@ -630,6 +630,12 @@ void Network::RelayCommandsToCommandList(UnsignedInt frame) {
  */
 void Network::processFrameSynchronizedNetCommand(NetCommandRef *msg) {
 	NetCommandMsg *cmdMsg = msg->getCommand();
+	// TheSuperHackers @security lucasduffey 12/12/2026 Ignore commands the claimed sender is not allowed to send.
+	if (!m_conMgr->isFrameSynchronizedCommandAllowed(cmdMsg)) {
+		DEBUG_LOG(("Network::processFrameSynchronizedNetCommand - ignoring command type %d from player %d",
+			cmdMsg->getNetCommandType(), cmdMsg->getPlayerID()));
+		return;
+	}
 	if (cmdMsg->getNetCommandType() == NETCOMMANDTYPE_PLAYERLEAVE) {
 		PlayerLeaveCode retval = m_conMgr->processPlayerLeave((NetPlayerLeaveCommandMsg *)cmdMsg);
 		if (retval == PLAYERLEAVECODE_LOCAL) {
@@ -653,17 +659,6 @@ void Network::processFrameSynchronizedNetCommand(NetCommandRef *msg) {
 }
 
 void Network::processRunAheadCommand(NetRunAheadCommandMsg *msg) {
-	// TheSuperHackers @security lucasduffey 12/12/2026 Only the packet router sets the run ahead, and only within the
-	// range it clamps to in ConnectionManager::updateRunAhead(). A frame rate of 0 would divide by zero below.
-	// The command is still counted for its frame, so ignoring it here does not stall the game.
-	if (msg->getPlayerID() != m_conMgr->getPacketRouterSlot()) {
-		DEBUG_LOG(("Network::processRunAheadCommand - ignoring run ahead from player %d, packet router is %d", msg->getPlayerID(), m_conMgr->getPacketRouterSlot()));
-		return;
-	}
-	if ((msg->getFrameRate() == 0) || (msg->getRunAhead() < MIN_RUNAHEAD) || (msg->getRunAhead() > MAX_FRAMES_AHEAD / 2)) {
-		DEBUG_LOG(("Network::processRunAheadCommand - ignoring invalid run ahead %d, frame rate %d", msg->getRunAhead(), msg->getFrameRate()));
-		return;
-	}
 	m_runAhead = msg->getRunAhead();
 	m_frameRate = msg->getFrameRate();
 	time_t frameGrouping = (1000 * m_runAhead) / m_frameRate; // number of miliseconds between packet sends
@@ -683,10 +678,6 @@ void Network::processDestroyPlayerCommand(NetDestroyPlayerCommandMsg *msg)
 	UnsignedInt slotIndex = msg->getPlayerIndex();
 	DEBUG_ASSERTCRASH(slotIndex < MAX_SLOTS, ("Bad slot index"));
 	if (slotIndex >= MAX_SLOTS)
-		return;
-
-	// TheSuperHackers @security lucasduffey 12/12/2026 A player is only destroyed by another player that disconnected it.
-	if (slotIndex == msg->getPlayerID())
 		return;
 
 	Player *pPlayer = ThePlayerList->getPlayerFromSlotIndex(slotIndex);

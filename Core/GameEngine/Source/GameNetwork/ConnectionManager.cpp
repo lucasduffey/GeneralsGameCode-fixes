@@ -478,9 +478,8 @@ void ConnectionManager::doRelay() {
 			// Get the command list from the packet.
 			NetCommandList *cmdList = packet.getCommandList();
 
-			// TheSuperHackers @security lucasduffey 12/12/2026 The player ID inside a command is chosen by the sender.
-			// Find out which connected player this packet actually came from, so commands that claim to be from
-			// someone else can be rejected below.
+			// TheSuperHackers @security lucasduffey 12/12/2026 Find out which connected player this packet actually
+			// came from, so processNetCommand() can reject commands that claim to be from someone else.
 			const Int sourceSlot = findSlotForAddress(m_transport->m_inBuffer[i].addr, m_transport->m_inBuffer[i].port);
 
 			// Iterate through the commands in this packet and send them to the proper connections.
@@ -488,15 +487,7 @@ void ConnectionManager::doRelay() {
 				//DEBUG_LOG(("ConnectionManager::doRelay() - Looking at a command of type %s",
 					//GetNetCommandTypeAsString(cmd->getCommand()->getNetCommandType())));
 
-				// Drop it before acking, so a command dropped by mistake is resent by its sender.
-				if (!isCommandFromValidSource(cmd->getCommand(), sourceSlot)) {
-					continue;
-				}
-
-				if (CommandRequiresAck(cmd->getCommand())) {
-					ackCommand(cmd, m_localSlot);
-				}
-				if (!processNetCommand(cmd)) {
+				if (!processNetCommand(cmd, sourceSlot)) {
 					sendRemoteCommand(cmd);
 				}
 			}
@@ -513,10 +504,9 @@ void ConnectionManager::doRelay() {
 
 	NetCommandList *cmdList = m_netCommandWrapperList->getReadyCommands();
 	for (NetCommandRef* cmd = cmdList->getFirstMessage(); cmd; cmd = cmd->getNext()) {
-		if (CommandRequiresAck(cmd->getCommand())) {
-			ackCommand(cmd, m_localSlot);
-		}
-		if (!processNetCommand(cmd)) {
+		// The wrapper chunks were already checked against their packet source, and NetCommandWrapperList only
+		// returns a wrapped command whose player matches its chunks, so the command is its own source here.
+		if (!processNetCommand(cmd, cmd->getCommand()->getPlayerID())) {
 			sendRemoteCommand(cmd);
 		}
 	}
@@ -595,12 +585,99 @@ Bool ConnectionManager::isCommandFromValidSource(const NetCommandMsg *msg, Int s
 }
 
 /**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check that the claimed sender may send this command, and that
+ * its arguments are in range. Frame synchronized commands are checked in isFrameSynchronizedCommandAllowed()
+ * instead, because dropping them on receipt would break the command count of their frame.
+ */
+Bool ConnectionManager::isCommandAllowed(const NetCommandMsg *msg)
+{
+	const UnsignedInt playerID = msg->getPlayerID();
+
+	switch (msg->getNetCommandType()) {
+
+		// Only the host forces the game to start or transfers files (see FileTransfer.cpp).
+		case NETCOMMANDTYPE_TIMEOUTSTART:
+		case NETCOMMANDTYPE_FILE:
+		case NETCOMMANDTYPE_FILEANNOUNCE:
+			return playerID == HOST_SLOT;
+
+		// The voted slot indexes DisconnectManager::m_playerVotes.
+		case NETCOMMANDTYPE_DISCONNECTVOTE:
+			return ((const NetDisconnectVoteCommandMsg *)msg)->getSlot() < MAX_SLOTS;
+
+		// A player is only disconnected from the disconnect screen, after it was voted out or timed out
+		// (see DisconnectManager::updateDisconnectStatus()), and never by itself.
+		case NETCOMMANDTYPE_DISCONNECTPLAYER: {
+			const UnsignedInt slot = ((const NetDisconnectPlayerCommandMsg *)msg)->getDisconnectSlot();
+			if (m_disconnectManager->allowedToContinue()) {
+				// The disconnect screen is off.
+				return FALSE;
+			}
+			return (slot < MAX_SLOTS) && (slot != playerID);
+		}
+
+		default:
+			return TRUE;
+	}
+}
+
+/**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check a frame synchronized command when it is executed.
+ * These commands are counted in the command count of their frame, so they cannot be dropped on receipt without
+ * stalling the game. Every client runs the same check on the same command, so ignoring one does not desync.
+ */
+Bool ConnectionManager::isFrameSynchronizedCommandAllowed(const NetCommandMsg *msg)
+{
+	const UnsignedInt playerID = msg->getPlayerID();
+
+	switch (msg->getNetCommandType()) {
+
+		// A player can only announce that it is leaving itself.
+		case NETCOMMANDTYPE_PLAYERLEAVE: {
+			const UnsignedInt leavingPlayerID = ((const NetPlayerLeaveCommandMsg *)msg)->getLeavingPlayerID();
+			return (leavingPlayerID < MAX_SLOTS) && (leavingPlayerID == playerID);
+		}
+
+		// Only the packet router sets the run ahead, and only within the range it clamps to in updateRunAhead().
+		// A frame rate of 0 would divide by zero in Network::processRunAheadCommand().
+		case NETCOMMANDTYPE_RUNAHEAD: {
+			const NetRunAheadCommandMsg *runAheadMsg = (const NetRunAheadCommandMsg *)msg;
+			return (playerID == (UnsignedInt)m_packetRouterSlot)
+				&& (runAheadMsg->getFrameRate() > 0)
+				&& (runAheadMsg->getRunAhead() >= MIN_RUNAHEAD)
+				&& (runAheadMsg->getRunAhead() <= MAX_FRAMES_AHEAD / 2);
+		}
+
+		// A player is only destroyed by another player that disconnected it.
+		case NETCOMMANDTYPE_DESTROYPLAYER: {
+			const UnsignedInt slot = ((const NetDestroyPlayerCommandMsg *)msg)->getPlayerIndex();
+			return (slot < MAX_SLOTS) && (slot != playerID);
+		}
+
+		default:
+			return TRUE;
+	}
+}
+
+/**
  * This is where the non-synchronized network commands should be processed.
  * Return TRUE if the command should not be relayed. Return FALSE if it should be relayed.
  */
-Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
+Bool ConnectionManager::processNetCommand(NetCommandRef *ref, Int sourceSlot) {
 	NetCommandMsg *msg = ref->getCommand();
 	NetCommandType cmdType = msg->getNetCommandType();
+
+	// TheSuperHackers @security lucasduffey 12/12/2026 Validate the claimed sender before anything else, and before
+	// acking the command, so a command that is dropped by mistake is resent by its sender.
+	if (!isCommandFromValidSource(msg, sourceSlot) || !isCommandAllowed(msg)) {
+		DEBUG_LOG(("ConnectionManager::processNetCommand - dropping %s from player %d",
+			GetNetCommandTypeAsString(cmdType), msg->getPlayerID()));
+		return TRUE;
+	}
+
+	if (CommandRequiresAck(msg)) {
+		ackCommand(ref, m_localSlot);
+	}
 
 	// Handle ACK commands first (before connection validation)
 	if ((cmdType == NETCOMMANDTYPE_ACKSTAGE1) ||
@@ -674,10 +751,6 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 
 		case NETCOMMANDTYPE_TIMEOUTSTART:
 			DEBUG_LOG(("ConnectionManager::processNetCommand - got a TimeOut GameStart net command from player %d", msg->getPlayerID()));
-			// TheSuperHackers @security lucasduffey 12/12/2026 Only the host may force the game to start.
-			if (msg->getPlayerID() != HOST_SLOT) {
-				return TRUE;
-			}
 			processTimeOutGameStart(msg);
 			return FALSE;
 
@@ -701,18 +774,11 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 			processChat((NetChatCommandMsg *)msg);
 			return FALSE;
 
-		// TheSuperHackers @security lucasduffey 12/12/2026 Only the host transfers files (see FileTransfer.cpp).
 		case NETCOMMANDTYPE_FILE:
-			if (msg->getPlayerID() != HOST_SLOT) {
-				return TRUE;
-			}
 			processFile((NetFileCommandMsg *)msg);
 			return FALSE;
 
 		case NETCOMMANDTYPE_FILEANNOUNCE:
-			if (msg->getPlayerID() != HOST_SLOT) {
-				return TRUE;
-			}
 			processFileAnnounce((NetFileAnnounceCommandMsg *)msg);
 			return FALSE;
 
@@ -1161,11 +1227,6 @@ void ConnectionManager::processAck(NetCommandMsg *msg) {
  */
 PlayerLeaveCode ConnectionManager::processPlayerLeave(NetPlayerLeaveCommandMsg *msg) {
 	UnsignedByte playerID = msg->getLeavingPlayerID();
-	// TheSuperHackers @security lucasduffey 12/12/2026 A player can only announce that it is leaving itself.
-	if ((playerID >= MAX_SLOTS) || (playerID != msg->getPlayerID())) {
-		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - ignoring leave of player %d sent by player %d", playerID, msg->getPlayerID()));
-		return PLAYERLEAVECODE_UNKNOWN;
-	}
 	if ((playerID != m_localSlot) && (m_connections[playerID] != nullptr)) {
 		DEBUG_LOG(("ConnectionManager::processPlayerLeave() - setQuitting() on player %d on frame %d", playerID, TheGameLogic->getFrame()));
 		m_connections[playerID]->setQuitting();
