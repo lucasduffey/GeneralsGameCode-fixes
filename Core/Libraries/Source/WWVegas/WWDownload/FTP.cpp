@@ -662,7 +662,6 @@ HRESULT  Cftp::FindFile( LPCSTR szRemoteFileName, int * piSize )
 	static char listline[ 256 ] = {0};
 
 	int i, iReply;
-	char ext[ 10 ];
 
 	if (m_findStart==0)
       m_findStart=time(nullptr);
@@ -674,11 +673,29 @@ HRESULT  Cftp::FindFile( LPCSTR szRemoteFileName, int * piSize )
 		return( FTP_FAILED );
 	}
 
-	//strcpy(m_szRemoteFilePath, "/");  // start at home
-	_splitpath( szRemoteFileName, nullptr, m_szRemoteFilePath+strlen(m_szRemoteFilePath),
-		m_szRemoteFileName, ext );
-
-	strlcat(m_szRemoteFileName, ext, ARRAY_SIZE(m_szRemoteFileName));
+	// Drop a drive spec (a ':' as the second character) like _splitpath did, then split
+	// at the last slash into the folder (with its trailing slash) and the file name.
+	const char *path = szRemoteFileName;
+	if( path[0] != '\0' && path[1] == ':' )
+	{
+		path += 2;
+	}
+	const char *name = path;
+	for( const char *p = path; *p; ++p )
+	{
+		if( *p == '/' || *p == '\\' )
+		{
+			name = p + 1;
+		}
+	}
+	const size_t dirLen = name - path;
+	if( dirLen >= ARRAY_SIZE(m_szRemoteFilePath) || strlen( name ) >= ARRAY_SIZE(m_szRemoteFileName) )
+	{
+		m_findStart = 0;
+		return( FTP_FAILED );
+	}
+	strlcpy( m_szRemoteFilePath, path, dirLen + 1 );
+	strlcpy( m_szRemoteFileName, name, ARRAY_SIZE(m_szRemoteFileName) );
 
 	for( i = 0; i < (int)strlen( m_szRemoteFilePath ); i++ )
 	{
