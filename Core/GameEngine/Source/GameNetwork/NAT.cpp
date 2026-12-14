@@ -1116,17 +1116,19 @@ void NAT::processGlobalMessage(Int slotNum, const char *options) {
 		while (*c == ' ') {
 			++c;
 		}
-*/		Int node;
-		Int sendingNode;
-		sscanf(c, "%d %d\n", &node, &sendingNode);
+*/		Int node = -1;
+		Int sendingNode = -1;
+		const Int numFields = sscanf(c, "%d %d\n", &node, &sendingNode);
 
-		if (m_connectionPairs[m_connectionPairIndex][m_connectionRound][node] == sendingNode) {
+		// TheSuperHackers @bugfix lucasduffey 13/12/2026 Validate the parsed node and the current round before indexing
+		// m_connectionPairs and m_connectionStates. The message comes from another player.
+		if ((numFields != 2) || (node < 0) || (node >= (Int)m_numNodes) || (m_connectionRound >= (UnsignedInt)(MAX_SLOTS-1))) {
+			DEBUG_LOG(("NAT::processGlobalMessage - got an invalid CONNDONE message. node: %d sending node: %d round: %u", node, sendingNode, m_connectionRound));
+		} else if (m_connectionPairs[m_connectionPairIndex][m_connectionRound][node] == sendingNode) {
 //			Int node = atoi(ptr + strlen("CONNDONE"));
 			DEBUG_LOG(("NAT::processGlobalMessage - got a CONNDONE message for node %d", node));
-			if ((node >= 0) && (node <= m_numNodes)) {
-				DEBUG_LOG(("NAT::processGlobalMessage - node %d's connection is complete, setting connection state to done", node));
-				setConnectionState(node, NATCONNECTIONSTATE_DONE);
-			}
+			DEBUG_LOG(("NAT::processGlobalMessage - node %d's connection is complete, setting connection state to done", node));
+			setConnectionState(node, NATCONNECTIONSTATE_DONE);
 		} else {
 			DEBUG_LOG(("NAT::processGlobalMessage - got a connection done message that isn't from this round. node: %d sending node: %d", node, sendingNode));
 		}
