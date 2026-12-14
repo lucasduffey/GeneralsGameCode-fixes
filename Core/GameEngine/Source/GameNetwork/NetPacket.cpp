@@ -167,7 +167,10 @@ NetPacket::NetPacket() {
 NetPacket::NetPacket(const TransportMessage& msg) {
 	init();
 
-	m_packetLen = msg.length;
+	// TheSuperHackers @security Treat a packet that claims more bytes than m_packet holds as empty,
+	// so that getCommandList never reads past the end of m_packet.
+	if (msg.length > 0 && msg.length <= MAX_PACKET_SIZE)
+		m_packetLen = msg.length;
 	memcpy(m_packet, msg.data, MAX_PACKET_SIZE);
 	m_numCommands = -1;
 	m_addr = msg.addr;
