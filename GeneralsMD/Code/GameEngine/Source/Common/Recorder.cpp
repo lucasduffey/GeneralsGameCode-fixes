@@ -1267,7 +1267,9 @@ Bool RecorderClass::playbackFile(AsciiString filename)
  * Read a unicode string from the current file position. The string is assumed to be 0-terminated.
  */
 UnicodeString RecorderClass::readUnicodeString() {
-	WideChar str[1024] = L"";
+	// TheSuperHackers @bugfix lucasduffey 14/12/2026 Reserve one extra element: the loop below can write str[1024]
+	// for a string of 1024 or more characters before the result is cut to 1023 characters at str[1023].
+	WideChar str[1024 + 1] = L"";
 	Int index = 0;
 
 	Int c = m_file->readWideChar();
@@ -1295,7 +1297,9 @@ UnicodeString RecorderClass::readUnicodeString() {
  * Read an ascii string from the current file position. The string is assumed to be 0-terminated.
  */
 AsciiString RecorderClass::readAsciiString() {
-	char str[1024] = "";
+	// TheSuperHackers @bugfix lucasduffey 14/12/2026 Reserve one extra element: the loop below can write str[1024]
+	// for a string of 1024 or more characters before the result is cut to 1023 characters at str[1023].
+	char str[1024 + 1] = "";
 	Int index = 0;
 
 	Int c =	m_file->readChar();
