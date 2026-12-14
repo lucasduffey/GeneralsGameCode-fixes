@@ -5,6 +5,7 @@ FetchContent_Declare(
     gamespy
     GIT_REPOSITORY https://github.com/TheSuperHackers/GamespySDK.git
     GIT_TAG        b1b77d8f1f30d289b4b4910d305a377f706a0bf7
+    PATCH_COMMAND  "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/gamespy-patches.cmake"
 )
 
 FetchContent_MakeAvailable(gamespy)
