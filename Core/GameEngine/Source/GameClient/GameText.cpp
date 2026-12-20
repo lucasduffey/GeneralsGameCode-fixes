@@ -161,8 +161,6 @@ class GameTextManager : public GameTextInterface
 		Int							m_textCount;
 		Int							m_maxLabelLen;
 		Char						m_buffer[MAX_UITEXT_LENGTH];
-		Char						m_buffer2[MAX_UITEXT_LENGTH];
-		Char						m_buffer3[MAX_UITEXT_LENGTH];
 		WideChar				m_tbuffer[MAX_UITEXT_LENGTH*2];
 
 		StringInfo			*m_stringInfo;
@@ -187,9 +185,12 @@ class GameTextManager : public GameTextInterface
 
 		void						stripSpaces ( WideChar *string );
 		void						removeLeadingAndTrailing ( Char *m_buffer );
-		void						readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen );
+		void						readToEndOfQuote( File *file, const Char *line, AsciiString& text, AsciiString& speech );
+		Bool						readQuotedText( File *file, const Char *&line, AsciiString& text );
+		void						readSpeechName( File *file, const Char *&line, AsciiString& speech );
+		Bool						readQuoteChar( File *file, const Char *&line, Char& ch );
 		void						reverseWord ( Char *file, Char *lp );
-		void						translateCopy( WideChar *outbuf, Char *inbuf );
+		void						translateCopy( WideChar *outbuf, const Char *inbuf );
 		Bool						getStringCount( const Char *filename, Int& textCount );
 		Bool						getCSFInfo ( const Char *filename );
 		Bool						parseCSF(  const Char *filename );
@@ -263,8 +264,6 @@ GameTextManager::GameTextManager()
 	for(Int i=0; i < MAX_UITEXT_LENGTH; i++)
 	{
 		m_buffer[i] = 0;
-		m_buffer2[i] = 0;
-		m_buffer3[i] = 0;
 	}
 }
 
@@ -493,141 +492,152 @@ void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
 }
 
 //============================================================================
-// GameTextManager::readToEndOfQuote
+// GameTextManager::readQuoteChar
 //============================================================================
 
-void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen )
+// Gets the next character of a quoted entry: first the rest of the line that the caller has read,
+// then the newline that ended that line, then the file. Returns FALSE at the end of the file.
+Bool GameTextManager::readQuoteChar( File *file, const Char *&line, Char& ch )
 {
-	Int slash = FALSE;
-	Int state = 0;
-	Int line_start = FALSE;
-	Char ch;
-	Int ccount = 0;
-	Int len = 0;
-	Int done = FALSE;
-	// TheSuperHackers @bugfix lucasduffey 06/12/2026 Build the text and speech name in strings and copy them out with strlcpy, so they cannot overrun their buffers.
-	AsciiString text;
-	AsciiString speech;
-	const Int bufLen = maxBufLen;
-
-	while ( maxBufLen )
+	if ( line )
 	{
-		// get next Char
-
-		if ( in )
+		ch = *line++;
+		if ( ch == 0 )
 		{
-			if ( (ch = *in++) == 0 )
-			{
-				in = nullptr; // have exhausted the input m_buffer
-				ch = readChar ( file );
-			}
+			line = nullptr; // have used up the line
+			ch = '\n';
 		}
-		else
-		{
-			ch = readChar ( file );
-		}
+		return TRUE;
+	}
 
-		if ( ch == EOF )
+	return file->read( &ch, 1 ) == 1;
+}
+
+//============================================================================
+// GameTextManager::readQuotedText
+//============================================================================
+
+// Reads the text up to the closing quote, at most MAX_UITEXT_LENGTH characters. Line breaks and other
+// white space become spaces; escapes are kept as written for translateCopy. Returns FALSE if the entry
+// ends before the closing quote.
+Bool GameTextManager::readQuotedText( File *file, const Char *&line, AsciiString& text )
+{
+	Bool slash = FALSE;
+	Bool ended = FALSE; // a zero byte ends the text, but the rest of the quote is still read
+
+	for ( Int count = 0; count < MAX_UITEXT_LENGTH; ++count )
+	{
+		Char ch;
+		// A byte of 0xFF reads as EOF in a signed Char, and has always ended the entry here.
+		if ( !readQuoteChar( file, line, ch ) || ch == EOF )
 		{
-			strlcpy( out, text.str(), bufLen );
-			return ;
+			return FALSE;
 		}
 
 		if ( ch == '\n' )
 		{
-			line_start = TRUE;
 			slash = FALSE;
-			ccount = 0;
 			ch = ' ';
 		}
-		else if ( ch == '\\' && !slash)
+		else if ( ch == '\\' )
 		{
-			slash = TRUE;
-		}
-		else if ( ch == '\\' && slash)
-		{
-			slash = FALSE;
+			slash = !slash;
 		}
 		else if ( ch == '"' && !slash )
 		{
-			break; // done
+			break; // closing quote
 		}
 		else
 		{
 			slash = FALSE;
 		}
 
-		if ( iswspace ( ch ))
+		if ( iswspace ( ch ) )
 		{
 			ch = ' ';
 		}
 
-		text.concat( ch );
-		maxBufLen--;
+		if ( ch == 0 )
+		{
+			ended = TRUE;
+		}
+
+		if ( !ended )
+		{
+			text.concat( ch );
+		}
 	}
 
-	strlcpy( out, text.str(), bufLen );
+	return TRUE;
+}
 
-	while ( !done )
+//============================================================================
+// GameTextManager::readSpeechName
+//============================================================================
+
+// Reads the rest of the line after the closing quote. The speech file name is the first run of letters,
+// digits and underscores, after any spaces and '='. A name ending in a digit gets an 'e' appended.
+void GameTextManager::readSpeechName( File *file, const Char *&line, AsciiString& speech )
+{
+	enum { BEFORE_NAME, IN_NAME, AFTER_NAME } state = BEFORE_NAME;
+	Int len = 0;
+	Char ch;
+
+	while ( readQuoteChar( file, line, ch ) && ch != '\n' && ch != EOF )
 	{
-		// get next Char
-
-		if ( in )
+		if ( state == BEFORE_NAME )
 		{
-			if ( (ch = *in++) == 0 )
+			if ( iswspace ( ch ) || ch == '=' )
 			{
-				in = nullptr; // have exhausted the input m_buffer
-				ch = readChar ( file );
+				continue;
+			}
+			state = IN_NAME;
+		}
+
+		if ( state == IN_NAME )
+		{
+			if ( ( ch >= 'a' && ch <= 'z' ) || ( ch >= 'A' && ch <= 'Z' ) || ( ch >= '0' && ch <= '9' ) || ch == '_' )
+			{
+				// The rest of an over-long name is read but not kept.
+				if ( len < MAX_UITEXT_LENGTH - 1 )
+				{
+					speech.concat( ch );
+					++len;
+				}
+			}
+			else
+			{
+				state = AFTER_NAME;
 			}
 		}
-		else
-		{
-			ch = readChar ( file );
-		}
-
-		if ( ch == '\n' || ch == EOF )
-		{
-			break;
-		}
-
-		switch ( state )
-		{
-
-			case 0:
-				if ( iswspace ( ch ) || ch == '=' )
-				{
-					break;
-				}
-
-				state = 1;
-				FALLTHROUGH;
-			case 1:
-				if ( ( ch >= 'a' && ch <= 'z') || ( ch >= 'A' && ch <='Z') || (ch >= '0' && ch <= '9') || ch == '_' )
-				{
-					if ( len < bufLen )
-					{
-						speech.concat( ch );
-						len++;
-					}
-					break;
-				}
-				state = 2;
-				FALLTHROUGH;
-			case 2:
-				break;
-		}
 	}
 
-	if ( len )
+	if ( len > 0 )
 	{
-		if ( ( ch = speech.getCharAt( len - 1 ) ) >= '0' && ch <= '9' )
+		ch = speech.getCharAt( len - 1 );
+		if ( ch >= '0' && ch <= '9' )
 		{
 			speech.concat( 'e' );
 		}
 	}
+}
 
-	strlcpy( wavefile, speech.str(), bufLen );
+//============================================================================
+// GameTextManager::readToEndOfQuote
+//============================================================================
 
+// TheSuperHackers @bugfix lucasduffey 20/12/2026 Read the quoted text and the speech name into strings
+// instead of fixed buffers, so a long speech name can no longer overrun the string manager.
+// line is the rest of the line after the opening quote.
+void GameTextManager::readToEndOfQuote( File *file, const Char *line, AsciiString& text, AsciiString& speech )
+{
+	text.clear();
+	speech.clear();
+
+	if ( readQuotedText( file, line, text ) )
+	{
+		readSpeechName( file, line, speech );
+	}
 }
 
 
@@ -676,7 +686,7 @@ void GameTextManager::reverseWord ( Char *file, Char *lp )
 // GameTextManager::translateCopy
 //============================================================================
 
-void GameTextManager::translateCopy( WideChar *outbuf, Char *inbuf )
+void GameTextManager::translateCopy( WideChar *outbuf, const Char *inbuf )
 {
 	Int slash = FALSE;
 
@@ -826,10 +836,9 @@ Bool GameTextManager::getStringCount( const char *filename, Int& textCount )
 
 		if( m_buffer[0] == '"' )
 		{
-				Int len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-			readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
+			AsciiString text;
+			AsciiString speech;
+			readToEndOfQuote( file, &m_buffer[1], text, speech );
 		}
 		else if( stricmp( m_buffer, "END") == 0 )
 		{
@@ -1071,10 +1080,9 @@ Bool GameTextManager::parseStringFile( const char *filename )
 
 			if( m_buffer[0] == '"' )
 			{
-				len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
+				AsciiString text;
+				AsciiString speech;
+				readToEndOfQuote( file, &m_buffer[1], text, speech );
 
 
 				if ( readString )
@@ -1085,11 +1093,11 @@ Bool GameTextManager::parseStringFile( const char *filename )
 				else
 				{
 					// Copy string into new home
-					translateCopy( m_tbuffer, m_buffer2 );
+					translateCopy( m_tbuffer, text.str() );
 					stripSpaces ( m_tbuffer );
 
 					m_stringInfo[listCount].text = m_tbuffer ;
-					m_stringInfo[listCount].speech = m_buffer3;
+					m_stringInfo[listCount].speech = speech;
 					readString = TRUE;
 				}
 			}
@@ -1202,10 +1210,9 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 
 			if( m_buffer[0] == '"' )
 			{
-				len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
+				AsciiString text;
+				AsciiString speech;
+				readToEndOfQuote( file, &m_buffer[1], text, speech );
 
 
 				if ( readString )
@@ -1216,7 +1223,7 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 				else
 				{
 					// Copy string into new home
-					translateCopy( m_tbuffer, m_buffer2 );
+					translateCopy( m_tbuffer, text.str() );
 					stripSpaces ( m_tbuffer );
 
 					UnicodeString text = UnicodeString(m_tbuffer);
@@ -1224,7 +1231,7 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 						TheLanguageFilter->filterLine(text);
 
 					m_mapStringInfo[listCount].text = text;
-					m_mapStringInfo[listCount].speech = m_buffer3;
+					m_mapStringInfo[listCount].speech = speech;
 					readString = TRUE;
 				}
 			}
