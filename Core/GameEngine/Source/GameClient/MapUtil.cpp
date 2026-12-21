@@ -632,7 +632,23 @@ Bool MapCache::addMap(
 
 	DEBUG_LOG(("MapCache::addMap(): caching '%s' because '%s' was not found", fname.str(), lowerFname.str()));
 
-	loadMap(fname); // Just load for querying the data, since we aren't playing this map.
+	// TheSuperHackers @bugfix lucasduffey 20/12/2026 Skip a map that cannot be opened or parsed instead of letting the
+	// error escape the map cache scan, which crashed the game at the main menu on every launch.
+	Bool loaded = FALSE;
+	try
+	{
+		loaded = loadMap(fname); // Just load for querying the data, since we aren't playing this map.
+	}
+	catch (ErrorCode)
+	{
+		DEBUG_LOG(("MapCache::addMap(): '%s' is not a valid map file", fname.str()));
+	}
+	if (!loaded)
+	{
+		DEBUG_LOG(("MapCache::addMap(): skipping '%s' because it failed to load", fname.str()));
+		resetMap();
+		return FALSE;
+	}
 
 	// The map is now loaded.  Pick out what we need.
 	MapMetaData md;

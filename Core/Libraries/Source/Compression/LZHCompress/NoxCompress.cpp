@@ -225,7 +225,8 @@ Bool DecompressMemory		(void *inBufferVoid, Int inSize, void *outBufferVoid, Int
 
 	// Parameter checking
 
-	if (( inBuffer == nullptr ) || ( outBuffer == nullptr ) || ( inSize < 4 ) || ( outSize == 0 ))
+	// TheSuperHackers @bugfix lucasduffey 20/12/2026 Refuse a negative output size, which would become a huge unsigned size.
+	if (( inBuffer == nullptr ) || ( outBuffer == nullptr ) || ( inSize < 4 ) || ( outSize <= 0 ))
 		return FALSE;
 
 	// Get compressed size of file.
@@ -241,13 +242,19 @@ Bool DecompressMemory		(void *inBufferVoid, Int inSize, void *outBufferVoid, Int
 	// Just Do it!
 	decompress = LZHLCreateDecompressor();
 
+	// TheSuperHackers @bugfix lucasduffey 20/12/2026 Fail when the decoder fails and report the size actually decoded,
+	// so that callers can tell a short or broken stream from a good one.
+	Bool success = TRUE;
 	for (;;)
 	{
 		ok = LZHLDecompress( decompress, outBuffer + rawSize - dstSz, &dstSz,
 																		 inBuffer + compressedSize - srcSz, &srcSz);
 
 		if ( !ok )
+		{
+			success = FALSE;
 			break;
+		}
 
 		if (srcSz <= 0)
 			break;
@@ -255,9 +262,9 @@ Bool DecompressMemory		(void *inBufferVoid, Int inSize, void *outBufferVoid, Int
 
 	LZHLDestroyDecompressor(decompress);
 
-	outSize = rawSize;
+	outSize = (Int)(rawSize - dstSz);
 
-	return TRUE;
+	return success;
 
 }
 

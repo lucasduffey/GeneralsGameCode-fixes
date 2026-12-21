@@ -185,11 +185,20 @@ int main(int argc, char **argv)
 	{
 		DEBUG_LOG(("No compression requested, writing uncompressed data"));
 		int outSize = CompressionManager::getUncompressedSize(inputData, inputSize);
-		char *outData = new char[outSize];
-		CompressionManager::decompressData(inputData, inputSize, outData, outSize);
+		// TheSuperHackers @bugfix lucasduffey 20/12/2026 Fail instead of writing an uninitialized buffer when decompression fails.
+		char *outData = outSize > 0 ? new char[outSize] : nullptr;
+		if (outData == nullptr || CompressionManager::decompressData(inputData, inputSize, outData, outSize) != outSize)
+		{
+			DEBUG_LOG(("Cannot decompress input '%s'", inFile.c_str()));
+			delete[] outData;
+			fclose(fpOut);
+			delete[] inputData;
+			return EXIT_FAILURE;
+		}
 
 		// Write the output file
 		fwrite(outData, 1, outSize, fpOut);
+		delete[] outData;
 	}
 	else
 	{

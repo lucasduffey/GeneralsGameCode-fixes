@@ -285,11 +285,16 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 
 	CompressionType compType = getCompressionType(src, srcLen);
 
-	// TheSuperHackers @bugfix lucasduffey 06/12/2026 The BTree and Huff decoders do not check the output size.
-	// The game never writes these formats, so they are no longer decoded.
-	if (compType == COMPRESSION_BTREE || compType == COMPRESSION_HUFF)
+	// TheSuperHackers @bugfix lucasduffey 20/12/2026 Decode BTree, Huff and RefPack with decoders that stay within
+	// both buffers and fail unless the data decodes to exactly the size in its header. WorldBuilder can save maps
+	// in all three formats, so all three must keep loading.
+	if (compType == COMPRESSION_BTREE)
 	{
-		return 0;
+		return BTREE_decode_bounded(dest, destLen, src+8, srcLen-8);
+	}
+	if (compType == COMPRESSION_HUFF)
+	{
+		return HUFF_decode_bounded(dest, destLen, src+8, srcLen-8);
 	}
 	if (compType == COMPRESSION_REFPACK)
 	{
@@ -298,9 +303,11 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 
 	if (compType == COMPRESSION_NOXLZH)
 	{
-		Bool ret = DecompressMemory(src+8, srcLen-8, dest, destLen);
+		// TheSuperHackers @bugfix lucasduffey 20/12/2026 Return the size actually decoded, and 0 if decoding failed.
+		Int outLen = destLen;
+		Bool ret = DecompressMemory(src+8, srcLen-8, dest, outLen);
 		if (ret)
-			return destLen;
+			return outLen;
 		else
 			return 0;
 	}
