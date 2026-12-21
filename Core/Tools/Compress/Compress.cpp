@@ -45,6 +45,8 @@ void dumpHelp(const char *exe)
 	DEBUG_LOG(("Compression modes:"));
 	for (int i=COMPRESSION_MIN; i<=COMPRESSION_MAX; ++i)
 	{
+		if (!CompressionManager::isValidCompressionType(i))
+			continue;
 		DEBUG_LOG(("   %s", CompressionManager::getCompressionNameByType((CompressionType)i)));
 	}
 }
@@ -88,6 +90,8 @@ int main(int argc, char **argv)
 			{
 				for (int j=COMPRESSION_MIN; j<=COMPRESSION_MAX; ++j)
 				{
+					if (!CompressionManager::isValidCompressionType(j))
+						continue;
 					if ( stricmp(CompressionManager::getCompressionNameByType((CompressionType)j), argv[i]) == 0 )
 					{
 						compressType = (CompressionType)j;
@@ -184,12 +188,28 @@ int main(int argc, char **argv)
 	if (compressType == COMPRESSION_NONE)
 	{
 		DEBUG_LOG(("No compression requested, writing uncompressed data"));
+		if (!CompressionManager::isDataCompressed(inputData, inputSize))
+		{
+			DEBUG_LOG(("'%s' does not use a supported compression type", inFile.c_str()));
+			fclose(fpOut);
+			delete[] inputData;
+			return EXIT_FAILURE;
+		}
 		int outSize = CompressionManager::getUncompressedSize(inputData, inputSize);
 		char *outData = new char[outSize];
-		CompressionManager::decompressData(inputData, inputSize, outData, outSize);
+		int decompressedSize = CompressionManager::decompressData(inputData, inputSize, outData, outSize);
+		if (decompressedSize != outSize)
+		{
+			DEBUG_LOG(("Cannot decompress '%s'", inFile.c_str()));
+			delete[] outData;
+			fclose(fpOut);
+			delete[] inputData;
+			return EXIT_FAILURE;
+		}
 
 		// Write the output file
 		fwrite(outData, 1, outSize, fpOut);
+		delete[] outData;
 	}
 	else
 	{
