@@ -33,476 +33,112 @@
 /*  Internal Functions                                          */
 /****************************************************************/
 
-struct HuffDecodeContext
+// TheSuperHackers @bugfix lucasduffey 20/12/2026 Decode Huff data without reading or writing past the given buffers.
+// The original decoder trusted the code tables, the counts and the run lengths in the data, read past the end of the
+// input and wrote past dest. This decoder reads the same bit stream but checks every read, write and table index.
+
+#define HUFF_MAXCODEBITS 16     /* longest code a table may describe (the encoder makes at most 15) */
+#define HUFF_MAXNUMBITS  30     /* longest number field that fits in 31 bits */
+
+struct HuffBitReader
 {
-    unsigned char  *s;
-    int             bitsleft;
-    unsigned int   bits;
+    const unsigned char *s;     /* next byte to load */
+    const unsigned char *send;  /* end of the input */
+    unsigned int         bits;  /* unread bits, left justified */
+    int                  nbits; /* number of loaded bits in bits */
+    int                  pad;   /* number of zero bits loaded from past the end of the input */
 };
 
-/****************************************************************/
-/*  Huffman Unpacker                                            */
-/****************************************************************/
-
-static int ZERO=0;
-
-#define GET16BITS() \
-    bitsunshifted =  qs[0] | (bitsunshifted << 8);\
-    bitsunshifted =  qs[1] | (bitsunshifted << 8);\
-    qs += 2;
-
-
-#define SQgetbits(v,n)\
-    if (n) \
-    { \
-        v = bits >> (32-(n));\
-        bits <<= (n);\
-        bitsleft -= (n);\
-    } \
-\
-    if (bitsleft<0)\
-    {\
-        GET16BITS() \
-\
-        bits = bitsunshifted<<(-bitsleft);\
-        bitsleft += 16;\
-    }
-
-
-#define SQgetnum(v) \
-    if ((int)bits<0)\
-    {\
-        SQgetbits(v,3);\
-        v -= 4;\
-    }\
-    else\
-    {\
-        int             n;\
-        unsigned int   v1;\
-\
-        if (bits>>16)\
-        {\
-            n=2;\
-            do\
-            {\
-                bits <<= 1; \
-                ++n;\
-            }\
-            while ((int)bits>=0);\
-            bits <<= 1;\
-            bitsleft -= (n-1);\
-            SQgetbits(v,ZERO);\
-        }\
-        else\
-        {\
-            n=2;\
-            do\
-            {\
-                ++n;\
-                SQgetbits(v,1);\
-            }\
-            while (!v);\
-        }\
-        if (n>16)\
-        {\
-            SQgetbits(v,n-16);\
-            SQgetbits(v1,16);\
-            v = (v1|(v<<16))+(1<<n)-4;\
-        }\
-        else\
-        {\
-            SQgetbits(v,n);\
-            v = (v+(1<<n)-4);\
-        }\
-    }
-
-/* note:  requires 'amt' be a multiple of 16 */
-#define SQmemset(ptr, val, amt) \
-{\
-    int i = amt/16;\
-    int intval = (val<<24)|(val<<16)|(val<<8)|val;\
-    int* lptr = (int*)ptr;\
-\
-    while (i)\
-    {\
-        lptr[0] = intval;\
-        lptr[1] = intval;\
-        lptr[2] = intval;\
-        lptr[3] = intval;\
-        lptr += 4;\
-        --i;\
-    }\
-}\
-
-static int HUFF_decompress(unsigned char *packbuf, unsigned char *unpackbuf)
+/* Load bytes until at least 25 bits are loaded. Past the end of the input load zero bits and count them. */
+static void HUFF_fill(struct HuffBitReader *br)
 {
-    unsigned int    type;
-    unsigned char   clue;
-    int            ulen;
-    unsigned int    cmp;
-    int             bitnum=0;
-    int             cluelen=0;
-    unsigned char   *qs;
-    unsigned char   *qd;
-    unsigned int   bits;
-    unsigned int   bitsunshifted=0;
-    int             numbits;
-    int             bitsleft;
-    unsigned int   v;
-
-    qs = packbuf;
-    qd = unpackbuf;
-    ulen = 0L;
-
-    if (qs)
+    while (br->nbits <= 24)
     {
-        {
-            int             mostbits;
-            int             i;
-            int             bitnumtbl[16];
-            unsigned int    deltatbl[16];
-            unsigned int    cmptbl[16];
-            unsigned char   codetbl[256];
-            unsigned char   quickcodetbl[256];
-            unsigned char   quicklentbl[256];
-
-            bitsleft = -16;                                 /* init bit stream */
-            bits = 0;
-            SQgetbits(v,ZERO);
-
-            SQgetbits(type,16);
-
-            if (type&0x8000) /* 4 byte size field */
-            {
-                /* (skip nothing for 0x30fb) */
-                if (type&0x100)                                 /* skip ulen */
-                {
-                    SQgetbits(v,16);
-                    SQgetbits(v,16);
-                }
-                type &= ~0x100;
-
-                SQgetbits(v,16);                                 /* unpack len */
-                SQgetbits(ulen,16);
-                ulen |= (v<<16);
-            }
-            else
-            {
-                /* (skip nothing for 0x30fb) */
-                if (type&0x100)                                 /* skip ulen */
-                {
-                    SQgetbits(v,8);
-                    SQgetbits(v,16);
-                }
-                type &= ~0x100;
-
-                SQgetbits(v,8);                                 /* unpack len */
-                SQgetbits(ulen,16);
-                ulen |= (v<<16);
-            }
-
-            {
-                {
-                    int numchars;
-
-                    {
-                        unsigned int basecmp;
-
-                        {
-                            unsigned int t;
-                            SQgetbits(t,8);                          /* clue byte */
-                            clue = (unsigned char)t;
-                        }
-
-                        numchars = 0;
-                        numbits = 1;
-                        basecmp = (unsigned int) 0;
-
-                        /* decode bitnums */
-
-                        do
-                        {
-                            basecmp <<= 1;
-                            deltatbl[numbits] = basecmp-numchars;
-
-                            SQgetnum(bitnum);               /* # of codes of n bits */
-                            bitnumtbl[numbits] = bitnum;
-
-                            numchars += bitnum;
-                            basecmp += bitnum;
-
-                            cmp = 0;
-                            if (bitnum)                             /* left justify cmp */
-                                cmp = (basecmp << (16-numbits) & 0xffff);
-
-                            cmptbl[numbits++] = cmp;
-
-                        }
-                        while (!bitnum || cmp);                     /* n+1 bits in cmp? */
-                    }
-                    cmptbl[numbits-1] = 0xffffffff;               /* force match on most bits */
-
-                    mostbits = numbits-1;
-
-                    /* decode leapfrog code table */
-
-                    {
-                        signed char     leap[256];
-                        unsigned char   nextchar;
-
-                        SQmemset(leap,0,256);
-                        nextchar = (unsigned char) -1;
-
-                        for (i=0;i<numchars;++i)
-                        {
-                            int leapdelta=0;
-
-                            SQgetnum(leapdelta);
-                            ++leapdelta;
-
-                            do
-                            {
-                                ++nextchar;
-                                if (!leap[nextchar])
-                                    --leapdelta;
-                            } while (leapdelta);
-
-                            leap[nextchar] = 1;
-                            codetbl[i] = nextchar;
-                        }
-                    }
-                }
-
-/****************************************************************/
-/*  Make fast 8 tables                                          */
-/****************************************************************/
-
-                SQmemset(quicklentbl,64,256);
-
-                {
-                    int bits;
-                    int bitnum;
-                    int numbitentries;
-                    int nextcode;
-                    int nextlen;
-                    int i;
-                    unsigned char *codeptr;
-                    unsigned char *quickcodeptr;
-                    unsigned char *quicklenptr;
-
-                    codeptr = codetbl;
-                    quickcodeptr = quickcodetbl;
-                    quicklenptr = quicklentbl;
-
-                    for (bits=1; bits<=mostbits; ++bits)
-                    {
-                        bitnum = bitnumtbl[bits];
-                        if (bits>=9)
-                            break;
-                        numbitentries = 1<<(8-bits);
-
-                        while (bitnum--)
-                        {
-                            nextcode = *codeptr++;
-                            nextlen = bits;
-                            if (nextcode==clue)
-                            {
-                                cluelen = bits;
-                                nextlen = 96;                   /* will force out of main loop */
-                            }
-                            for (i=0; i<numbitentries; ++i)
-                            {
-                                *quickcodeptr++ = (unsigned char) nextcode;
-                                *quicklenptr++ = (unsigned char) nextlen;
-                            }
-                        }
-                    }
-                }
-            }
-
-/****************************************************************/
-/*  Main decoder                                                */
-/****************************************************************/
-
-            for (;;)
-            {
-                unsigned char   *quickcodeptr = quickcodetbl;
-                unsigned char   *quicklenptr  = quicklentbl;
-
-                goto nextloop;
-
-/* quick 8 fetch */
-
-                do
-                {
-
-                    *qd++ = quickcodeptr[bits>>24];
-                    GET16BITS();
-                    bits = bitsunshifted<<(16-bitsleft);
-
-/* quick 8 decode */
-
-nextloop:
-                    numbits = quicklenptr[bits>>24];
-                    bitsleft -= numbits;
-
-                    if (bitsleft>=0)
-                    {
-                        do
-                        {
-                            *qd++ = quickcodeptr[bits>>24];
-                            bits <<= numbits;
-
-                            numbits = quicklenptr[bits>>24];
-                            bitsleft -= numbits;
-                            if (bitsleft<0) break;
-                            *qd++ = quickcodeptr[bits>>24];
-                            bits <<= numbits;
-
-                            numbits = quicklenptr[bits>>24];
-                            bitsleft -= numbits;
-                            if (bitsleft<0) break;
-                            *qd++ = quickcodeptr[bits>>24];
-                            bits <<= numbits;
-
-                            numbits = quicklenptr[bits>>24];
-                            bitsleft -= numbits;
-                            if (bitsleft<0) break;
-                            *qd++ = quickcodeptr[bits>>24];
-                            bits <<= numbits;
-
-                            numbits = quicklenptr[bits>>24];
-                            bitsleft -= numbits;
-
-                        } while (bitsleft>=0);
-                    }
-                    bitsleft += 16;
-
-                } while (bitsleft>=0);  /* would fetching 16 bits do it? */
-
-                bitsleft = bitsleft-16+numbits;   /* back to normal */
-
-/****************************************************************/
-/*  16 bit decoder                                              */
-/****************************************************************/
-
-                {
-                    unsigned char   code;
-
-
-                    if (numbits!=96)
-                    {
-                        cmp = (unsigned int) (bits>>16);  /* 16 bit left justified compare */
-
-                        numbits = 8;
-                        do
-                        {
-                            ++numbits;
-                        }
-                        while (cmp>=cmptbl[numbits]);
-                    }
-                    else
-                        numbits = cluelen;
-
-
-                    cmp = bits >> (32-(numbits));
-                    bits <<= (numbits);
-                    bitsleft -= (numbits);
-
-                    code = codetbl[cmp-deltatbl[numbits]];  /* the code */
-
-                    if (code!=clue && bitsleft>=0)
-                    {
-                        *qd++ = code;
-                        goto nextloop;
-                    }
-
-                    if (bitsleft<0)
-                    {
-                        GET16BITS();
-                        bits = bitsunshifted<<-bitsleft;
-                        bitsleft += 16;
-                    }
-
-                    if (code!=clue)
-                    {
-                        *qd++ = code;
-                        goto nextloop;
-                    }
-
-                    /* handle clue */
-
-                    {
-                        int    runlen=0;
-                        unsigned char *d=qd;
-                        unsigned char *dest;
-
-                        SQgetnum(runlen);
-                        if (runlen)                             /* runlength sequence */
-                        {
-                            dest = d+runlen;
-                            code = *(d-1);
-                            do
-                            {
-                                *d++ = code;
-                            } while (d<dest);
-
-                            qd = d;
-                            goto nextloop;
-                        }
-                    }
-
-                    SQgetbits(v,1);                         /* End Of File */
-                    if (v)
-                        break;
-
-                    {
-                        unsigned int t;
-                        SQgetbits(t,8);                    /* explicite byte */
-                        code = (unsigned char)t;
-                    }
-                    *qd++ = code;
-                    goto nextloop;
-                }
-
-            }
-
-
-/****************************************************************/
-/*  Undelta                                                     */
-/****************************************************************/
-
-            {
-                int i;
-                int nextchar;
-
-                if (type==0x32fb || type==0xb2fb)                           /* deltaed? */
-                {
-                    i = 0;
-                    qd = unpackbuf;
-                    while (qd<unpackbuf+ulen)
-                    {
-                        i += (int) *qd;
-                        *qd++ = (unsigned char) i;
-                    }
-                }
-                else if (type==0x34fb || type==0xb4fb)                      /* accelerated? */
-                {
-
-                    i = 0;
-                    nextchar = 0;
-                    qd = unpackbuf;
-                    while (qd<unpackbuf+ulen)
-                    {
-                        i += (int) *qd;
-                        nextchar += i;
-                        *qd++ = (unsigned char) nextchar;
-                    }
-                }
-            }
-        }
+        unsigned int byte = 0;
+        if (br->s < br->send)
+            byte = *br->s++;
+        else
+            br->pad += 8;
+        br->bits |= byte << (24 - br->nbits);
+        br->nbits += 8;
     }
-    return(ulen);
+}
+
+/* Drop n (1..16) loaded bits. Fails if that used a bit from past the end of the input. */
+static bool HUFF_skipbits(struct HuffBitReader *br, int n)
+{
+    br->bits <<= n;
+    br->nbits -= n;
+    return br->nbits >= br->pad;
+}
+
+/* Read n (1..16) bits. */
+static bool HUFF_getbits(struct HuffBitReader *br, int n, unsigned int *v)
+{
+    HUFF_fill(br);
+    *v = br->bits >> (32 - n);
+    return HUFF_skipbits(br, n);
+}
+
+/* Read a number in the same format as the original SQgetnum macro. */
+static bool HUFF_getnum(struct HuffBitReader *br, unsigned int *num)
+{
+    unsigned int v;
+    unsigned int v1;
+    unsigned int top;
+    int          n;
+
+    HUFF_fill(br);
+    top = br->bits >> 16;
+    if (top & 0x8000)                   /* 1xx: 0..3 */
+    {
+        if (!HUFF_getbits(br, 3, &v))
+            return false;
+        *num = v - 4;
+        return true;
+    }
+
+    if (top)                            /* k zeros and a one in the next 16 bits: n = k+2 */
+    {
+        n = 2;
+        do
+        {
+            top <<= 1;
+            ++n;
+        }
+        while (!(top & 0x8000));
+        if (!HUFF_skipbits(br, n-1))
+            return false;
+    }
+    else                                /* k >= 16 zeros, read one bit at a time: n = k+3 */
+    {
+        n = 2;
+        do
+        {
+            ++n;
+            if (n > HUFF_MAXNUMBITS)
+                return false;
+            if (!HUFF_getbits(br, 1, &v))
+                return false;
+        }
+        while (!v);
+    }
+
+    if (n > 16)
+    {
+        if (!HUFF_getbits(br, n-16, &v))
+            return false;
+        if (!HUFF_getbits(br, 16, &v1))
+            return false;
+        *num = (v1|(v<<16)) + (1u<<n) - 4;
+    }
+    else
+    {
+        if (!HUFF_getbits(br, n, &v))
+            return false;
+        *num = v + (1u<<n) - 4;
+    }
+    return true;
 }
 
 #if defined(_MSC_VER)
@@ -561,9 +197,214 @@ int GCALL HUFF_size(const void *compresseddata)
     return(len);
 }
 
-int GCALL HUFF_decode(void *dest, const void *compresseddata, int *compressedsize)
+// TheSuperHackers @bugfix lucasduffey 20/12/2026 Decode Huff data without reading or writing past the given buffers.
+// Returns the uncompressed size, or 0 if the data is invalid, does not fit in dest or does not decode to the size in its header.
+int GCALL HUFF_decode_bounded(void *dest, int destsize, const void *compresseddata, int compressedsize)
 {
-    return(HUFF_decompress((unsigned char *)compresseddata, (unsigned char *)dest));
+    struct HuffBitReader br;
+    unsigned int   type;
+    unsigned int   ulen;
+    unsigned int   v;
+    unsigned int   clue;
+    unsigned int   bitnum;
+    unsigned int   basecmp;
+    unsigned int   cmp;
+    unsigned int   index;
+    unsigned int   num;
+    unsigned int   numchars;
+    int            numbits;
+    int            i;
+    unsigned int   deltatbl[HUFF_MAXCODEBITS+1];
+    unsigned int   cmptbl[HUFF_MAXCODEBITS+1];
+    unsigned char  codetbl[256];
+    unsigned char  leap[256];
+    unsigned char  nextchar;
+    unsigned char  code;
+    unsigned char  *d;
+    unsigned char  *dstart;
+    unsigned char  *dend;
+
+    if (!dest || !compresseddata || destsize < 0 || compressedsize < 2)
+        return 0;
+    if (!HUFF_is(compresseddata))
+        return 0;
+
+    br.s = (const unsigned char *) compresseddata;
+    br.send = br.s + compressedsize;
+    br.bits = 0;
+    br.nbits = 0;
+    br.pad = 0;
+
+    /* header */
+
+    if (!HUFF_getbits(&br, 16, &type))
+        return 0;
+
+    if (type&0x8000)                    /* 4 byte size field */
+    {
+        if (type&0x100)                 /* skip ulen */
+        {
+            if (!HUFF_getbits(&br, 16, &v) || !HUFF_getbits(&br, 16, &v))
+                return 0;
+        }
+        if (!HUFF_getbits(&br, 16, &v) || !HUFF_getbits(&br, 16, &ulen))
+            return 0;
+    }
+    else
+    {
+        if (type&0x100)                 /* skip ulen */
+        {
+            if (!HUFF_getbits(&br, 8, &v) || !HUFF_getbits(&br, 16, &v))
+                return 0;
+        }
+        if (!HUFF_getbits(&br, 8, &v) || !HUFF_getbits(&br, 16, &ulen))
+            return 0;
+    }
+    ulen |= (v<<16);
+    type &= ~0x100;
+
+    if (ulen > (unsigned int)destsize)
+        return 0;
+
+    if (!HUFF_getbits(&br, 8, &clue))   /* clue byte */
+        return 0;
+
+    /* decode bitnums: the number of codes of each length */
+
+    numchars = 0;
+    numbits = 1;
+    basecmp = 0;
+    do
+    {
+        if (numbits > HUFF_MAXCODEBITS)
+            return 0;
+        basecmp <<= 1;
+        deltatbl[numbits] = basecmp-numchars;
+
+        if (!HUFF_getnum(&br, &bitnum))
+            return 0;
+        if (bitnum > 256-numchars)      /* more codes than byte values */
+            return 0;
+        numchars += bitnum;
+        basecmp += bitnum;
+        if (basecmp > (1u<<numbits))    /* more codes than fit in numbits bits */
+            return 0;
+
+        cmp = 0;
+        if (bitnum)                     /* left justify cmp */
+            cmp = (basecmp << (16-numbits)) & 0xffff;
+        cmptbl[numbits++] = cmp;
+    }
+    while (!bitnum || cmp);             /* n+1 bits in cmp? */
+    cmptbl[numbits-1] = 0xffffffff;     /* force match on most bits */
+
+    /* decode leapfrog code table */
+
+    memset(leap, 0, sizeof(leap));
+    nextchar = (unsigned char) -1;
+    for (i=0; i<(int)numchars; ++i)
+    {
+        if (!HUFF_getnum(&br, &num))
+            return 0;
+        if (num >= (unsigned int)(256-i))   /* skips more than the free byte values */
+            return 0;
+        ++num;
+        do
+        {
+            ++nextchar;
+            if (!leap[nextchar])
+                --num;
+        } while (num);
+        leap[nextchar] = 1;
+        codetbl[i] = nextchar;
+    }
+
+    /* main decoder */
+
+    dstart = (unsigned char *) dest;
+    d = dstart;
+    dend = dstart + ulen;
+
+    for (;;)
+    {
+        HUFF_fill(&br);
+        cmp = br.bits >> 16;            /* 16 bit left justified compare */
+        numbits = 1;
+        while (cmp >= cmptbl[numbits])  /* stops at the longest code length */
+            ++numbits;
+
+        index = (br.bits >> (32-numbits)) - deltatbl[numbits];
+        if (index >= numchars)
+            return 0;
+        if (!HUFF_skipbits(&br, numbits))
+            return 0;
+        code = codetbl[index];
+
+        if (code != clue)
+        {
+            if (d >= dend)
+                return 0;
+            *d++ = code;
+            continue;
+        }
+
+        /* handle clue */
+
+        if (!HUFF_getnum(&br, &num))
+            return 0;
+        if (num)                        /* runlength sequence */
+        {
+            if (d == dstart || num > (unsigned int)(dend-d))
+                return 0;
+            memset(d, d[-1], num);
+            d += num;
+            continue;
+        }
+
+        if (!HUFF_getbits(&br, 1, &v))  /* End Of File */
+            return 0;
+        if (v)
+            break;
+
+        if (!HUFF_getbits(&br, 8, &v))  /* explicit byte */
+            return 0;
+        if (d >= dend)
+            return 0;
+        *d++ = (unsigned char) v;
+    }
+
+    if (d != dend)
+        return 0;
+
+    /* undelta */
+
+    {
+        unsigned int sum;
+        unsigned int nextsum;
+
+        if (type==0x32fb || type==0xb2fb)                   /* deltaed? */
+        {
+            sum = 0;
+            for (d=dstart; d<dend; ++d)
+            {
+                sum += *d;
+                *d = (unsigned char) sum;
+            }
+        }
+        else if (type==0x34fb || type==0xb4fb)              /* accelerated? */
+        {
+            sum = 0;
+            nextsum = 0;
+            for (d=dstart; d<dend; ++d)
+            {
+                sum += *d;
+                nextsum += sum;
+                *d = (unsigned char) nextsum;
+            }
+        }
+    }
+
+    return (int)ulen;
 }
 
 #endif

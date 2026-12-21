@@ -37,11 +37,8 @@ bool        GCALL HUFF_is(const void *compresseddata);
 /* Decode Functions */
 
 int        GCALL HUFF_size(const void *compresseddata);
-#ifdef __cplusplus
-int        GCALL HUFF_decode(void *dest, const void *compresseddata, int *compressedsize=0);
-#else
-int        GCALL HUFF_decode(void *dest, const void *compresseddata, int *compressedsize);
-#endif
+// TheSuperHackers @bugfix lucasduffey 20/12/2026 Only the bounded decoder exists. The original decoder trusted the data and wrote past dest.
+int        GCALL HUFF_decode_bounded(void *dest, int destsize, const void *compresseddata, int compressedsize);
 
 /* Encode Functions */
 

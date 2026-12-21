@@ -287,39 +287,29 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 
 	CompressionType compType = getCompressionType(src, srcLen);
 
+	// TheSuperHackers @bugfix lucasduffey 20/12/2026 Decode BTree, Huff and RefPack with decoders that stay within
+	// both buffers and fail unless the data decodes to exactly the size in its header. WorldBuilder can save maps
+	// in all three formats, so all three must keep loading.
 	if (compType == COMPRESSION_BTREE)
 	{
-		Int slen = srcLen - 8;
-		Int ret = BTREE_decode(dest, src+8, &slen);
-		if (ret)
-			return ret;
-		else
-			return 0;
+		return BTREE_decode_bounded(dest, destLen, src+8, srcLen-8);
 	}
 	if (compType == COMPRESSION_HUFF)
 	{
-		Int slen = srcLen - 8;
-		Int ret = HUFF_decode(dest, src+8, &slen);
-		if (ret)
-			return ret;
-		else
-			return 0;
+		return HUFF_decode_bounded(dest, destLen, src+8, srcLen-8);
 	}
 	if (compType == COMPRESSION_REFPACK)
 	{
-		Int slen = srcLen - 8;
-		Int ret = REF_decode(dest, src+8, &slen);
-		if (ret)
-			return ret;
-		else
-			return 0;
+		return REF_decode_bounded(dest, destLen, src+8, srcLen-8);
 	}
 
 	if (compType == COMPRESSION_NOXLZH)
 	{
-		Bool ret = DecompressMemory(src+8, srcLen-8, dest, destLen);
+		// TheSuperHackers @bugfix lucasduffey 20/12/2026 Return the size actually decoded, and 0 if decoding failed.
+		Int outLen = destLen;
+		Bool ret = DecompressMemory(src+8, srcLen-8, dest, outLen);
 		if (ret)
-			return destLen;
+			return outLen;
 		else
 			return 0;
 	}
