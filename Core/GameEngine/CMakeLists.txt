@@ -120,6 +120,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/StatsCollector.h
     Include/Common/STLTypedefs.h
     Include/Common/StreamingArchiveFile.h
+    Include/Common/StrFile.h
     Include/Common/SubsystemInterface.h
 #    Include/Common/Team.h
 #    Include/Common/Terrain.h
