@@ -833,7 +833,10 @@ Bool GameTextManager::parseStringFile( const Char *filename, StringInfoVec& tabl
 		StringInfo& info = table[i];
 
 		info.label = entry.label.c_str();
-		m_maxLabelLen = max( m_maxLabelLen, (Int)entry.label.size() );
+		if ( (Int)entry.label.size() > m_maxLabelLen )
+		{
+			m_maxLabelLen = (Int)entry.label.size();
+		}
 
 		DEBUG_ASSERTCRASH( !entry.extraText, ("String label '%s' has more than one string defined!", entry.label.c_str()) );
 
