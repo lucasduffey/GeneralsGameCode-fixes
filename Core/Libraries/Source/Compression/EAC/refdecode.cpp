@@ -104,6 +104,8 @@ int GCALL REF_decode_bounded(void *dest, int destsize, const void *compresseddat
 
     type = *s++;
     type = (type<<8) + *s++;
+    if ((type & 0x7EFF) != 0x10FB)                /* 10fb, 11fb, 90fb or 91fb only, as REF_is */
+        return 0;
 
     sizebytes = (type&0x8000) ? 4 : 3;
     if (type&0x100)                               /* skip ulen */

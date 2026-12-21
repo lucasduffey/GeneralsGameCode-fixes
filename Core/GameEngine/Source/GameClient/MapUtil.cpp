@@ -641,7 +641,7 @@ Bool MapCache::addMap(
 	}
 	catch (ErrorCode)
 	{
-		DEBUG_LOG(("MapCache::addMap(): '%s' is not a valid map file", fname.str()));
+		DEBUG_CRASH(("MapCache::addMap(): '%s' is not a valid map file", fname.str()));
 	}
 	if (!loaded)
 	{
