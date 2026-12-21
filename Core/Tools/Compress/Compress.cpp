@@ -192,6 +192,7 @@ int main(int argc, char **argv)
 		{
 			DEBUG_LOG(("'%s' does not use a supported compression type", inFile.c_str()));
 			fclose(fpOut);
+			remove(outFile.c_str());
 			delete[] inputData;
 			return EXIT_FAILURE;
 		}
@@ -203,6 +204,7 @@ int main(int argc, char **argv)
 			DEBUG_LOG(("Cannot decompress '%s'", inFile.c_str()));
 			delete[] outData;
 			fclose(fpOut);
+			remove(outFile.c_str());
 			delete[] inputData;
 			return EXIT_FAILURE;
 		}
