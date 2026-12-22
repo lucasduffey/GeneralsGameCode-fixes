@@ -461,6 +461,92 @@ Int parseJobs(char *args[], int num)
 	return 1;
 }
 
+// TheSuperHackers @feature Headless AI versus AI skirmish match. See AIMatchSimulation.
+Int parseAIMatch(char *args[], int num)
+{
+	if (num <= 1 || args[1][0] == '\0' || args[1][0] == '-')
+	{
+		printf("Missing map name for -aimatch\n");
+		exit(1);
+	}
+
+	TheWritableGlobalData->m_aiMatchMap = args[1];
+	TheWritableGlobalData->m_shellMapOn = FALSE;
+
+	// The match always runs without a window, graphics, input and audio.
+	parseHeadless(args, num);
+
+	// Make it possible to run several matches at the same time, and while other clients are running.
+	// Each instance records to its own replay file, see RecorderClass::getLastReplayFileName.
+	rts::ClientInstance::setMultiInstance(TRUE);
+	rts::ClientInstance::skipPrimaryInstance();
+
+	return 2;
+}
+
+Int parseAIMatchPlayer(char *args[], int num)
+{
+	if (num <= 1 || args[1][0] == '\0' || args[1][0] == '-')
+	{
+		printf("Missing player description for -aiplayer\n");
+		exit(1);
+	}
+
+	TheWritableGlobalData->m_aiMatchPlayers.push_back(args[1]);
+	return 2;
+}
+
+static Int parseAIMatchNumber(char *args[], int num, const char *option, long minValue, long maxValue)
+{
+	if (num <= 1)
+	{
+		printf("Missing number for %s\n", option);
+		exit(1);
+	}
+
+	char *end;
+	errno = 0;
+	const long value = strtol(args[1], &end, 10);
+	if (errno == ERANGE || end == args[1] || *end != '\0' || value < minValue || value > maxValue)
+	{
+		printf("Invalid number for %s: '%s'\n", option, args[1]);
+		exit(1);
+	}
+
+	return static_cast<Int>(value);
+}
+
+Int parseAIMatchSeed(char *args[], int num)
+{
+	TheWritableGlobalData->m_aiMatchSeed = parseAIMatchNumber(args, num, "-aimatchseed", 0, INT_MAX);
+	return 2;
+}
+
+Int parseAIMatchMinutes(char *args[], int num)
+{
+	// The upper limit keeps the frame count of the time limit far away from the integer limits.
+	TheWritableGlobalData->m_aiMatchMaxMinutes = parseAIMatchNumber(args, num, "-aimatchminutes", 1, 24 * 60);
+	return 2;
+}
+
+Int parseAIMatchReplay(char *args[], int num)
+{
+	if (num <= 1 || args[1][0] == '\0' || args[1][0] == '-')
+	{
+		printf("Missing filename for -aimatchreplay\n");
+		exit(1);
+	}
+
+	if (strpbrk(args[1], "/\\:") != nullptr || strcmp(args[1], ".") == 0 || strcmp(args[1], "..") == 0)
+	{
+		printf("-aimatchreplay requires a filename without a directory\n");
+		exit(1);
+	}
+
+	TheWritableGlobalData->m_aiMatchReplayName = args[1];
+	return 2;
+}
+
 Int parseUseCwd(char *[], int)
 {
 	// -useCwd restores the startup working directory.
@@ -1304,6 +1390,20 @@ static CommandLineParam paramsForStartup[] =
 	// Load .big files from this folder after the game folder. Repeat it for more folders. Earlier folders take priority.
 	// In Zero Hour, the Generals InstallPath registry folder loads after them. Relative paths are resolved from the working directory.
 	{ "-dataDir", parseDataDir },
+
+	// TheSuperHackers @feature Play a skirmish match between computer players without a window, as fast
+	// as possible, record it as a regular replay, print the winner and exit. This implies -headless.
+	// -aimatch <map>: map name ("Tournament Desert") or map path ("Maps\\Tournament Desert\\Tournament Desert.map").
+	// -aiplayer <Faction>[:<Easy|Medium|Hard>[:<StartPosition>]]: adds a computer player. Pass it 2 or more times.
+	//   Faction is a player template name with or without the Faction prefix (America, FactionChina, ...) or Random.
+	// -aimatchseed <number>: logic random seed. The same seed, build, data and options give the same match.
+	// -aimatchminutes <number>: game time limit in minutes. The match counts as unfinished when it is reached.
+	// -aimatchreplay <filename>: also copy the recorded replay to this file name in the replay folder.
+	{ "-aimatch", parseAIMatch },
+	{ "-aiplayer", parseAIMatchPlayer },
+	{ "-aimatchseed", parseAIMatchSeed },
+	{ "-aimatchminutes", parseAIMatchMinutes },
+	{ "-aimatchreplay", parseAIMatchReplay },
 };
 
 // These Params are parsed during Engine Init before INI data is loaded

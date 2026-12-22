@@ -762,6 +762,7 @@ public:
 
 	// Methods NOT Inherited ------------------------------------------------------------------------
 	void propagateMessages();													///< Propagate messages through attached translators
+	void propagateMessagesWithoutTranslators();				///< Move the messages that the logic consumes to TheCommandList without running the client translators
 
 	/**
 		Attach a translator function to the stream at a priority value. Lower priorities are executed first.
