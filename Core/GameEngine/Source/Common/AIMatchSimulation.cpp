@@ -83,6 +83,12 @@ AsciiString getPlayerTemplateName(Int playerTemplate)
 	return "Random";
 }
 
+// TheSuperHackers @info INVALID_FILE_ATTRIBUTES is not available in the VC6 headers.
+Bool doesReplayFileExist(const AsciiString &path)
+{
+	return GetFileAttributes(path.str()) != 0xFFFFFFFF;
+}
+
 // Resolves "Tournament Desert" and "Maps\Tournament Desert\Tournament Desert.map" to the name that the map cache uses.
 AsciiString resolveMapName(const AsciiString &name)
 {
@@ -241,8 +247,11 @@ Bool setupSkirmishGame(const AsciiString &mapName, const MapMetaData &mapData, c
 	TheSkirmishGameInfo->setMapCRC(mapData.m_CRC);
 	TheSkirmishGameInfo->setMapSize(mapData.m_filesize);
 	TheSkirmishGameInfo->setSeed(TheGlobalData->m_aiMatchSeed);
-	// This is the starting cash that the skirmish menu uses by default.
+#if !RTS_GENERALS
+	// This is the starting cash that the skirmish menu uses by default. Generals has no starting cash option
+	// and does not store it in the replay, so there it must stay at the default that GameInfo::reset has set.
 	TheSkirmishGameInfo->setStartingCash(TheMultiplayerSettings->getDefaultStartingMoney());
+#endif
 
 	if (TheSkirmishGameInfo->getLocalSlotNum() != 0)
 	{
@@ -366,7 +375,7 @@ int AIMatchSimulation::simulateMatch()
 	replayPath.concat(replayName);
 
 	// Remove the replay of an earlier match, so that it cannot be mistaken for the replay of this match.
-	if (GetFileAttributes(replayPath.str()) != INVALID_FILE_ATTRIBUTES && !DeleteFile(replayPath.str()))
+	if (doesReplayFileExist(replayPath) && !DeleteFile(replayPath.str()))
 	{
 		printf("Cannot replace replay \"%s\"\n", replayPath.str());
 		return EXITCODE_ERROR;
@@ -376,6 +385,11 @@ int AIMatchSimulation::simulateMatch()
 	printf("AI Match Seed: %d\n", seed);
 	printf("AI Match Time Limit: %d minutes\n", TheGlobalData->m_aiMatchMaxMinutes);
 	fflush(stdout);
+
+	// The local player posts a logic message whenever this client option differs from the logic state, see Player::update.
+	// The option comes from the options file of this client instance, so pin it to the initial logic state to
+	// keep the match the same on every machine and in every instance. The observer has no units to retaliate with.
+	TheWritableGlobalData->m_clientRetaliationModeEnabled = FALSE;
 
 	// Start the game like the skirmish menu does, see reallyDoStart in SkirmishGameOptionsMenu.cpp.
 	TheWritableGlobalData->m_mapName = mapName;
@@ -408,6 +422,7 @@ int AIMatchSimulation::simulateMatch()
 	UnsignedInt lastFrame = 0;
 	UnsignedInt numStalledUpdates = 0;
 	UnsignedInt lastProgressFrame = 0;
+	UnsignedInt lastCRC = 0;
 
 	for (;;)
 	{
@@ -433,6 +448,14 @@ int AIMatchSimulation::simulateMatch()
 
 			hasStarted = TRUE;
 
+			// RecorderClass::startRecording does not report it when it cannot create the replay file.
+			if (!doesReplayFileExist(replayPath))
+			{
+				printf("Cannot create replay \"%s\"\n", replayPath.str());
+				hasError = TRUE;
+				break;
+			}
+
 			for (i = 0; i < players.size(); ++i)
 			{
 				const Int slotIndex = static_cast<Int>(i) + 1;
@@ -450,6 +473,10 @@ int AIMatchSimulation::simulateMatch()
 
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		updateResult(result, players.size());
+
+		// This is the logic CRC of the last frame that the logic has computed one for. It is the same value
+		// that goes into the replay, and it makes it easy to see whether two matches ran identically.
+		lastCRC = TheGameLogic->getCRC();
 
 		if (frame != lastFrame)
 		{
@@ -493,12 +520,17 @@ int AIMatchSimulation::simulateMatch()
 
 	if (hasError)
 	{
+		// Do not leave an unfinished replay behind.
+		if (TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
+			TheRecorder->stopRecording();
+		DeleteFile(replayPath.str());
+
 		printf("AI Match Result: Error\n");
 		fflush(stdout);
 		return EXITCODE_ERROR;
 	}
 
-	if (GetFileAttributes(replayPath.str()) == INVALID_FILE_ATTRIBUTES)
+	if (!doesReplayFileExist(replayPath))
 	{
 		printf("The match did not record replay \"%s\"\n", replayPath.str());
 		printf("AI Match Result: Error\n");
@@ -528,6 +560,8 @@ int AIMatchSimulation::simulateMatch()
 		}
 	}
 	printf("AI Match Replay: %s\n", replayPath.str());
+	printf("AI Match Frames: %u\n", lastFrame);
+	printf("AI Match Last CRC: %8.8X\n", lastCRC);
 
 	int exitCode = EXITCODE_FINISHED;
 	if (result.isOver)
