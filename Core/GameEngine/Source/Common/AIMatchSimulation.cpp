@@ -24,11 +24,13 @@
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
+#include "Common/MultiplayerSettings.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
+#include "GameClient/ChallengeGenerals.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/VictoryConditions.h"
@@ -93,6 +95,25 @@ AsciiString resolveMapName(const AsciiString &name)
 	return FileSystem::normalizePathSeparators(mapName);
 }
 
+// Returns true for the sides that the game lets a player pick in the skirmish menu, see PopulatePlayerTemplateComboBox.
+Bool isPlayableTemplate(const PlayerTemplate *pt)
+{
+	// Sides without a starting building cannot play a skirmish. That excludes the observer and the civilians.
+	if (pt == nullptr || pt->getStartingBuilding().isEmpty())
+		return FALSE;
+
+	// The game does not place the start units of locked Generals, see GameLogic::startNewGame.
+	// Such a player would be defeated in the first frames.
+	if (TheChallengeGenerals != nullptr)
+	{
+		const GeneralPersona *general = TheChallengeGenerals->getGeneralByTemplateName(pt->getName());
+		if (general != nullptr && !general->isStartingEnabled())
+			return FALSE;
+	}
+
+	return TRUE;
+}
+
 Bool parseFaction(const AsciiString &token, Int &playerTemplate)
 {
 	if (token.compareNoCase("Random") == 0)
@@ -107,8 +128,7 @@ Bool parseFaction(const AsciiString &token, Int &playerTemplate)
 	for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 	{
 		const PlayerTemplate *pt = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-		// Sides without a starting building cannot play a skirmish. That excludes the observer and the civilians.
-		if (pt == nullptr || pt->getStartingBuilding().isEmpty())
+		if (!isPlayableTemplate(pt))
 			continue;
 
 		const AsciiString templateName = pt->getName();
@@ -146,7 +166,7 @@ Bool parsePlayer(const AsciiString &description, Int numStartPositions, AIMatchP
 		for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 		{
 			const PlayerTemplate *pt = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-			if (pt != nullptr && !pt->getStartingBuilding().isEmpty())
+			if (isPlayableTemplate(pt))
 				printf(" %s\n", pt->getName().str());
 		}
 		return FALSE;
@@ -221,6 +241,8 @@ Bool setupSkirmishGame(const AsciiString &mapName, const MapMetaData &mapData, c
 	TheSkirmishGameInfo->setMapCRC(mapData.m_CRC);
 	TheSkirmishGameInfo->setMapSize(mapData.m_filesize);
 	TheSkirmishGameInfo->setSeed(TheGlobalData->m_aiMatchSeed);
+	// This is the starting cash that the skirmish menu uses by default.
+	TheSkirmishGameInfo->setStartingCash(TheMultiplayerSettings->getDefaultStartingMoney());
 
 	if (TheSkirmishGameInfo->getLocalSlotNum() != 0)
 	{
@@ -303,7 +325,9 @@ int AIMatchSimulation::simulateMatch()
 	}
 
 	const std::vector<AsciiString> &descriptions = TheGlobalData->m_aiMatchPlayers;
-	const Int maxPlayers = min(mapData->m_numPlayers, MAX_SLOTS - 1);
+	// Slot 0 is taken by the observer.
+	const Int maxComputerSlots = MAX_SLOTS - 1;
+	const Int maxPlayers = std::min(mapData->m_numPlayers, maxComputerSlots);
 	if (descriptions.size() < 2 || static_cast<Int>(descriptions.size()) > maxPlayers)
 	{
 		printf("-aimatch needs 2 to %d -aiplayer options on map \"%s\", but got %d\n",
@@ -336,6 +360,18 @@ int AIMatchSimulation::simulateMatch()
 	const Int seed = TheGlobalData->m_aiMatchSeed;
 	const UnsignedInt maxFrames = static_cast<UnsignedInt>(TheGlobalData->m_aiMatchMaxMinutes) * 60 * LOGICFRAMES_PER_SECOND;
 
+	AsciiString replayName = RecorderClass::getLastReplayFileName();
+	replayName.concat(RecorderClass::getReplayExtention());
+	AsciiString replayPath = RecorderClass::getReplayDir();
+	replayPath.concat(replayName);
+
+	// Remove the replay of an earlier match, so that it cannot be mistaken for the replay of this match.
+	if (GetFileAttributes(replayPath.str()) != INVALID_FILE_ATTRIBUTES && !DeleteFile(replayPath.str()))
+	{
+		printf("Cannot replace replay \"%s\"\n", replayPath.str());
+		return EXITCODE_ERROR;
+	}
+
 	printf("AI Match Map: %s\n", mapName.str());
 	printf("AI Match Seed: %d\n", seed);
 	printf("AI Match Time Limit: %d minutes\n", TheGlobalData->m_aiMatchMaxMinutes);
@@ -367,6 +403,8 @@ int AIMatchSimulation::simulateMatch()
 	Bool hasRequestedExit = FALSE;
 	Bool hasReachedTimeLimit = FALSE;
 	Bool hasError = FALSE;
+	const UnsignedInt maxStartUpdates = 10;
+	UnsignedInt numStartUpdates = 0;
 	UnsignedInt lastFrame = 0;
 	UnsignedInt numStalledUpdates = 0;
 	UnsignedInt lastProgressFrame = 0;
@@ -381,13 +419,18 @@ int AIMatchSimulation::simulateMatch()
 
 		if (!hasStarted)
 		{
-			// The first update loads the map and runs the first logic frame.
-			if (!TheGameLogic->isInGame() || TheGameEngine->getQuitting())
+			// The first update processes the New Game message and the second update loads the map,
+			// see m_startNewGame in GameLogic::update. The map is loaded when the loading flag is off again.
+			++numStartUpdates;
+			if (!TheGameLogic->isInGame() || TheGameEngine->getQuitting() || numStartUpdates > maxStartUpdates)
 			{
 				printf("Cannot start the match\n");
 				hasError = TRUE;
 				break;
 			}
+			if (TheGameLogic->isLoadingMap())
+				continue;
+
 			hasStarted = TRUE;
 
 			for (i = 0; i < players.size(); ++i)
@@ -455,10 +498,13 @@ int AIMatchSimulation::simulateMatch()
 		return EXITCODE_ERROR;
 	}
 
-	AsciiString replayName = RecorderClass::getLastReplayFileName();
-	replayName.concat(RecorderClass::getReplayExtention());
-	AsciiString replayPath = RecorderClass::getReplayDir();
-	replayPath.concat(replayName);
+	if (GetFileAttributes(replayPath.str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		printf("The match did not record replay \"%s\"\n", replayPath.str());
+		printf("AI Match Result: Error\n");
+		fflush(stdout);
+		return EXITCODE_ERROR;
+	}
 
 	if (TheGlobalData->m_aiMatchReplayName.isNotEmpty())
 	{
@@ -467,7 +513,11 @@ int AIMatchSimulation::simulateMatch()
 		if (!copyPath.endsWithNoCase(RecorderClass::getReplayExtention().str()))
 			copyPath.concat(RecorderClass::getReplayExtention());
 
-		if (CopyFile(replayPath.str(), copyPath.str(), FALSE))
+		if (copyPath.compareNoCase(replayPath) == 0)
+		{
+			// The replay already has the requested name.
+		}
+		else if (CopyFile(replayPath.str(), copyPath.str(), FALSE))
 		{
 			replayPath = copyPath;
 		}
