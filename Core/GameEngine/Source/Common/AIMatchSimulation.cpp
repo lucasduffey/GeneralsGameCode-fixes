@@ -344,12 +344,15 @@ int AIMatchSimulation::simulateMatch()
 		return EXITCODE_ERROR;
 	}
 
+	// Start positions index arrays of MAX_SLOTS entries in the game start, whatever the map cache claims.
+	const Int maxSlots = MAX_SLOTS;
+	const Int numStartPositions = std::min(mapData->m_numPlayers, maxSlots);
 	std::vector<AIMatchPlayer> players;
 	size_t i;
 	for (i = 0; i < descriptions.size(); ++i)
 	{
 		AIMatchPlayer player;
-		if (!parsePlayer(descriptions[i], mapData->m_numPlayers, player))
+		if (!parsePlayer(descriptions[i], numStartPositions, player))
 			return EXITCODE_ERROR;
 
 		for (size_t j = 0; j < players.size(); ++j)
@@ -386,10 +389,8 @@ int AIMatchSimulation::simulateMatch()
 	printf("AI Match Time Limit: %d minutes\n", TheGlobalData->m_aiMatchMaxMinutes);
 	fflush(stdout);
 
-	// The local player posts a logic message whenever this client option differs from the logic state, see Player::update.
-	// The option comes from the options file of this client instance, so pin it to the initial logic state to
-	// keep the match the same on every machine and in every instance. The observer has no units to retaliate with.
-	TheWritableGlobalData->m_clientRetaliationModeEnabled = FALSE;
+	// A map.ini can put a GlobalData override in place for the duration of the game, so take what is needed later now.
+	const AsciiString replayCopyName = TheGlobalData->m_aiMatchReplayName;
 
 	// Start the game like the skirmish menu does, see reallyDoStart in SkirmishGameOptionsMenu.cpp.
 	TheWritableGlobalData->m_mapName = mapName;
@@ -430,6 +431,13 @@ int AIMatchSimulation::simulateMatch()
 		// the logic appends to the stream in one frame are recorded and executed in the next frame,
 		// which is the frame that replay playback expects them in.
 		TheMessageStream->propagateMessagesWithoutTranslators();
+
+		// The local player posts a logic message whenever this client option differs from the logic state, see Player::update.
+		// The option comes from the options file of this client instance, so pin it to the initial logic state to
+		// keep the match the same on every machine and in every instance. The observer has no units to retaliate with.
+		// It is set in every update, because loading a map.ini with GameData reads the option again.
+		TheWritableGlobalData->m_clientRetaliationModeEnabled = FALSE;
+
 		TheGameLogic->UPDATE();
 
 		if (!hasStarted)
@@ -520,9 +528,8 @@ int AIMatchSimulation::simulateMatch()
 
 	if (hasError)
 	{
-		// Do not leave an unfinished replay behind.
-		if (TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
-			TheRecorder->stopRecording();
+		// Do not leave an unfinished replay behind. The reset closes the file without archiving it.
+		TheRecorder->reset();
 		DeleteFile(replayPath.str());
 
 		printf("AI Match Result: Error\n");
@@ -538,10 +545,10 @@ int AIMatchSimulation::simulateMatch()
 		return EXITCODE_ERROR;
 	}
 
-	if (TheGlobalData->m_aiMatchReplayName.isNotEmpty())
+	if (replayCopyName.isNotEmpty())
 	{
 		AsciiString copyPath = RecorderClass::getReplayDir();
-		copyPath.concat(TheGlobalData->m_aiMatchReplayName);
+		copyPath.concat(replayCopyName);
 		if (!copyPath.endsWithNoCase(RecorderClass::getReplayExtention().str()))
 			copyPath.concat(RecorderClass::getReplayExtention());
 

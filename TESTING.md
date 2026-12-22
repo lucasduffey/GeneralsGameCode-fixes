@@ -27,7 +27,7 @@ echo %errorlevel%
 | `-aiplayer <Faction>[:<Difficulty>[:<StartPosition>]]` | Adds a computer player. Pass it 2 or more times. Faction is a player template name with or without the Faction prefix, or Random. Difficulty is Easy, Medium (default) or Hard. Start positions count from 1 and are random by default. |
 | `-aimatchseed <number>` | Logic random seed, 0 by default. |
 | `-aimatchminutes <number>` | Game time limit in minutes, 60 by default. |
-| `-aimatchreplay <filename>` | Also copies the replay to this name in the Replays folder. Use a different name for every match. |
+| `-aimatchreplay <filename>` | Also copies the replay to this name in the Replays folder. An existing replay of that name is replaced, so use a different name for every match. |
 
 All computer players are enemies of each other. The local player is an observer.
 

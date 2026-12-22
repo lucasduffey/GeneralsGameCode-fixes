@@ -109,6 +109,29 @@ static void ConvertShortMapPathToLongMapPath(AsciiString &mapName)
 	mapName = actualpath;
 }
 
+static Bool isReservedFilename(const char *filename)
+{
+	const char *reservedNames[] = {
+		"CON", "PRN", "AUX", "NUL",
+		"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+	};
+	// Windows reserves device names even when followed by an extension.
+	size_t baseLength = strcspn(filename, ".");
+	while (baseLength > 0 && filename[baseLength - 1] == ' ')
+	{
+		--baseLength;
+	}
+	for (size_t i = 0; i < ARRAY_SIZE(reservedNames); ++i)
+	{
+		if (baseLength == strlen(reservedNames[i]) && strnicmp(filename, reservedNames[i], baseLength) == 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 //=============================================================================
 //=============================================================================
 Int parseNoLogOrCrash(char *args[], int)
@@ -543,6 +566,12 @@ Int parseAIMatchReplay(char *args[], int num)
 		exit(1);
 	}
 
+	if (isReservedFilename(args[1]))
+	{
+		printf("-aimatchreplay cannot use a reserved Windows device name\n");
+		exit(1);
+	}
+
 	TheWritableGlobalData->m_aiMatchReplayName = args[1];
 	return 2;
 }
@@ -802,29 +831,6 @@ Int parseDisplayDebug(char *args[], int)
 
 static Bool s_hasSaveTo = FALSE;
 
-static Bool isReservedSaveFilename(const char *filename)
-{
-	const char *reservedNames[] = {
-		"CON", "PRN", "AUX", "NUL",
-		"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
-	};
-	// Windows reserves device names even when followed by an extension.
-	size_t baseLength = strcspn(filename, ".");
-	while (baseLength > 0 && filename[baseLength - 1] == ' ')
-	{
-		--baseLength;
-	}
-	for (size_t i = 0; i < ARRAY_SIZE(reservedNames); ++i)
-	{
-		if (baseLength == strlen(reservedNames[i]) && strnicmp(filename, reservedNames[i], baseLength) == 0)
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
-
 Int parseSaveAtFrame(char *args[], int num)
 {
 	if (num <= 1)
@@ -866,7 +872,7 @@ Int parseSaveTo(char *args[], int num)
 		exit(1);
 	}
 
-	if (isReservedSaveFilename(args[1]))
+	if (isReservedFilename(args[1]))
 	{
 		printf("-saveto cannot use a reserved Windows device name\n");
 		exit(1);
