@@ -50,6 +50,7 @@
 #include "Common/LocalFileSystem.h"
 #include "Common/MessageStream.h"
 #include "Common/Recorder.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameText.h"
@@ -280,13 +281,9 @@ void reallySaveReplay()
 
 	if (TheLocalFileSystem->doesFileExist(filename.str()))
 	{
-		if(DeleteFile(filename.str()) == 0)
+		UnicodeString errorStr;
+		if(!SystemFiles::deleteFile(filename.str(), &errorStr))
 		{
-			WideChar buffer[1024];
-			FormatMessageW ( FORMAT_MESSAGE_FROM_SYSTEM, nullptr, GetLastError(), 0, buffer, ARRAY_SIZE(buffer), nullptr);
-			UnicodeString errorStr;
-			errorStr.set(buffer);
-			errorStr.trim();
 			if(messageBoxWin)
 			{
 				TheWindowManager->winUnsetModal(messageBoxWin);
@@ -305,13 +302,9 @@ void reallySaveReplay()
 	}
 
 	// copy the replay to the right place
-	if(CopyFile(oldFilename.str(),filename.str(), FALSE) == 0)
+	UnicodeString errorStr;
+	if(!SystemFiles::copyFile(oldFilename.str(),filename.str(), FALSE, &errorStr))
 	{
-		WideChar buffer[1024];
-		FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM, nullptr, GetLastError(), 0, buffer, ARRAY_SIZE(buffer), nullptr);
-		UnicodeString errorStr;
-		errorStr.set(buffer);
-		errorStr.trim();
 		if(messageBoxWin)
 		{
 			TheWindowManager->winUnsetModal(messageBoxWin);

@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include "Common/SystemFiles.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
@@ -393,7 +394,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 		leaf.format("%s_%04d%s", adesc.str(), i, SAVE_GAME_EXTENSION);
 
 		AsciiString path = getFilePathInSaveDirectory(leaf);
-		if( _access( path.str(), 0 ) == -1 )
+		if( !SystemFiles::exists( path.str() ) )
 			return leaf;	// note that this returns the leaf, not the full path
 	}
 #else
@@ -440,7 +441,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 			fullPath = getFilePathInSaveDirectory(filename);
 
 			// if file does not exist we're all good
-			if( _access( fullPath.str(), 0 ) == -1 )
+			if( !SystemFiles::exists( fullPath.str() ) )
 				return filename;
 
 			// test the text filename
@@ -487,7 +488,7 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	}
 
 	// make absolutely sure the save directory exists
-	CreateDirectory( getSaveDirectory().str(), nullptr );
+	SystemFiles::createDirectory( getSaveDirectory().str() );
 
 	// construct path to file
 	AsciiString filepath = getFilePathInSaveDirectory(filename);
@@ -1246,64 +1247,28 @@ void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userDa
 
 	// save the current directory
 	char currentDirectory[ _MAX_PATH ];
-	GetCurrentDirectory( _MAX_PATH, currentDirectory );
+	const Bool hasCurrentDirectory = SystemFiles::getCurrentDirectory( currentDirectory, ARRAY_SIZE(currentDirectory) );
 
 	// switch into the save directory
-	SetCurrentDirectory( getSaveDirectory().str() );
+	SystemFiles::setCurrentDirectory( getSaveDirectory().str() );
 
-	// iterate all items in the directory
-	WIN32_FIND_DATA item;  // search item
-	HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
-	Bool done = FALSE;
-	Bool first = TRUE;
-	while( done == FALSE )
+	// iterate all files in the directory
+	std::vector<AsciiString> filenames;
+	SystemFiles::getFileNamesInDirectory( "", filenames );
+	for( size_t i = 0; i < filenames.size(); ++i )
 	{
-
-		// if our first time through we need to start the search
-		if( first )
+		// see if there is a ".sav" at end of this filename
+		const Char *c = strrchr( filenames[i].str(), '.' );
+		if( c && stricmp( c, ".sav" ) == 0 )
 		{
-
-			// start search
-			hFile = FindFirstFile( "*", &item );
-			if( hFile == INVALID_HANDLE_VALUE )
-				return;
-
-			// we are no longer on our first item
-			first = FALSE;
-
+			// call the callback
+			callback( filenames[i], userData );
 		}
-
-		// see if this is a file, and therefore a possible save file
-		if( !(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) )
-		{
-
-			// see if there is a ".sav" at end of this filename
-			Char *c = strrchr( item.cFileName, '.' );
-			if( c && stricmp( c, ".sav" ) == 0 )
-			{
-
-				// construction asciistring filename
-				AsciiString filename;
-				filename.set( item.cFileName );
-
-				// call the callback
-				callback( filename, userData );
-
-			}
-
-		}
-
-		// on to the next file
-		if( FindNextFile( hFile, &item ) == 0 )
-			done = TRUE;
-
 	}
 
-	// close search resources
-	FindClose( hFile );
-
 	// restore the current directory
-	SetCurrentDirectory( currentDirectory );
+	if( hasCurrentDirectory )
+		SystemFiles::setCurrentDirectory( currentDirectory );
 
 }
 

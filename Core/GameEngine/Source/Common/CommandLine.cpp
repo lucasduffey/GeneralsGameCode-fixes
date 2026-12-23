@@ -29,6 +29,8 @@
 #include "Common/CommandLine.h"
 #include "Common/CRCDebug.h"
 #include "Common/LocalFileSystem.h"
+#include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
 #include "GameClient/ClientInstance.h"
@@ -1210,14 +1212,7 @@ Int parseMod(char *args[], Int num)
 		}
 
 		// now check for dir-ness
-		struct _stat statBuf;
-		if (_stat(modPath.str(), &statBuf) != 0)
-		{
-			DEBUG_LOG(("Could not _stat() mod."));
-			return 2; // could not stat the file/dir.
-		}
-
-		if (statBuf.st_mode & _S_IFDIR)
+		if (SystemFiles::isDirectory(modPath.str()))
 		{
 			if (!modPath.endsWith("\\") && !modPath.endsWith("/"))
 				modPath.concat('\\');
@@ -1487,8 +1482,9 @@ static CommandLineParam paramsForEngineInit[] =
 static void parseCommandLine(const CommandLineParam* params, int numParams, BoolVector &parsedArguments)
 {
 	// Startup parsing can run from static constructors, before WinMain.
-	int argc = __argc;
-	char **argv = __argv;
+	int argc = 0;
+	char **argv = nullptr;
+	SystemProcess::getArguments(argc, argv);
 	if (argc > 0)
 	{
 		// Skip the first argument which is the executable file name.

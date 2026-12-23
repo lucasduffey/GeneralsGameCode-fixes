@@ -29,6 +29,7 @@
 #include "Common/Debug.h"
 #include "Common/PerfTimer.h"
 #include "Common/LocalFileSystem.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/InGameUI.h"
 #include "GameNetwork/IPEnumeration.h"
 #include <cstdarg>
@@ -120,7 +121,7 @@ void CRCDebugStartNewGame()
 	if (g_saveDebugCRCPerFrame)
 	{
 		// Create folder for frame data, if it doesn't exist yet.
-		CreateDirectory(g_saveDebugCRCPerFrameDir.str(), nullptr);
+		SystemFiles::createDirectory(g_saveDebugCRCPerFrameDir.str());
 
 		// Delete existing files
 		FilenameList files;
@@ -130,7 +131,7 @@ void CRCDebugStartNewGame()
 		FilenameList::iterator it;
 		for (it = files.begin(); it != files.end(); ++it)
 		{
-			DeleteFile(it->str());
+			SystemFiles::deleteFile(it->str());
 		}
 	}
 	nextDebugString = 0;

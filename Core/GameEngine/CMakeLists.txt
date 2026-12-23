@@ -123,6 +123,8 @@ set(GAMEENGINE_SRC
     Include/Common/STLTypedefs.h
     Include/Common/StreamingArchiveFile.h
     Include/Common/SubsystemInterface.h
+    Include/Common/SystemFiles.h
+    Include/Common/SystemProcess.h
 #    Include/Common/Team.h
 #    Include/Common/Terrain.h
     Include/Common/TerrainTypes.h
@@ -1179,11 +1181,15 @@ set(GAMEENGINE_SRC
 if(WIN32)
     list(APPEND GAMEENGINE_SRC
         Source/Common/System/LocalTimeWin32.cpp
+        Source/Common/System/SystemFilesWin32.cpp
+        Source/Common/System/SystemProcessWin32.cpp
         Source/GameClient/ClientInstanceWin32.cpp
     )
 else()
     list(APPEND GAMEENGINE_SRC
         Source/Common/System/LocalTimeUnix.cpp
+        Source/Common/System/SystemFilesUnix.cpp
+        Source/Common/System/SystemProcessUnix.cpp
         Source/GameClient/ClientInstanceUnix.cpp
     )
 endif()

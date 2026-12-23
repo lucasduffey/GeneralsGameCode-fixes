@@ -25,6 +25,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Recorder.h"
+#include "Common/SystemFiles.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/PlayerList.h"
@@ -258,7 +259,7 @@ void RecorderClass::cleanUpReplayFile()
 		DEBUG_LOG(("Saving replay to %s", fname));
 		AsciiString oldFname;
 		oldFname.format("%s%s", getReplayDir().str(), m_fileName.str());
-		CopyFile(oldFname.str(), fname, TRUE);
+		SystemFiles::copyFile(oldFname.str(), fname, TRUE);
 
 #ifdef DEBUG_LOGGING
 		const char* logFileName = DebugGetLogFileName();
@@ -283,7 +284,7 @@ void RecorderClass::cleanUpReplayFile()
 		if (fileSize <= MAX_DEBUG_SIZE || TheGlobalData->m_saveAllStats)
 		{
 			DEBUG_LOG(("Using CopyFile to copy %s", logFileName));
-			CopyFile(logFileName, debugFname.str(), TRUE);
+			SystemFiles::copyFile(logFileName, debugFname.str(), TRUE);
 		}
 		else
 		{
@@ -724,7 +725,7 @@ void RecorderClass::archiveReplay(AsciiString fileName)
 	destPath.concat(archiveFileName);
 	destPath.concat(extension);
 
-	if (!CopyFile(sourcePath.str(), destPath.str(), FALSE))
+	if (!SystemFiles::copyFile(sourcePath.str(), destPath.str(), FALSE))
 		DEBUG_LOG(("RecorderClass::archiveReplay: Failed to copy %s to %s", sourcePath.str(), destPath.str()));
 }
 
