@@ -60,6 +60,4 @@ class MMSLockClass
 		MMSLockClass () { ::AIL_lock (); }
 		~MMSLockClass () { ::AIL_unlock (); }
 
-
-	static CRITICAL_SECTION _MSSLockCriticalSection;
 };

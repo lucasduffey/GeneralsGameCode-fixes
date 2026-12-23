@@ -218,7 +218,7 @@ public:
 	bool					Select_3D_Device (const char *device_name);
 
 	//////////////////////////////////////////////////////////////////////
-	//	Registry settings
+	//	Registry settings. WWAudioSettingsWin32.cpp and WWAudioSettingsUnix.cpp implement the access.
 	//////////////////////////////////////////////////////////////////////
 	bool					Load_From_Registry (const char *subkey_name);
 	bool					Load_From_Registry (const char *subkey_name, StringClass &device_name, bool &is_stereo, int &bits, int &hertz, bool &sound_enabled, bool &music_enabled, float &sound_volume, float &music_volume);
@@ -472,10 +472,14 @@ protected:
 private:
 
 	//////////////////////////////////////////////////////////////////////
+	//	Registry settings
+	//////////////////////////////////////////////////////////////////////
+	static bool				Is_Disabled_In_Registry ();
+
+	//////////////////////////////////////////////////////////////////////
 	//	Static member data
 	//////////////////////////////////////////////////////////////////////
 	static WWAudioClass *						_theInstance;
-	static HANDLE									_TimerSyncEvent;
 
 	//////////////////////////////////////////////////////////////////////
 	//	Private data types
@@ -521,7 +525,6 @@ private:
 	int													m_Max3DSamples;
 	int													m_Max2DBufferSize;
 	int													m_Max3DBufferSize;
-	HTIMER												m_UpdateTimer;
 	bool													m_IsMusicEnabled;
 	bool													m_AreSoundEffectsEnabled;
 	FileFactoryClass *								m_FileFactory;

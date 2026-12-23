@@ -70,7 +70,7 @@ public:
 	//
 	//	Inherited
 	//
-	virtual void							Set_Miles_Handle (uint32 handle) override;
+	virtual void							Set_Miles_Handle (MILES_HANDLE handle) override;
 	virtual void							Initialize (SoundBufferClass *buffer) override;
 	virtual void							Start_Sample () override;
 	virtual void							Stop_Sample () override;
