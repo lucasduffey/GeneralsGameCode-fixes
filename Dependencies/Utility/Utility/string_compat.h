@@ -19,6 +19,8 @@
 // This file contains string macros and alias functions to help compiling on non-windows platforms
 #pragma once
 #include <ctype.h>
+#include <string.h>
+#include <strings.h>
 
 typedef const char* LPCSTR;
 typedef char* LPSTR;
@@ -33,6 +35,10 @@ inline char *_strlwr(char *str) {
 
 #define strlwr _strlwr
 #define stricmp strcasecmp
+#define _stricmp strcasecmp
+#define _strnicmp strncasecmp
+#define _strcmpi strcasecmp
+#define _strdup strdup
 #define strnicmp strncasecmp
 #define strcmpi strcasecmp
 

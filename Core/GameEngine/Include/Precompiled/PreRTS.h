@@ -40,6 +40,7 @@ class STLSpecialAlloc;
 // PLEASE DO NOT ABUSE WINDOWS OR IT WILL BE REMOVED ENTIRELY. :-)
 //--------------------------------------------------------------------------------- System Includes
 
+#ifdef _WIN32
 #include <windows.h>
 
 #include <assert.h>
@@ -84,6 +85,24 @@ class STLSpecialAlloc;
 #endif
 
 #include <dinput.h>
+#else
+#include <assert.h>
+#include <Utility/cmath_adapter.h>
+#include <ctype.h>
+#include <float.h>
+#include <Utility/fstream_adapter.h>
+#include <limits.h>
+#include <math.h>
+#include <memory.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
+#include <Utility/compat.h>
+#include "WWLib/bittype.h"
+#endif
 
 //------------------------------------------------------------------------------------ STL Includes
 // srj sez: no, include STLTypesdefs below, instead, thanks
