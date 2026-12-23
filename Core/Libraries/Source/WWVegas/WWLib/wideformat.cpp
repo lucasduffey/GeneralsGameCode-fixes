@@ -23,6 +23,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 namespace
 {
@@ -326,4 +327,22 @@ int swprintf(unichar* buffer, size_t count, const unichar* format, ...)
 	const int result = vswprintf(buffer, count, format, args);
 	va_end(args);
 	return result;
+}
+
+size_t wcsftime(unichar* buffer, size_t count, const unichar* format, const struct tm* time)
+{
+	char narrowFormat[128];
+	const size_t formatLength = wcslen(format);
+	if (count == 0 || formatLength >= sizeof(narrowFormat))
+		return 0;
+	for (size_t i = 0; i <= formatLength; ++i)
+		narrowFormat[i] = (char)format[i];
+
+	char text[256];
+	const size_t length = strftime(text, sizeof(text), narrowFormat, time);
+	if (length == 0 || length >= count)
+		return 0;
+	for (size_t i = 0; i <= length; ++i)
+		buffer[i] = WideWriter::widen(text[i]);
+	return length;
 }

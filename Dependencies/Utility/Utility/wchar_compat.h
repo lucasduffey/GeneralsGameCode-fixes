@@ -169,11 +169,37 @@ inline unichar* wcsncpy(unichar* dst, const unichar* src, size_t count)
   return dst;
 }
 
+inline int _wtoi(const unichar* str)
+{
+  while (*str == ' ' || (*str >= '\t' && *str <= '\r'))
+    ++str;
+  const bool negative = *str == '-';
+  if (*str == '-' || *str == '+')
+    ++str;
+  long long value = 0;
+  for (; *str >= '0' && *str <= '9'; ++str)
+  {
+    value = value * 10 + (*str - '0');
+    if (value > 2147483648LL)
+      value = 2147483648LL;
+  }
+  value = negative ? -value : value;
+  return value > 2147483647LL ? 2147483647 : (int)value;
+}
+
+inline int iswascii(wint_t c)
+{
+  return c < 0x80;
+}
+
 // Formats with the Windows meaning of the conversions: in a wide format %s and %c take wide text,
 // %S, %C, %hs and %hc take narrow text. Returns -1 when the result does not fit, like Windows.
 // Implemented in WWLib/wideformat.cpp.
 int vswprintf(unichar* buffer, size_t count, const unichar* format, va_list args);
 int swprintf(unichar* buffer, size_t count, const unichar* format, ...);
+
+// The format must be ASCII text without names of days or months. Returns 0 when the result does not fit.
+size_t wcsftime(unichar* buffer, size_t count, const unichar* format, const struct tm* time);
 
 // MultiByteToWideChar
 #define CP_ACP 0

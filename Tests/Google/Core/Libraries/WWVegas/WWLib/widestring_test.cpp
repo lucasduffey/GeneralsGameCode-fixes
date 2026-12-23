@@ -20,6 +20,8 @@
 
 #include "WWLib/INI.h"
 #include "WWLib/widestring.h"
+#include <limits.h>
+#include <time.h>
 
 TEST(WideString, ConvertsNarrowText)
 {
@@ -135,5 +137,33 @@ TEST(WideString, SearchFunctionsMatchTheStandardOnes)
 	EXPECT_EQ(buffer[1], u'y');
 	EXPECT_EQ(buffer[3], u'\0');
 	EXPECT_EQ(buffer[4], u'e');
+}
+
+TEST(WideString, NumbersMatchTheWindowsFunctions)
+{
+	EXPECT_EQ(_wtoi(u" -42x"), -42);
+	EXPECT_EQ(_wtoi(u"+7"), 7);
+	EXPECT_EQ(_wtoi(u"abc"), 0);
+	EXPECT_EQ(_wtoi(u"-2147483648"), INT_MIN);
+	EXPECT_EQ(_wtoi(u"99999999999999999999"), INT_MAX);
+
+	char text[33];
+	EXPECT_STREQ(itoa(0, text, 10), "0");
+	EXPECT_STREQ(itoa(INT_MIN, text, 10), "-2147483648");
+	EXPECT_STREQ(itoa(-1, text, 16), "ffffffff");
+	EXPECT_STREQ(itoa(5, text, 2), "101");
+}
+
+TEST(WideString, FormatsTime)
+{
+	tm time = {};
+	time.tm_year = 125;
+	time.tm_mon = 9;
+	time.tm_mday = 17;
+	time.tm_hour = 13;
+	unichar text[20];
+	EXPECT_EQ(wcsftime(text, 20, u"%Y-%m-%d %H:%M:%S", &time), 19u);
+	EXPECT_TRUE(wcscmp(text, u"2025-10-17 13:00:00") == 0);
+	EXPECT_EQ(wcsftime(text, 19, u"%Y-%m-%d %H:%M:%S", &time), 0u);
 }
 #endif
