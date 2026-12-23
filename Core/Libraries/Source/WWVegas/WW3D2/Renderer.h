@@ -28,8 +28,10 @@
 // Forward declarations keep this header includable without pulling in the full
 // WW3D2 header graph. All W3D classes below are passed by pointer or reference.
 
+class DX8_CleanupHook;
 class DynamicIBAccessClass;
 class DynamicVBAccessClass;
+class DX8VertexBufferClass;
 class IndexBufferClass;
 class LightClass;
 class LightEnvironmentClass;
@@ -51,6 +53,13 @@ struct RenderViewport
     unsigned int height;
     float min_z;
     float max_z;
+};
+
+enum RenderDeviceStatus
+{
+    RenderDeviceStatus_None, // There is no device, for example in headless mode.
+    RenderDeviceStatus_Ready,
+    RenderDeviceStatus_NotReady // The device was lost and must be reset before it can draw.
 };
 
 enum RenderTransform
@@ -167,6 +176,33 @@ enum RenderStencilOp
     RenderStencilOp_Decrement
 };
 
+// Flags for locking a dynamic vertex or index buffer. The DX8 backend passes them to Direct3D
+// unchanged, and DX8Backend.cpp checks that they have the same values there.
+enum RenderLockFlags
+{
+    RENDER_LOCK_NOOVERWRITE = 0x1000, // The caller only writes to parts that are not used for drawing yet.
+    RENDER_LOCK_DISCARD = 0x2000 // The caller does not need the old content.
+};
+
+// A vertex in pixels of the render target, with a color in ARGB format.
+struct RenderScreenVertex
+{
+    float x;
+    float y;
+    float z;
+    float rhw;
+    unsigned int color;
+
+    void Set(float x_, float y_, float z_, float rhw_, unsigned int color_)
+    {
+        x = x_;
+        y = y_;
+        z = z_;
+        rhw = rhw_;
+        color = color_;
+    }
+};
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -176,6 +212,13 @@ public:
     // Initialized in WW3D::Init and shut down in WW3D::Shutdown.
     static bool Init(void * window, bool lite);
     static void Shutdown();
+
+    static RenderDeviceStatus Get_Device_Status();
+    // The hook is told to release its resources before a device reset and to create them again after it.
+    static void Set_Cleanup_Hook(DX8_CleanupHook * hook);
+
+    // True when the graphics API runs with its own error checks, which cost speed.
+    static bool Is_Debug_Runtime();
 
     static int Get_Render_Device_Count();
     static int Get_Render_Device();
@@ -198,6 +241,7 @@ public:
     static bool Supports_Bump_Envmap();
     static bool Supports_Bump_Envmap_Luminance();
     static bool Supports_ZBias();
+    static bool Supports_Color_Write_Mask();
     static int Get_Max_Textures_Per_Pass();
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
 
@@ -233,8 +277,12 @@ public:
     static void Set_Depth_Test_Enable(bool enable);
     static void Set_Depth_Write_Enable(bool enable);
 
+    // Moves pixels closer to the viewer in the depth test. 0 is the default, 16 the most.
+    static void Set_Z_Bias(unsigned bias);
+
     static void Set_Fill_Mode(RenderFillMode mode);
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
+    static RenderColorWriteMask Get_Color_Write_Mask();
     static void Set_Alpha_Blend_Enable(bool enable);
     static void Set_Blend_Factors(RenderBlend src, RenderBlend dest);
     static void Set_Blend_Op(RenderBlendOp op);
@@ -252,6 +300,10 @@ public:
     static void Set_Alpha_Test_Compare(RenderCompare compare);
     static void Set_Alpha_Test_Reference(unsigned ref);
 
+    // Returns null when the buffer cannot be locked. Every successful lock needs an unlock.
+    static void * Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex, unsigned vertex_count, RenderLockFlags flags);
+    static void Unlock_Vertices(DX8VertexBufferClass * vb);
+
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
     static void Set_Index_Buffer(const IndexBufferClass * ib, unsigned int index_base_offset);
@@ -265,6 +317,9 @@ public:
     static void Draw_Strip(unsigned int start_index, unsigned int polygon_count,
                            unsigned int min_vertex_index, unsigned int vertex_count);
 
+    // Draws a triangle strip with the applied shader and textures. The caller applies the render state changes.
+    static void Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count);
+
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
     static void Get_Transform(RenderTransform transform, Matrix4x4 & m);
@@ -275,6 +330,13 @@ public:
     static void Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter);
     static void Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter);
     static void Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy);
+    // Texture coordinates outside the texture read the given color.
+    static void Set_Texture_Border_Address(unsigned stage, unsigned argb);
+    // Multiplies the texture of the stage with the result of the previous stage.
+    static void Set_Texture_Stage_Modulate(unsigned stage);
+    // Makes the constant color the second color argument of the stage.
+    static void Set_Texture_Color_Arg2_Constant(unsigned stage);
+    static void Set_Constant_Color(unsigned argb);
     static void Set_World_Identity();
     static void Set_View_Identity();
     static void Set_Projection_Transform_With_Z_Bias(const Matrix4x4 & matrix, float znear, float zfar);

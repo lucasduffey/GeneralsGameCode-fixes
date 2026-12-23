@@ -24,6 +24,7 @@
 
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
+#include "WWLib/registry.h"
 #include "WWMath/vector3.h"
 #include "WW3D2/lightenvironment.h"
 #include "WWDebug/wwdebug.h"
@@ -61,6 +62,9 @@ static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE1(3)) == int(D3DFVF_TEXCOORDSI
 static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE2(3)) == int(D3DFVF_TEXCOORDSIZE2(3)), "Vertex format value mismatch");
 static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE3(3)) == int(D3DFVF_TEXCOORDSIZE3(3)), "Vertex format value mismatch");
 static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE4(3)) == int(D3DFVF_TEXCOORDSIZE4(3)), "Vertex format value mismatch");
+
+static_assert_cpp98(int(RENDER_LOCK_NOOVERWRITE) == int(D3DLOCK_NOOVERWRITE), "Lock flag value mismatch");
+static_assert_cpp98(int(RENDER_LOCK_DISCARD) == int(D3DLOCK_DISCARD), "Lock flag value mismatch");
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {
@@ -315,6 +319,27 @@ void Renderer::Shutdown()
     Initialized = false;
 }
 
+RenderDeviceStatus Renderer::Get_Device_Status()
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    if (device == nullptr)
+    {
+        return RenderDeviceStatus_None;
+    }
+    return device->TestCooperativeLevel() == D3D_OK ? RenderDeviceStatus_Ready : RenderDeviceStatus_NotReady;
+}
+
+void Renderer::Set_Cleanup_Hook(DX8_CleanupHook * hook)
+{
+    DX8Wrapper::SetCleanupHook(hook);
+}
+
+bool Renderer::Is_Debug_Runtime()
+{
+    RegistryClass registry("Software\\Microsoft\\Direct3d");
+    return registry.Is_Valid() && registry.Get_Int("LoadDebugRuntime", 0) == 1;
+}
+
 int Renderer::Get_Render_Device_Count()
 {
     return DX8Wrapper::Get_Render_Device_Count();
@@ -415,6 +440,11 @@ bool Renderer::Supports_ZBias()
     return DX8Wrapper::Get_Current_Caps()->Support_ZBias();
 }
 
+bool Renderer::Supports_Color_Write_Mask()
+{
+    return (DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE) != 0;
+}
+
 int Renderer::Get_Max_Textures_Per_Pass()
 {
     return DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();
@@ -504,6 +534,11 @@ void Renderer::Set_Depth_Compare(RenderCompare compare)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, To_D3D_Compare(compare));
 }
 
+void Renderer::Set_Z_Bias(unsigned bias)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS, bias);
+}
+
 void Renderer::Set_Fill_Mode(RenderFillMode mode)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE, To_D3D_Fill_Mode(mode));
@@ -512,6 +547,24 @@ void Renderer::Set_Fill_Mode(RenderFillMode mode)
 void Renderer::Set_Color_Write_Mask(RenderColorWriteMask mask)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, To_D3D_Color_Write_Mask(mask));
+}
+
+RenderColorWriteMask Renderer::Get_Color_Write_Mask()
+{
+    // Ask the device because some states are set without the state cache.
+    DWORD state = 0;
+    DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_COLORWRITEENABLE, &state);
+
+    RenderColorWriteMask mask = RenderColorWrite_None;
+    if (state & D3DCOLORWRITEENABLE_RED)
+        mask |= RenderColorWrite_Red;
+    if (state & D3DCOLORWRITEENABLE_GREEN)
+        mask |= RenderColorWrite_Green;
+    if (state & D3DCOLORWRITEENABLE_BLUE)
+        mask |= RenderColorWrite_Blue;
+    if (state & D3DCOLORWRITEENABLE_ALPHA)
+        mask |= RenderColorWrite_Alpha;
+    return mask;
 }
 
 void Renderer::Set_Alpha_Blend_Enable(bool enable)
@@ -595,6 +648,22 @@ void Renderer::Set_Alpha_Test_Reference(unsigned ref)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF, ref);
 }
 
+void * Renderer::Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex, unsigned vertex_count, RenderLockFlags flags)
+{
+    const unsigned vertex_size = vb->FVF_Info().Get_FVF_Size();
+    BYTE * vertices = nullptr;
+    if (vb->Get_DX8_Vertex_Buffer()->Lock(start_vertex * vertex_size, vertex_count * vertex_size, &vertices, flags) != D3D_OK)
+    {
+        return nullptr;
+    }
+    return vertices;
+}
+
+void Renderer::Unlock_Vertices(DX8VertexBufferClass * vb)
+{
+    vb->Get_DX8_Vertex_Buffer()->Unlock();
+}
+
 void Renderer::Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream)
 {
     DX8Wrapper::Set_Vertex_Buffer(vb, stream);
@@ -641,6 +710,16 @@ void Renderer::Draw_Strip(unsigned int start_index, unsigned int polygon_count,
                            check_cast<unsigned short>(min_vertex_index), check_cast<unsigned short>(vertex_count));
 }
 
+void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count)
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    device->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+    if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+    {
+        device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, vertex_count - 2, vertices, sizeof(RenderScreenVertex));
+    }
+}
+
 void Renderer::Set_Transform(RenderTransform transform, const Matrix4x4 & m)
 {
     DX8Wrapper::Set_Transform(To_D3D_Transform(transform), m);
@@ -672,6 +751,34 @@ void Renderer::Set_Texture_Transform_Count(unsigned stage, unsigned coord_count)
 void Renderer::Get_Transform(RenderTransform transform, Matrix4x4 & m)
 {
     DX8Wrapper::Get_Transform(To_D3D_Transform(transform), m);
+}
+
+void Renderer::Set_Texture_Border_Address(unsigned stage, unsigned argb)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BORDERCOLOR, argb);
+}
+
+void Renderer::Set_Texture_Stage_Modulate(unsigned stage)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, D3DTA_CURRENT);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_MODULATE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+}
+
+void Renderer::Set_Texture_Color_Arg2_Constant(unsigned stage)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+}
+
+void Renderer::Set_Constant_Color(unsigned argb)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, argb);
 }
 
 void Renderer::Set_World_Identity()
