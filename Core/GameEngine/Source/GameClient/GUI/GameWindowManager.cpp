@@ -3797,17 +3797,17 @@ Bool GameWindowManager::initTestGUI()
 																								100, 100,
 																								&instData,
 																								&listData, nullptr, TRUE );
-	GadgetListBoxAddEntryText( window, L"Listbox text",
+	GadgetListBoxAddEntryText( window, UNITEXT("Listbox text"),
 												 winMakeColor( 255, 255, 255, 255 ), -1, 0 );
-	GadgetListBoxAddEntryText( window, L"More text",
+	GadgetListBoxAddEntryText( window, UNITEXT("More text"),
 												 winMakeColor( 105, 105, 255, 255 ), -1, 0 );
-	GadgetListBoxAddEntryText( window, L"Nothing",
+	GadgetListBoxAddEntryText( window, UNITEXT("Nothing"),
 												 winMakeColor( 105, 105, 255, 255 ), -1, 0 );
-	GadgetListBoxAddEntryText( window, L"Seasons",
+	GadgetListBoxAddEntryText( window, UNITEXT("Seasons"),
 												 winMakeColor( 105, 205, 255, 255 ), -1, 0 );
-	GadgetListBoxAddEntryText( window, L"Misery",
+	GadgetListBoxAddEntryText( window, UNITEXT("Misery"),
 												 winMakeColor( 235, 105, 255, 255 ), -1, 0 );
-	GadgetListBoxAddEntryText( window, L"Natural",
+	GadgetListBoxAddEntryText( window, UNITEXT("Natural"),
 												 winMakeColor( 105, 205, 45, 255 ), -1, 0 );
 	window->winSetFont( TheFontLibrary->getFont( "Times New Roman", 12, FALSE ) );
 
@@ -3830,17 +3830,17 @@ Bool GameWindowManager::initTestGUI()
 																								100, 100,
 																								&instData,
 																								&listData, nullptr, TRUE );
-	GadgetListBoxAddEntryText( window, L"Listbox text",
+	GadgetListBoxAddEntryText( window, UNITEXT("Listbox text"),
 												 winMakeColor( 255, 255, 255, 255 ), -1, -1 );
-	GadgetListBoxAddEntryText( window, L"More text",
+	GadgetListBoxAddEntryText( window, UNITEXT("More text"),
 												 winMakeColor( 105, 105, 255, 255 ), -1, -1 );
-	GadgetListBoxAddEntryText( window, L"Nothing",
+	GadgetListBoxAddEntryText( window, UNITEXT("Nothing"),
 												 winMakeColor( 105, 105, 255, 255 ), -1, -1 );
-	GadgetListBoxAddEntryText( window, L"Seasons",
+	GadgetListBoxAddEntryText( window, UNITEXT("Seasons"),
 												 winMakeColor( 105, 205, 255, 255 ), -1, -1 );
-	GadgetListBoxAddEntryText( window, L"Misery",
+	GadgetListBoxAddEntryText( window, UNITEXT("Misery"),
 												 winMakeColor( 235, 105, 255, 255 ), -1, -1 );
-	GadgetListBoxAddEntryText( window, L"Natural",
+	GadgetListBoxAddEntryText( window, UNITEXT("Natural"),
 												 winMakeColor( 105, 205, 45, 255 ), -1, -1 );
 
 	// make a vert slider

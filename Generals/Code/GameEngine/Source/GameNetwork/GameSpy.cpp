@@ -305,7 +305,7 @@ void GameSpyChat::update()
 		{
 			// login timed out
 			m_loginTimeout = 0;
-			GSMessageBoxOk(L"Error connecting", L"Timed out connecting", nullptr);
+			GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("Timed out connecting"), nullptr);
 
 			// Enable controls again
 			//EnableLoginControls(TRUE);
@@ -440,12 +440,12 @@ void GameSpyChat::joinBestGroupRoom()
 		}
 		else
 		{
-			GSMessageBoxOk(L"Oops", L"No empty group rooms", nullptr);
+			GSMessageBoxOk(UNITEXT("Oops"), UNITEXT("No empty group rooms"), nullptr);
 		}
 	}
 	else
 	{
-		GSMessageBoxOk(L"Oops", L"No group rooms", nullptr);
+		GSMessageBoxOk(UNITEXT("Oops"), UNITEXT("No group rooms"), nullptr);
 	}
 }
 
@@ -920,7 +920,7 @@ void JoinRoomCallback(PEER peer, PEERBool success, PEERJoinResult result, RoomTy
 						TheShell->pop();
 						TheShell->push("Menus/WOLWelcomeMenu.wnd");
 					}
-					GSMessageBoxOk(L"Oops", L"Unable to join group room", nullptr);
+					GSMessageBoxOk(UNITEXT("Oops"), UNITEXT("Unable to join group room"), nullptr);
 				}
 
 				// Update buddy location
@@ -978,7 +978,7 @@ void JoinRoomCallback(PEER peer, PEERBool success, PEERJoinResult result, RoomTy
 				else
 				{
 					// let the user know
-					GSMessageBoxOk(L"Oops", L"Unable to join game", nullptr);
+					GSMessageBoxOk(UNITEXT("Oops"), UNITEXT("Unable to join game"), nullptr);
 					DEBUG_LOG(("JoinRoomCallback - Failed to join staging room."));
 				}
 
@@ -1065,7 +1065,7 @@ void createRoomCallback(PEER peer, PEERBool success, PEERJoinResult result, Room
 	{
 		// join the lobby again
 		TheGameSpyChat->joinGroupRoom(oldGroupID);
-		GSMessageBoxOk(L"Oops", L"Unable to create game", nullptr);
+		GSMessageBoxOk(UNITEXT("Oops"), UNITEXT("Unable to create game"), nullptr);
 	}
 
 	// Update buddy location
@@ -1141,7 +1141,7 @@ void GameSpyChat::_connectCallback(PEER peer, PEERBool success, void * param)
 	m_loginTimeout = 0;
 
 	if (!success) {
-		GSMessageBoxOk(L"Error connecting", L"Failed to connect", nullptr);
+		GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("Failed to connect"), nullptr);
 		DEBUG_LOG(("GameSpyChat::_connectCallback - failed to connect."));
 	}
 
@@ -1207,7 +1207,7 @@ void GameSpyChat::_nickErrorCallback(PEER peer, int type, const char * nick, voi
 		}
 		else
 		{
-			GSMessageBoxOk(L"Error connecting", L"That nickname is already taken; please choose another one.", nullptr);
+			GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("That nickname is already taken; please choose another one."), nullptr);
 			// Cancel the connect.
 			peerRetryWithNick(peer, nullptr);
 
@@ -1218,7 +1218,7 @@ void GameSpyChat::_nickErrorCallback(PEER peer, int type, const char * nick, voi
 	}
 	else
 	{
-		GSMessageBoxOk(L"Error connecting", L"That nickname contains at least 1 invalid character, please choose another one.", nullptr);
+		GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("That nickname contains at least 1 invalid character, please choose another one."), nullptr);
 		// Cancel the connect.
 		peerRetryWithNick(peer, nullptr);
 
@@ -1239,7 +1239,7 @@ void GameSpyChat::_GPConnectCallback(GPConnection * pconnection, GPConnectRespon
 	if (*res != GP_NO_ERROR)
 	{
 		// couldn't connect.  bummer.
-		GSMessageBoxOk(L"Error connecting", L"Error connecting to buddy server", nullptr);
+		GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("Error connecting to buddy server"), nullptr);
 		gpDisconnect(TheGPConnection);
 		gpDestroy(TheGPConnection);
 		m_loginTimeout = 0;
@@ -1262,7 +1262,7 @@ void GameSpyChat::_GPReconnectCallback(GPConnection * pconnection, GPConnectResp
 	if (arg->result != GP_NO_ERROR)
 	{
 		// couldn't connect.  bummer.
-		GSMessageBoxOk(L"Error connecting", L"Error connecting to buddy server", nullptr);
+		GSMessageBoxOk(UNITEXT("Error connecting"), UNITEXT("Error connecting to buddy server"), nullptr);
 		gpDisconnect(TheGPConnection);
 		gpDestroy(TheGPConnection);
 		return;
@@ -1270,7 +1270,7 @@ void GameSpyChat::_GPReconnectCallback(GPConnection * pconnection, GPConnectResp
 	else
 	{
 		// yay!  we're back in!
-		GSMessageBoxOk(L"Connected!", L"Reonnected to buddy server", nullptr);
+		GSMessageBoxOk(UNITEXT("Connected!"), UNITEXT("Reonnected to buddy server"), nullptr);
 	}
 }
 
@@ -1373,7 +1373,7 @@ void GameSpyChat::login(AsciiString loginName, AsciiString password, AsciiString
 	m_peer = peerInitialize(&callbacks);
 	if(!m_peer)
 	{
-		GSMessageBoxOk(L"No Peer", L"No Peer", nullptr);
+		GSMessageBoxOk(UNITEXT("No Peer"), UNITEXT("No Peer"), nullptr);
 		return;
 	}
 
@@ -1392,7 +1392,7 @@ void GameSpyChat::login(AsciiString loginName, AsciiString password, AsciiString
 	/////////////////
 	if(!peerSetTitle(m_peer, "gmtest", "HA6zkS", "gmtest", "HA6zkS", 15, pingRooms, crossPingRooms))
 	{
-		GSMessageBoxOk(L"Error setting title", L"Error setting title", nullptr);
+		GSMessageBoxOk(UNITEXT("Error setting title"), UNITEXT("Error setting title"), nullptr);
 		peerShutdown(m_peer);
 		m_peer = nullptr;
 		return;

@@ -132,7 +132,7 @@ void DisconnectMenu::setPlayerName(Int playerNum, UnicodeString name) {
 
 	if (control != nullptr) {
 		if (!name.isEmpty()) {
-			GadgetStaticTextSetText(control, L"");
+			GadgetStaticTextSetText(control, UNITEXT(""));
 		}
 	}
 
@@ -224,7 +224,7 @@ void DisconnectMenu::showPacketRouterTimeout() {
 	control = TheWindowManager->winGetWindowFromId(nullptr, id);
 
 	if (control != nullptr) {
-		GadgetStaticTextSetText(control, L""); // start it off with a blank string.
+		GadgetStaticTextSetText(control, UNITEXT("")); // start it off with a blank string.
 		control->winHide(FALSE);
 	}
 }

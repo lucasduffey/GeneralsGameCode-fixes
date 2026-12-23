@@ -1343,7 +1343,7 @@ GameMessageDisposition SelectionTranslator::onCheatToggleHandOfGodMode(MAYBE_UNU
 	if ( !TheGameLogic->isInMultiplayerGame() )
 	{
 		m_HandOfGodSelectionMode = !m_HandOfGodSelectionMode;
-		TheInGameUI->message( L"Hand-Of-God Mode is %s", m_HandOfGodSelectionMode ? L"ON" : L"OFF" );
+		TheInGameUI->message( UNITEXT("Hand-Of-God Mode is %s"), m_HandOfGodSelectionMode ? UNITEXT("ON") : UNITEXT("OFF") );
 		return DESTROY_MESSAGE;
 	}
 
@@ -1359,7 +1359,7 @@ GameMessageDisposition SelectionTranslator::onMetaDemoToggleHandOfGodMode(MAYBE_
 	if ( !TheGameLogic->isInMultiplayerGame() )
 	{
 		m_HandOfGodSelectionMode = !m_HandOfGodSelectionMode;
-		TheInGameUI->message( L"Meta Hand-Of-God Mode is %s", m_HandOfGodSelectionMode ? L"ON" : L"OFF" );
+		TheInGameUI->message( UNITEXT("Meta Hand-Of-God Mode is %s"), m_HandOfGodSelectionMode ? UNITEXT("ON") : UNITEXT("OFF") );
 		return DESTROY_MESSAGE;
 	}
 
@@ -1371,7 +1371,7 @@ GameMessageDisposition SelectionTranslator::onMetaDemoToggleHurtMeMode(MAYBE_UNU
 	if ( !TheGameLogic->isInMultiplayerGame() )
 	{
 		TheHurtSelectionMode = !TheHurtSelectionMode;
-		TheInGameUI->message( L"Hurt-Me Mode is %s", TheHurtSelectionMode ? L"ON" : L"OFF" );
+		TheInGameUI->message( UNITEXT("Hurt-Me Mode is %s"), TheHurtSelectionMode ? UNITEXT("ON") : UNITEXT("OFF") );
 		return DESTROY_MESSAGE;
 	}
 
@@ -1381,7 +1381,7 @@ GameMessageDisposition SelectionTranslator::onMetaDemoToggleHurtMeMode(MAYBE_UNU
 GameMessageDisposition SelectionTranslator::onMetaDemoDebugSelection(MAYBE_UNUSED const GameMessage *msg)
 {
 	TheDebugSelectionMode = !TheDebugSelectionMode;
-	TheInGameUI->message( L"Debug-Selected-Item Mode is %s", TheDebugSelectionMode ? L"ON" : L"OFF" );
+	TheInGameUI->message( UNITEXT("Debug-Selected-Item Mode is %s"), TheDebugSelectionMode ? UNITEXT("ON") : UNITEXT("OFF") );
 #ifdef DEBUG_OBJECT_ID_EXISTS
 	TheObjectIDToDebug = INVALID_ID;
 #endif

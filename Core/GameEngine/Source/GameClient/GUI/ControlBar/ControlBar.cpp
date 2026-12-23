@@ -407,7 +407,7 @@ void ControlBar::populatePurchaseScience( Player* player )
 	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:StaticTextRankPointsAvailable" ) );
 	if(win)
 	{
-		tempUS.format(L"%d", player->getSciencePurchasePoints());
+		tempUS.format(UNITEXT("%d"), player->getSciencePurchasePoints());
 		GadgetStaticTextSetText(win, tempUS);
 	}
 
@@ -2531,7 +2531,7 @@ void ControlBar::setControlCommand( GameWindow *button, const CommandButton *com
 		button->winSetTooltipFunc(commandButtonTooltip);
 	}
 	else
-		GadgetButtonSetText( button, L"" );
+		GadgetButtonSetText( button, UNITEXT("") );
 
 	// save the command in the user data of the window
 	GadgetButtonSetData(button, (void*)commandButton);
@@ -3759,7 +3759,7 @@ void ControlBar::drawSpecialPowerShortcutMultiplierText()
 			if( numReady > 1 ) // Lorenzen changed... Displaying a "1" is superfluous
 			{
 				UnicodeString unibuffer;
-				unibuffer.format( L"%d", numReady );
+				unibuffer.format( UNITEXT("%d"), numReady );
 
 				GadgetButtonSetText( win, unibuffer );
 

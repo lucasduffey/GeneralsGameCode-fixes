@@ -354,7 +354,7 @@ void insertChat( BuddyMessage msg )
 		UnicodeString timeStr;
 		if (localSender /*&& recipientIt != m->end()*/)
 		{
-			s.format(L"[%hs -> %hs] %s", TheGameSpyInfo->getLocalBaseName().str(), msg.m_recipientNick.str(), msg.m_message.str());
+			s.format(UNITEXT("[%hs -> %hs] %s"), TheGameSpyInfo->getLocalBaseName().str(), msg.m_recipientNick.str(), msg.m_message.str());
 			Int index = GadgetListBoxAddEntryText( buddyControls.listboxChat, s, GameSpyColor[GSCOLOR_PLAYER_SELF], -1, -1 );
 			GadgetListBoxAddEntryText( buddyControls.listboxChat, timeStr, GameSpyColor[GSCOLOR_PLAYER_SELF], index, 1);
 		}
@@ -368,7 +368,7 @@ void insertChat( BuddyMessage msg )
 			}
 			else
 			{
-				s.format(L"[%hs] %s", msg.m_senderNick.str(), msg.m_message.str());
+				s.format(UNITEXT("[%hs] %s"), msg.m_senderNick.str(), msg.m_message.str());
 				Int index = GadgetListBoxAddEntryText( buddyControls.listboxChat, s, GameSpyColor[GSCOLOR_PLAYER_BUDDY], -1, -1 );
 				GadgetListBoxAddEntryText( buddyControls.listboxChat, timeStr, GameSpyColor[GSCOLOR_PLAYER_BUDDY], index, 1);
 			}
@@ -416,19 +416,19 @@ void updateBuddyInfo()
 		// insert status into box
 		AsciiString marker;
 		marker.format("Buddy:%ls", info.m_statusString.str());
-		if (!info.m_statusString.compareNoCase(L"Offline") ||
-			!info.m_statusString.compareNoCase(L"Online") ||
-			!info.m_statusString.compareNoCase(L"Matching"))
+		if (!info.m_statusString.compareNoCase(UNITEXT("Offline")) ||
+			!info.m_statusString.compareNoCase(UNITEXT("Online")) ||
+			!info.m_statusString.compareNoCase(UNITEXT("Matching")))
 		{
 			formatStr = TheGameText->fetch(marker);
 		}
-		else if (!info.m_statusString.compareNoCase(L"Staging") ||
-			!info.m_statusString.compareNoCase(L"Loading") ||
-			!info.m_statusString.compareNoCase(L"Playing"))
+		else if (!info.m_statusString.compareNoCase(UNITEXT("Staging")) ||
+			!info.m_statusString.compareNoCase(UNITEXT("Loading")) ||
+			!info.m_statusString.compareNoCase(UNITEXT("Playing")))
 		{
 			formatStr.format(TheGameText->fetch(marker), info.m_locationString.str());
 		}
-		else if (!info.m_statusString.compareNoCase(L"Chatting"))
+		else if (!info.m_statusString.compareNoCase(UNITEXT("Chatting")))
 		{
 			UnicodeString roomName;
 			GroupRoomMap::iterator gIt = TheGameSpyInfo->getGroupRoomList()->find( _wtoi(info.m_locationString.str()) );
@@ -508,7 +508,7 @@ void HandleBuddyResponses()
 				break;
 			case BuddyResponse::BUDDYRESPONSE_MESSAGE:
 				{
-					if ( wcscmp(resp.arg.message.text, L"I have authorized your request to add me to your list") == 0 )
+					if ( wcscmp(resp.arg.message.text, UNITEXT("I have authorized your request to add me to your list")) == 0 )
 						break;
 
 					if (TheGameSpyInfo->isSavedIgnored(resp.profile))

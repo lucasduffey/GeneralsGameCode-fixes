@@ -205,7 +205,7 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
 	UnsignedInt mins = (totalSeconds % 3600) / 60;
 	UnsignedInt secs = totalSeconds % 60;
 	Real fps = totalSeconds > 0 ? header.frameCount / totalSeconds : 0;
-	tooltipStr.format(L"%02u:%02u:%02u (%g fps)", hours, mins, secs, fps);
+	tooltipStr.format(UNITEXT("%02u:%02u:%02u (%g fps)"), hours, mins, secs, fps);
 
 	if (header.localPlayerIndex >= 0)
 	{
@@ -215,7 +215,7 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
 			const GameSlot* slot = info.getConstSlot(i);
 			if (slot && slot->isHuman())
 			{
-				tooltipStr.concat(L"\n");
+				tooltipStr.concat(UNITEXT("\n"));
 				tooltipStr.concat(info.getConstSlot(i)->getName());
 			}
 		}
@@ -355,7 +355,7 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 			if (columns == 4)
 			{
 				UnicodeString displayDateTimeBuffer;
-				displayDateTimeBuffer.format(L"%s %s", displayTimeBuffer.str(), displayDateBuffer.str());
+				displayDateTimeBuffer.format(UNITEXT("%s %s"), displayTimeBuffer.str(), displayDateBuffer.str());
 
 				GadgetListBoxAddEntryText(listbox, displayDateTimeBuffer, color, insertionIndex, 1);
 				GadgetListBoxAddEntryText(listbox, header.versionString, color, insertionIndex, 2);
@@ -422,7 +422,7 @@ void ReplayMenuInit( WindowLayout *layout, void *userData )
 	instData.init();
 	BitSet( instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK );
 	instData.m_textLabelString = "Debug: Analyze Replay";
-	instData.setTooltipText(L"Only Used in Debug and Internal!");
+	instData.setTooltipText(UNITEXT("Only Used in Debug and Internal!"));
 	buttonAnalyzeReplay = TheWindowManager->gogoGadgetPushButton( parentReplayMenu,
 																									 WIN_STATUS_ENABLED | WIN_STATUS_IMAGE,
 																									 4, 4,
@@ -545,8 +545,8 @@ WindowMsgHandledType ReplayMenuInput( GameWindow *window, UnsignedInt msg,
 
 static void handleReplayLoadFailure()
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", L"REPLAY CANNOT BE LOADED");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", L"The replay file could not be opened or is invalid.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", UNITEXT("REPLAY CANNOT BE LOADED"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", UNITEXT("The replay file could not be opened or is invalid."));
 
 	MessageBoxOk(title, body, nullptr);
 
@@ -556,8 +556,8 @@ static void handleReplayLoadFailure()
 
 static void showReplayMapNotFound()
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", L"MAP NOT FOUND");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound", L"This replay cannot be loaded because the map was not found on this device.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", UNITEXT("MAP NOT FOUND"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound", UNITEXT("This replay cannot be loaded because the map was not found on this device."));
 
 	MessageBoxOk(title, body, nullptr);
 }
@@ -728,7 +728,7 @@ WindowMsgHandledType ReplayMenuSystem( GameWindow *window, UnsignedInt msg,
 					GadgetListBoxGetSelected( listboxReplayFiles,  &selected );
 					if(selected < 0)
 					{
-						MessageBoxOk(L"Blah Blah",L"Please select something munkee boy", nullptr);
+						MessageBoxOk(UNITEXT("Blah Blah"),UNITEXT("Please select something munkee boy"), nullptr);
 						break;
 					}
 

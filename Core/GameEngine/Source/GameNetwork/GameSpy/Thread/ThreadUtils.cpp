@@ -58,19 +58,19 @@ stl::wstring MultiByteToWideCharSingleLine( const char *orig )
 	WideChar *c = nullptr;
 	do
 	{
-		c = wcschr(&ret[0], L'\n');
+		c = wcschr(&ret[0], UNITEXT('\n'));
 		if (c)
 		{
-			*c = L' ';
+			*c = UNITEXT(' ');
 		}
 	}
 	while ( c != nullptr );
 	do
 	{
-		c = wcschr(&ret[0], L'\r');
+		c = wcschr(&ret[0], UNITEXT('\r'));
 		if (c)
 		{
-			*c = L' ';
+			*c = UNITEXT(' ');
 		}
 	}
 	while ( c != nullptr );

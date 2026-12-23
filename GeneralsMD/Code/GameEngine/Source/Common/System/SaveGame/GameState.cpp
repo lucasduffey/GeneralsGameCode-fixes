@@ -745,8 +745,8 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 //-------------------------------------------------------------------------------------------------
 static void showQueuedSaveGameLoadFailure( void )
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", L"CANNOT LOAD SAVE");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed", L"The saved game file could not be opened or is invalid.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", UNITEXT("CANNOT LOAD SAVE"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed", UNITEXT("The saved game file could not be opened or is invalid."));
 
 	MessageBoxOk(title, body, nullptr);
 }
@@ -1260,7 +1260,7 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 
 			displayLabel = TheGameText->fetch( saveGameInfo->mapLabel, &exists );
 			if( exists == FALSE )
-				displayLabel.format( L"%S", saveGameInfo->mapLabel.str() );
+				displayLabel.format( UNITEXT("%S"), saveGameInfo->mapLabel.str() );
 
 		}
 

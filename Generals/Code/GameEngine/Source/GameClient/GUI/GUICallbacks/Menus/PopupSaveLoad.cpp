@@ -453,12 +453,12 @@ static void setEditDescription( GameWindow *editControl )
 	// the map name (which is really only used in debug)
 	//
 	if( campaign )
-		defaultDesc.format( L"%s %d",
+		defaultDesc.format( UNITEXT("%s %d"),
 												TheGameText->fetch( campaign->m_campaignNameLabel ).str(),
 												TheCampaignManager->getCurrentMissionNumber() + 1 );
 	else
 	{
-		defaultDesc.format( L"%S", getFileName( TheGlobalData->m_mapName.str() ) );
+		defaultDesc.format( UNITEXT("%S"), getFileName( TheGlobalData->m_mapName.str() ) );
 
 	}
 

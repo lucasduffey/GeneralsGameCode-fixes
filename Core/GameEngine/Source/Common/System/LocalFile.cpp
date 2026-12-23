@@ -380,7 +380,7 @@ Int LocalFile::readChar()
 
 Int LocalFile::readWideChar()
 {
-	WideChar character = L'\0';
+	WideChar character = UNITEXT('\0');
 
 	Int ret = read( &character, sizeof(character) );
 

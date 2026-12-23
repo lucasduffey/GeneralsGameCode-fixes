@@ -258,7 +258,7 @@ GameTextManager::GameTextManager()
 #endif
 	m_mapStringInfo(nullptr),
 	m_mapStringLUT(nullptr),
-	m_failed(L"***FATAL*** String Manager failed to initialize properly")
+	m_failed(UNITEXT("***FATAL*** String Manager failed to initialize properly"))
 {
 	for(Int i=0; i < MAX_UITEXT_LENGTH; i++)
 	{
@@ -733,7 +733,7 @@ void GameTextManager::translateCopy( WideChar *outbuf, Char *inbuf )
 	}
 	else if( m_munkee )
 	{
-		wcscpy(outbuf, L"Munkee");
+		wcscpy(outbuf, UNITEXT("Munkee"));
 		return;
 	}
 #endif
@@ -1276,7 +1276,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 
 		// See if we already have the missing string
 		UnicodeString missingString;
-		missingString.format(L"MISSING: '%hs'", label);
+		missingString.format(UNITEXT("MISSING: '%hs'"), label);
 
 		NoString *noString = m_noStringList;
 

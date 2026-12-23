@@ -112,7 +112,7 @@ UnicodeString LANPreferences::getUserName()
 	{
 		// TheSuperHackers @feature Use the instance id as default user name
 		// to avoid duplicate names for multiple client instances.
-		ret.format(L"Instance%.2d", rts::ClientInstance::getInstanceId());
+		ret.format(UNITEXT("Instance%.2d"), rts::ClientInstance::getInstanceId());
 		return ret;
 	}
 
@@ -234,9 +234,9 @@ UnicodeString LANPreferences::getRemoteIPEntry(Int i)
 	ret.translate(ipstr);
 	if (!asciientry.isEmpty())
 	{
-		ret.concat(L"(");
+		ret.concat(UNITEXT("("));
 		ret.concat(QuotedPrintableToUnicodeString(asciientry));
-		ret.concat(L")");
+		ret.concat(UNITEXT(")"));
 	}
 
 	return ret;
@@ -433,16 +433,16 @@ void LanLobbyMenuInit( WindowLayout *layout, void *userData )
 			/// @todo: display error and exit lan lobby if no IPs are found
 		}
 
-		IPSource = L"Local IP chosen";
+		IPSource = UNITEXT("Local IP chosen");
 		IP = IPlist->getIP();
 	}
 	else
 	{
-		IPSource = L"Default local IP";
+		IPSource = UNITEXT("Default local IP");
 	}
 #if defined(RTS_DEBUG)
 	UnicodeString str;
-	str.format(L"%s: %d.%d.%d.%d", IPSource, PRINTF_IP_AS_4_INTS(IP));
+	str.format(UNITEXT("%s: %d.%d.%d.%d"), IPSource, PRINTF_IP_AS_4_INTS(IP));
 	GadgetListBoxAddEntryText(listboxChatWindow, str, chatSystemColor, -1, 0);
 #endif
 
@@ -770,7 +770,7 @@ WindowMsgHandledType LanLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 				}
 				else if ( controlID == buttonHostID )
 				{
-					TheLAN->RequestGameCreate( L"", FALSE);
+					TheLAN->RequestGameCreate( UNITEXT(""), FALSE);
 
 				}
 				else if ( controlID == buttonClearID )
@@ -850,13 +850,13 @@ WindowMsgHandledType LanLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 
 					txtInput.truncateTo(g_lanPlayerNameLength);
 
-					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == L',')
+					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == UNITEXT(','))
 						txtInput.removeLastChar(); // we use , for strtok's so we can't allow them in names.  :(
 
-					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == L':')
+					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == UNITEXT(':'))
 						txtInput.removeLastChar(); // we use : for strtok's so we can't allow them in names.  :(
 
-					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == L';')
+					if (!txtInput.isEmpty() && txtInput.getCharAt(txtInput.getLength()-1) == UNITEXT(';'))
 						txtInput.removeLastChar(); // we use ; for strtok's so we can't allow them in names.  :(
 
 					// send it over the network

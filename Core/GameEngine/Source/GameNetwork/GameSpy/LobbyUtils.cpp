@@ -221,7 +221,7 @@ static void gameTooltip(GameWindow *window,
 	{
 #if 0 //def DEBUG_LOGGING
 		UnicodeString s;
-		s.format(L"Ping is %d ms (cutoffs are %d ms and %d ms\n%hs local pings\n%hs remote pings",
+		s.format(UNITEXT("Ping is %d ms (cutoffs are %d ms and %d ms\n%hs local pings\n%hs remote pings"),
 			room->getPingAsInt(), TheGameSpyConfig->getPingCutoffGood(), TheGameSpyConfig->getPingCutoffBad(),
 			TheGameSpyInfo->getPingString().str(), room->getPingString().str()
 		);
@@ -241,8 +241,8 @@ static void gameTooltip(GameWindow *window,
 		if (room->getHasPassword())
 		{
 			UnicodeString checkTooltip =TheGameText->fetch("TOOTIP:Password");
-			if(!checkTooltip.compare(L"Password required to joing game"))
-				checkTooltip.set(L"Password required to join game");
+			if(!checkTooltip.compare(UNITEXT("Password required to joing game")))
+				checkTooltip.set(UNITEXT("Password required to join game"));
 			TheMouse->setCursorTooltip( checkTooltip, 10, nullptr, 2.0f ); // the text and width are the only params used.  the others are the default values.
 		}
 		else
@@ -317,15 +317,15 @@ static void gameTooltip(GameWindow *window,
 			switch(slot->getState())
 			{
 			case SLOT_EASY_AI:
-				tooltip.concat(L'\n');
+				tooltip.concat(UNITEXT('\n'));
 				tooltip.concat(TheGameText->fetch("GUI:EasyAI"));
 				break;
 			case SLOT_MED_AI:
-				tooltip.concat(L'\n');
+				tooltip.concat(UNITEXT('\n'));
 				tooltip.concat(TheGameText->fetch("GUI:MediumAI"));
 				break;
 			case SLOT_BRUTAL_AI:
-				tooltip.concat(L'\n');
+				tooltip.concat(UNITEXT('\n'));
 				tooltip.concat(TheGameText->fetch("GUI:HardAI"));
 				break;
 			}
@@ -595,11 +595,11 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 	}
 	else
 	{
-		GadgetListBoxAddEntryText(win, L" ", gameColor, index, COLUMN_MAP);
-		GadgetListBoxAddEntryText(win, L" ", gameColor, index, COLUMN_LADDER);
+		GadgetListBoxAddEntryText(win, UNITEXT(" "), gameColor, index, COLUMN_MAP);
+		GadgetListBoxAddEntryText(win, UNITEXT(" "), gameColor, index, COLUMN_LADDER);
 	}
 
-	s.format(L"%d/%d", game->getReportedNumPlayers(), game->getReportedMaxPlayers());
+	s.format(UNITEXT("%d/%d"), game->getReportedNumPlayers(), game->getReportedMaxPlayers());
 	GadgetListBoxAddEntryText(win, s, gameColor, index, COLUMN_NUMPLAYERS);
 
 	if (game->getHasPassword())
@@ -615,7 +615,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 	}
 	else
 	{
-		GadgetListBoxAddEntryText(win, L" ", gameColor, index, COLUMN_PASSWORD);
+		GadgetListBoxAddEntryText(win, UNITEXT(" "), gameColor, index, COLUMN_PASSWORD);
 	}
 
 	if (game->getAllowObservers())
@@ -625,7 +625,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 	}
 	else
 	{
-		GadgetListBoxAddEntryText(win, L" ", gameColor, index, COLUMN_OBSERVER);
+		GadgetListBoxAddEntryText(win, UNITEXT(" "), gameColor, index, COLUMN_OBSERVER);
 	}
 
 #if !RTS_GENERALS
@@ -640,7 +640,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
   }
 #endif
 
-	s.format(L"%d", game->getPingAsInt());
+	s.format(UNITEXT("%d"), game->getPingAsInt());
 	GadgetListBoxAddEntryText(win, s, gameColor, index, COLUMN_PING);
 	Int ping = game->getPingAsInt();
 	Int width = 10, height = 10;

@@ -551,8 +551,8 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	// Print out the name of the replay.
 	UnicodeString replayName;
 	replayName = TheGameText->fetch("GUI:LastReplay");
-	m_file->writeFormat(L"%s", replayName.str());
-	m_file->writeChar(L"\0");
+	m_file->writeFormat(UNITEXT("%s"), replayName.str());
+	m_file->writeChar(UNITEXT("\0"));
 
 	// Date and Time
 	SYSTEMTIME systemTime;
@@ -563,10 +563,10 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	UnicodeString versionString = TheVersion->getUnicodeVersion();
 	UnicodeString versionTimeString = TheVersion->getUnicodeBuildTime();
 	UnsignedInt versionNumber = TheVersion->getVersionNumber();
-	m_file->writeFormat(L"%s", versionString.str());
-	m_file->writeChar(L"\0");
-	m_file->writeFormat(L"%s", versionTimeString.str());
-	m_file->writeChar(L"\0");
+	m_file->writeFormat(UNITEXT("%s"), versionString.str());
+	m_file->writeChar(UNITEXT("\0"));
+	m_file->writeFormat(UNITEXT("%s"), versionTimeString.str());
+	m_file->writeChar(UNITEXT("\0"));
 	m_file->write(&versionNumber, sizeof(versionNumber));
 	m_file->write(&(TheGlobalData->m_exeCRC), sizeof(TheGlobalData->m_exeCRC));
 	m_file->write(&(TheGlobalData->m_iniCRC), sizeof(TheGlobalData->m_iniCRC));
@@ -1013,7 +1013,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
 			TheInGameUI->message("GUI:CRCMismatch");
 
 			// Now also prints a UI message for it.
-			const UnicodeString mismatchDetailsStr = TheGameText->FETCH_OR_SUBSTITUTE("GUI:CRCMismatchDetails", L"InGame:%8.8X Replay:%8.8X Frame:%d");
+			const UnicodeString mismatchDetailsStr = TheGameText->FETCH_OR_SUBSTITUTE("GUI:CRCMismatchDetails", UNITEXT("InGame:%8.8X Replay:%8.8X Frame:%d"));
 			TheInGameUI->message(mismatchDetailsStr, playbackCRC, newCRC, mismatchFrame);
 
 			DEBUG_LOG(("Replay has gone out of sync!\nInGame:%8.8X Replay:%8.8X\nFrame:%d",
@@ -1070,16 +1070,16 @@ Bool RecorderClass::replayMatchesGameVersion(const ReplayHeader& header)
 
 static void showQueuedReplayLoadFailure()
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", L"REPLAY CANNOT BE LOADED");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", L"The replay file could not be opened or is invalid.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailedTitle", UNITEXT("REPLAY CANNOT BE LOADED"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayLoadFailed", UNITEXT("The replay file could not be opened or is invalid."));
 
 	MessageBoxOk(title, body, nullptr);
 }
 
 static void showQueuedReplayMapNotFound()
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", L"MAP NOT FOUND");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound", L"This replay cannot be loaded because the map was not found on this device.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFoundTitle", UNITEXT("MAP NOT FOUND"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ReplayMapNotFound", UNITEXT("This replay cannot be loaded because the map was not found on this device."));
 
 	MessageBoxOk(title, body, nullptr);
 }
@@ -1162,13 +1162,13 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 		debugString = "EXE is different:\n";
 		if (versionStringDiff)
 		{
-			tempStrWide.format(L"   Version [%s] vs [%s]\n", TheVersion->getUnicodeVersion().str(), header.versionString.str());
+			tempStrWide.format(UNITEXT("   Version [%s] vs [%s]\n"), TheVersion->getUnicodeVersion().str(), header.versionString.str());
 			tempStr.translate(tempStrWide);
 			debugString.concat(tempStr);
 		}
 		if (versionTimeStringDiff)
 		{
-			tempStrWide.format(L"   Build Time [%s] vs [%s]\n", TheVersion->getUnicodeBuildTime().str(), header.versionTimeString.str());
+			tempStrWide.format(UNITEXT("   Build Time [%s] vs [%s]\n"), TheVersion->getUnicodeBuildTime().str(), header.versionTimeString.str());
 			tempStr.translate(tempStrWide);
 			debugString.concat(tempStr);
 		}
@@ -1264,7 +1264,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
  * Read a unicode string from the current file position. The string is assumed to be 0-terminated.
  */
 UnicodeString RecorderClass::readUnicodeString() {
-	WideChar str[1024] = L"";
+	WideChar str[1024] = UNITEXT("");
 	Int index = 0;
 
 	Int c = m_file->readWideChar();
@@ -1282,7 +1282,7 @@ UnicodeString RecorderClass::readUnicodeString() {
 		}
 		str[index] = c;
 	}
-	str[1023] = L'\0';
+	str[1023] = UNITEXT('\0');
 
 	UnicodeString retval(str);
 	return retval;

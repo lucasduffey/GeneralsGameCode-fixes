@@ -102,11 +102,11 @@ static UnicodeString formatMoneyValue(UnsignedInt amount)
 	UnicodeString result;
 	if (amount >= 100000)
 	{
-		result.format(L"%uk", amount / 1000);
+		result.format(UNITEXT("%uk"), amount / 1000);
 	}
 	else
 	{
-		result.format(L"%u", amount);
+		result.format(UNITEXT("%u"), amount);
 	}
 	return result;
 }
@@ -116,15 +116,15 @@ static UnicodeString formatIncomeValue(UnsignedInt cashPerMin)
 	UnicodeString result;
 	if (cashPerMin >= 10000)
 	{
-		result.format(L"%uk", cashPerMin / 1000);
+		result.format(UNITEXT("%uk"), cashPerMin / 1000);
 	}
 	else if (cashPerMin >= 1000)
 	{
-		result.format(L"%u", (cashPerMin / 100) * 100);
+		result.format(UNITEXT("%u"), (cashPerMin / 100) * 100);
 	}
 	else
 	{
-		result.format(L"%u", (cashPerMin / 10) * 10);
+		result.format(UNITEXT("%u"), (cashPerMin / 10) * 10);
 	}
 	return result;
 }
@@ -959,11 +959,11 @@ void InGameUI::PlayerInfoList::init(const AsciiString &fontName, Int pointSize, 
 
 	lastValues = LastValues();
 
-	labels[LabelType_Team]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelTeam", L"T"));
-	labels[LabelType_Money]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelMoney", L"$"));
-	labels[LabelType_MoneyPerMinute]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelMoneyPerMinute", L"+"));
-	labels[LabelType_Rank]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelRank", L"*"));
-	labels[LabelType_Xp]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelXp", L"XP"));
+	labels[LabelType_Team]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelTeam", UNITEXT("T")));
+	labels[LabelType_Money]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelMoney", UNITEXT("$")));
+	labels[LabelType_MoneyPerMinute]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelMoneyPerMinute", UNITEXT("+")));
+	labels[LabelType_Rank]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelRank", UNITEXT("*")));
+	labels[LabelType_Xp]->setText(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PlayerInfoListLabelXp", UNITEXT("XP")));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1913,7 +1913,7 @@ void InGameUI::update()
 				// first grab the letter we want to add
 				WideChar tempWChar = m_militarySubtitle->subtitle.getCharAt(m_militarySubtitle->index);
 				// if that letter is a return, add a new line
-				if(tempWChar == L'\n')
+				if(tempWChar == UNITEXT('\n'))
 				{
 					// increment the Block position's Y value to draw it on the next line
 					Int height;
@@ -2029,7 +2029,7 @@ void InGameUI::update()
 				UnicodeString moneyStr = formatMoneyValue(currentMoney);
 				UnicodeString incomeStr = formatIncomeValue(cashPerMin);
 
-				buffer.format(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:ControlBarMoneyDisplayIncome", L"$ %ls +%ls/min", moneyStr.str(), incomeStr.str()));
+				buffer.format(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:ControlBarMoneyDisplayIncome", UNITEXT("$ %ls +%ls/min"), moneyStr.str(), incomeStr.str()));
 				GadgetStaticTextSetText(moneyWin, buffer);
 				lastMoney = currentMoney;
 				lastIncome = cashPerMin;
@@ -2660,21 +2660,21 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 				{
 					if (!teamName.isEmpty())
 					{
-						str.format(L"%hs(%hs): %s", teamName.str(), objName.str(), str.str());
+						str.format(UNITEXT("%hs(%hs): %s"), teamName.str(), objName.str(), str.str());
 					}
 					else
 					{
-						str.format(L"%hs: %s", objName.str(), str.str());
+						str.format(UNITEXT("%hs: %s"), objName.str(), str.str());
 					}
 				}
 				else
 				{
 					if (!teamName.isEmpty())
 					{
-						str.format(L"%hs: %s", teamName.str(), str.str());
+						str.format(UNITEXT("%hs: %s"), teamName.str(), str.str());
 					}
 				}
-				str.format(L"%s - %hs", str.str(), stateName.str());
+				str.format(UNITEXT("%s - %hs"), str.str(), stateName.str());
 
 			}
 #endif
@@ -2695,7 +2695,7 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 				UnicodeString tooltip;
 				//if (TheRecorder->isMultiplayer() && player->getPlayerType() == PLAYER_HUMAN)
 				if (TheRecorder->isMultiplayer() && player->isPlayableSide())
-					tooltip.format(L"%s\n%s", str.str(), ((Player *)player)->getPlayerDisplayName().str());
+					tooltip.format(UNITEXT("%s\n%s"), str.str(), ((Player *)player)->getPlayerDisplayName().str());
 				else
 					tooltip = str;
 
@@ -3840,7 +3840,7 @@ void InGameUI::postDraw()
 						if ( startY >= bottomMargin)
 						{
 							UnicodeString ellipsis;
-							ellipsis.format(L"...");
+							ellipsis.format(UNITEXT("..."));
 							info->setText( ellipsis, ellipsis );
 							info->setFont( m_superweaponReadyFont, m_superweaponNormalPointSize, m_superweaponNormalBold );
 							info->drawTime( startX,	startY, m_superweaponFlashColor, bgColor );
@@ -3901,8 +3901,8 @@ void InGameUI::postDraw()
 									AsciiString strIndex;
 									strIndex.format("GUI:%s", templateName.str());
 									UnicodeString name, time;
-									name.format(L"%ls: ", TheGameText->fetch(strIndex.str()).str());
-									time.format(L"%d:%2.2d", min, sec);
+									name.format(UNITEXT("%ls: "), TheGameText->fetch(strIndex.str()).str());
+									time.format(UNITEXT("%d:%2.2d"), min, sec);
 									info->setText(name, time);
 								}
 
@@ -4000,13 +4000,13 @@ void InGameUI::postDraw()
 					Int sec = readySecs - min*60;
 
 					if (!info->isCountdown)
-						line.format(L"%s %d", info->timerText.str(), framesLeft);
+						line.format(UNITEXT("%s %d"), info->timerText.str(), framesLeft);
 					else
 					{
 						if (sec >= 10)
-							line.format(L"%s %d:%d", info->timerText.str(), min, sec);
+							line.format(UNITEXT("%s %d:%d"), info->timerText.str(), min, sec);
 						else
-							line.format(L"%s %d:0%d", info->timerText.str(), min, sec);
+							line.format(UNITEXT("%s %d:0%d"), info->timerText.str(), min, sec);
 					}
 					info->displayString->setText(line);
 				}
@@ -6075,7 +6075,7 @@ void InGameUI::updateRenderFpsString()
 	if (renderFps != m_lastRenderFps)
 	{
 		UnicodeString fpsStr;
-		fpsStr.format(L"%u", renderFps);
+		fpsStr.format(UNITEXT("%u"), renderFps);
 		m_renderFpsString->setText(fpsStr);
 		m_lastRenderFps = renderFps;
 	}
@@ -6084,7 +6084,7 @@ void InGameUI::updateRenderFpsString()
 	if (renderFpsLow != m_lastRenderFpsLow)
 	{
 		UnicodeString lowStr;
-		lowStr.format(L"\x25BC%u", renderFpsLow);
+		lowStr.format(UNITEXT("\x25BC%u"), renderFpsLow);
 		m_renderFpsLowString->setText(lowStr);
 		m_lastRenderFpsLow = renderFpsLow;
 	}
@@ -6097,7 +6097,7 @@ void InGameUI::drawNetworkLatency(Int &x, Int &y)
 	if (networkLatencyFrames != m_lastNetworkLatencyFrames)
 	{
 		UnicodeString latencyStr;
-		latencyStr.format(L"%u", networkLatencyFrames);
+		latencyStr.format(UNITEXT("%u"), networkLatencyFrames);
 		m_networkLatencyString->setText(latencyStr);
 		m_lastNetworkLatencyFrames = networkLatencyFrames;
 	}
@@ -6141,11 +6141,11 @@ void InGameUI::drawRenderFps(Int &x, Int &y)
 		UnicodeString fpsLimitStr;
 		if (renderFpsLimit == RenderFpsPreset::UncappedFpsValue)
 		{
-			fpsLimitStr.format(L"\x25B2X");
+			fpsLimitStr.format(UNITEXT("\x25B2X"));
 		}
 		else
 		{
-			fpsLimitStr.format(L"\x25B2%u", renderFpsLimit);
+			fpsLimitStr.format(UNITEXT("\x25B2%u"), renderFpsLimit);
 		}
 		m_renderFpsLimitString->setText(fpsLimitStr);
 		m_lastRenderFpsLimit = renderFpsLimit;
@@ -6181,7 +6181,7 @@ void InGameUI::drawSystemTime(Int &x, Int &y)
 	GetLocalTime( &systemTime );
 
 	UnicodeString TimeString;
-	TimeString.format(L"%2.2d:%2.2d:%2.2d", systemTime.wHour, systemTime.wMinute, systemTime.wSecond);
+	TimeString.format(UNITEXT("%2.2d:%2.2d:%2.2d"), systemTime.wHour, systemTime.wMinute, systemTime.wSecond);
 	m_systemTimeString->setText(TimeString);
 
 	// TheSuperHackers @info at the HUD anchor this draws inline and advances x otherwise uses configured position
@@ -6206,11 +6206,11 @@ void InGameUI::drawGameTime()
 	Int frame = currentFrame % 30;
 
     UnicodeString gameTimeString;
-    gameTimeString.format(L"%2.2d:%2.2d:%2.2d", hours, minutes, seconds);
+    gameTimeString.format(UNITEXT("%2.2d:%2.2d:%2.2d"), hours, minutes, seconds);
     m_gameTimeString->setText(gameTimeString);
 
 	UnicodeString gameTimeFrameString;
-    gameTimeFrameString.format(L".%2.2d", frame);
+    gameTimeFrameString.format(UNITEXT(".%2.2d"), frame);
     m_gameTimeFrameString->setText(gameTimeFrameString);
 
 	// TheSuperHackers @info this implicitly offsets the game timer from the right instead of left of the screen
@@ -6275,7 +6275,7 @@ void InGameUI::drawPlayerInfoList()
 				}
 				else
 				{
-					playerInfoListValue.format(L"%u", currentValues[column]);
+					playerInfoListValue.format(UNITEXT("%u"), currentValues[column]);
 				}
 				m_playerInfoList.values[column][row]->setText(playerInfoListValue);
 				lastValue = currentValues[column];

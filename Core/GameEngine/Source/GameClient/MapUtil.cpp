@@ -605,7 +605,7 @@ Bool MapCache::addMap(
 				if (md.m_numPlayers >= 2)
 				{
 					UnicodeString extension;
-					extension.format(L" (%d)", md.m_numPlayers);
+					extension.format(UNITEXT(" (%d)"), md.m_numPlayers);
 					(*this)[lowerFname].m_displayName.concat(extension);
 				}
 			}
@@ -616,7 +616,7 @@ Bool MapCache::addMap(
 				if (md.m_numPlayers >= 2)
 				{
 					UnicodeString extension;
-					extension.format(L" (%d)", md.m_numPlayers);
+					extension.format(UNITEXT(" (%d)"), md.m_numPlayers);
 					(*this)[lowerFname].m_displayName.concat(extension);
 				}
 			}
@@ -664,7 +664,7 @@ Bool MapCache::addMap(
 		if (md.m_numPlayers >= 2)
 		{
 			UnicodeString extension;
-			extension.format(L" (%d)", md.m_numPlayers);
+			extension.format(UNITEXT(" (%d)"), md.m_numPlayers);
 			md.m_displayName.concat(extension);
 		}
 		TheGameText->reset();
@@ -680,7 +680,7 @@ Bool MapCache::addMap(
 		if (md.m_numPlayers >= 2)
 		{
 			UnicodeString extension;
-			extension.format(L" (%d)", md.m_numPlayers);
+			extension.format(UNITEXT(" (%d)"), md.m_numPlayers);
 			md.m_displayName.concat(extension);
 		}
 		DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));

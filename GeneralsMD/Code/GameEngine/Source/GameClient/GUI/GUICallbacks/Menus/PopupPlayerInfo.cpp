@@ -573,7 +573,7 @@ static void populateBattleHonors(const PSPlayerStats& stats, Int battleHonors, I
 	// TEST FOR STREAK HONOR
 	UnicodeString uStr;
 	Int streak = stats.winsInARow;
-	uStr.format(L"%10d", streak);
+	uStr.format(UNITEXT("%10d"), streak);
 	if (streak >= 1000)
 	{
 		InsertBattleHonor(list, TheMappedImageCollection->findImageByName("HonorStreak_1000"), TRUE,
@@ -617,7 +617,7 @@ static void populateBattleHonors(const PSPlayerStats& stats, Int battleHonors, I
 	{
 		totalWins += pit->second;
 	}
-	uStr.format(L"%10d", totalWins);
+	uStr.format(UNITEXT("%10d"), totalWins);
 	if (totalWins >= 10000)
 	{
 		InsertBattleHonor(list, TheMappedImageCollection->findImageByName("Domination_10000"), TRUE,
@@ -868,32 +868,32 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 	win = findWindow(nullptr, parentWindowName, "StaticTextGamesPlayedValue");
 	if(win)
 	{
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextWinsValue");
 	if(win)
 	{
-		uStr.format(L"%d", numWins);
+		uStr.format(UNITEXT("%d"), numWins);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextLossesValue");
 	if(win)
 	{
-		uStr.format(L"%d", numLosses);
+		uStr.format(UNITEXT("%d"), numLosses);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextDisconnectsValue");
 	if(win)
 	{
-		uStr.format(L"%d", numDiscons);
+		uStr.format(UNITEXT("%d"), numDiscons);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
 	win = findWindow(nullptr, parentWindowName, "StaticTextBestStreakValue");
 	if (win)
 	{
-		uStr.format(L"%d", stats.maxWinsInARow);
+		uStr.format(UNITEXT("%d"), stats.maxWinsInARow);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
@@ -913,7 +913,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 	if(win)
 	{
 		Int streak = std::max(stats.winsInARow, stats.lossesInARow);
-		uStr.format(L"%d", streak);
+		uStr.format(UNITEXT("%d"), streak);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
@@ -925,7 +925,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextTotalDeathsValue");
@@ -936,7 +936,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextTotalBuiltValue");
@@ -947,7 +947,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsKilledValue");
@@ -958,7 +958,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsLostValue");
@@ -969,7 +969,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsBuiltValue");
@@ -980,7 +980,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 

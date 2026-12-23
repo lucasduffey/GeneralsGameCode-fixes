@@ -463,7 +463,7 @@ Bool UnicodeString::nextToken(UnicodeString* tok, const WideChar* separators)
 	}
 
 	if (separators == nullptr)
-		separators = L" \t\n\r";
+		separators = UNITEXT(" \t\n\r");
 
 	Int offset;
 

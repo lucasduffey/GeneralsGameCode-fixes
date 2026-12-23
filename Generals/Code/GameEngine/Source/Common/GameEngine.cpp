@@ -186,7 +186,7 @@ static void updateWindowTitle()
 	if (rts::ClientInstance::getInstanceId() > 1u)
 	{
 		UnicodeString str;
-		str.format(L"Instance:%.2u", rts::ClientInstance::getInstanceId());
+		str.format(UNITEXT("Instance:%.2u"), rts::ClientInstance::getInstanceId());
 		title.concat(str);
 	}
 
@@ -195,14 +195,14 @@ static void updateWindowTitle()
 	if (!productString.isEmpty())
 	{
 		if (!title.isEmpty())
-			title.concat(L" ");
+			title.concat(UNITEXT(" "));
 		title.concat(productString);
 	}
 
 #if RTS_GENERALS
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals");
+	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", UNITEXT("Command and Conquer Generals"));
 #elif RTS_ZEROHOUR
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals Zero Hour");
+	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", UNITEXT("Command and Conquer Generals Zero Hour"));
 #endif
 
 	if (!gameTitle.isEmpty())
@@ -216,14 +216,14 @@ static void updateWindowTitle()
 		}
 		else
 		{
-			UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", L"for %ls");
+			UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", UNITEXT("for %ls"));
 			gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
 		}
 
 		if (!title.isEmpty())
-			title.concat(L" ");
+			title.concat(UNITEXT(" "));
 		title.concat(gameTitleFinal.str());
-		title.concat(L" ");
+		title.concat(UNITEXT(" "));
 		title.concat(gameVersion.str());
 	}
 

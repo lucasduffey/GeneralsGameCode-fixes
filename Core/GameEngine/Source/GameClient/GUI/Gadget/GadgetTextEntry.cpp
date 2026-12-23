@@ -132,7 +132,7 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 				if( e->charPos < e->maxTextLen-1 )
 				{
 						e->text->appendChar( ch );
-						e->sText->appendChar( L'*' );
+						e->sText->appendChar( UNITEXT('*') );
 						e->charPos++;
 						TheWindowManager->winSendSystemMsg( window->winGetOwner(),
 																						GEM_UPDATE_TEXT,
@@ -340,7 +340,7 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 			e->sText->setText( UnicodeString::TheEmptyString );
 			Int len = ustr->getLength();
 			for( Int i = 0; i < len; i++ )
-				e->sText->appendChar( L'*' );
+				e->sText->appendChar( UNITEXT('*') );
 
 			break;
 

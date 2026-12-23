@@ -1513,7 +1513,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		Dict d;
 		d.setAsciiString(TheKey_playerName, "ReplayObserver");
 		d.setBool(TheKey_playerIsHuman, TRUE);
-		d.setUnicodeString(TheKey_playerDisplayName, L"Observer");
+		d.setUnicodeString(TheKey_playerDisplayName, UNITEXT("Observer"));
 		const PlayerTemplate* pt;
 		pt = ThePlayerTemplateStore->findPlayerTemplate( TheNameKeyGenerator->nameToKey("FactionObserver") );
 		if (pt)
@@ -2404,7 +2404,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
   if ( isInReplayGame() && TheInGameUI && TheGameText )
   {
-		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", L"Press F to toggle Fast Forward" ) );
+		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", UNITEXT("Press F to toggle Fast Forward") ) );
   }
 
 #ifdef PROFILER_ENABLED
@@ -2681,7 +2681,7 @@ void GameLogic::processCommandList( CommandList *list )
 			{
 				Player *player = ThePlayerList->getNthPlayer(crcIt->first);
 				DEBUG_LOG(("CRC from player %d (%ls) = %X", crcIt->first,
-					player?player->getPlayerDisplayName().str():L"<NONE>", crcIt->second));
+					player?player->getPlayerDisplayName().str():UNITEXT("<NONE>"), crcIt->second));
 			}
 #endif // DEBUG_LOGGING
 			TheNetwork->setSawCRCMismatch();
@@ -3746,7 +3746,7 @@ void GameLogic::update()
 		if (TheInGameUI->getInputEnabled())
 		{
 			const AsciiString &saveName = TheGlobalData->m_saveToFile;
-			const SaveResult saveResult = TheGameState->saveGame(saveName, UnicodeString(L"Command line save"), SAVE_FILE_TYPE_NORMAL);
+			const SaveResult saveResult = TheGameState->saveGame(saveName, UnicodeString(UNITEXT("Command line save")), SAVE_FILE_TYPE_NORMAL);
 			DEBUG_LOG(("Command line save to '%s' at frame %d returned %d", saveName.str(), m_frame, (Int)saveResult.saveCode));
 			TheWritableGlobalData->m_saveAtFrame = 0;
 			TheGameEngine->setExitCode(saveResult.saveCode == SC_OK ? 0 : 1);

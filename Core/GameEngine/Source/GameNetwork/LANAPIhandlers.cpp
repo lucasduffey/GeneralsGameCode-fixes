@@ -213,23 +213,23 @@ void LANAPI::handleRequestGameInfo( LANMessage *msg, UnsignedInt senderIP )
 
 static Bool IsInvalidCharForPlayerName(const WideChar c)
 {
-	return c < L' ' || // C0 control chars
-		c == L',' || c == L':' || c == L';' || // chars used for strtok in ParseAsciiStringToGameInfo
-		(c >= L'\x007f' && c <= L'\x009f') || // DEL + C1 control chars
-		c == L'\x2028' || c == L'\x2029' || // line and paragraph separators
-		(c >= L'\xdc00' && c <= L'\xdfff') || // low surrogate, for chars beyond the Unicode Basic Multilingual Plane
-		(c >= L'\xd800' && c <= L'\xdbff'); // high surrogate, for chars beyond the BMP
+	return c < UNITEXT(' ') || // C0 control chars
+		c == UNITEXT(',') || c == UNITEXT(':') || c == UNITEXT(';') || // chars used for strtok in ParseAsciiStringToGameInfo
+		(c >= UNITEXT('\x007f') && c <= UNITEXT('\x009f')) || // DEL + C1 control chars
+		c == UNITEXT('\x2028') || c == UNITEXT('\x2029') || // line and paragraph separators
+		(c >= UNITEXT('\xdc00') && c <= UNITEXT('\xdfff')) || // low surrogate, for chars beyond the Unicode Basic Multilingual Plane
+		(c >= UNITEXT('\xd800') && c <= UNITEXT('\xdbff')); // high surrogate, for chars beyond the BMP
 }
 
 static Bool IsSpaceCharacter(const WideChar c)
 {
-	return c == L' ' || // space
-		c == L'\xA0' || // no-break space
-		c == L'\x1680' || // ogham space mark
-		(c >= L'\x2000' && c <= L'\x200A') || // en/em spaces, figure, punctuation, thin, hair
-		c == L'\x202F' || // narrow no-break space
-		c == L'\x205F' || // medium mathematical space
-		c == L'\x3000'; // ideographic space
+	return c == UNITEXT(' ') || // space
+		c == UNITEXT('\xA0') || // no-break space
+		c == UNITEXT('\x1680') || // ogham space mark
+		(c >= UNITEXT('\x2000') && c <= UNITEXT('\x200A')) || // en/em spaces, figure, punctuation, thin, hair
+		c == UNITEXT('\x202F') || // narrow no-break space
+		c == UNITEXT('\x205F') || // medium mathematical space
+		c == UNITEXT('\x3000'); // ideographic space
 }
 
 static Bool ContainsInvalidChars(const WideChar* playerName)

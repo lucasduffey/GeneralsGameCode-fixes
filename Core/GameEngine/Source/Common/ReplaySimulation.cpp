@@ -142,15 +142,15 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 	{
 		UnicodeString dataDir;
 		dataDir.translate(*it);
-		dataDirArgs.concat(L" -dataDir \"");
+		dataDirArgs.concat(UNITEXT(" -dataDir \""));
 		dataDirArgs.concat(dataDir);
 		// The folder ends with a separator. Backslashes before the closing quote must be doubled, or they escape it.
-		for (int i = dataDir.getLength() - 1; i >= 0 && dataDir.getCharAt(i) == L'\\'; --i)
+		for (int i = dataDir.getLength() - 1; i >= 0 && dataDir.getCharAt(i) == UNITEXT('\\'); --i)
 		{
-			dataDirArgs.concat(L'\\');
+			dataDirArgs.concat(UNITEXT('\\'));
 		}
 
-		dataDirArgs.concat(L'"');
+		dataDirArgs.concat(UNITEXT('"'));
 	}
 
 	std::vector<WorkerProcess> processes;
@@ -189,11 +189,11 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 			filenameWide.translate(filenames[filenamePositionStarted]);
 			UnicodeString command;
 			// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
-			command.format(L"\"%s\"%s%s%s -useCwd -replay \"%s\"",
+			command.format(UNITEXT("\"%s\"%s%s%s -useCwd -replay \"%s\""),
 				exePath,
-				TheGlobalData->m_windowed ? L" -win" : L"",
-				TheGlobalData->m_headless ? L" -headless" : L"",
-				TheDebugIgnoreReplaySyncErrors ? L" -ignoreReplaySyncErrors" : L"",
+				TheGlobalData->m_windowed ? UNITEXT(" -win") : UNITEXT(""),
+				TheGlobalData->m_headless ? UNITEXT(" -headless") : UNITEXT(""),
+				TheDebugIgnoreReplaySyncErrors ? UNITEXT(" -ignoreReplaySyncErrors") : UNITEXT(""),
 				filenameWide.str());
 			command.concat(dataDirArgs);
 
