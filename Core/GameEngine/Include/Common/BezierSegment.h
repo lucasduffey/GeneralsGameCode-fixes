@@ -29,7 +29,9 @@
 
 #pragma once
 
+#ifdef _WIN32
 #include <d3dx8math.h>
+#endif
 #include "Common/STLTypedefs.h"
 #include "Lib/BaseDefines.h"
 
@@ -38,9 +40,30 @@
 class BezierMath
 {
 public:
-	static void D3DXVec4Transform(D3DXVECTOR4* out, const D3DXVECTOR4* v, const D3DXMATRIX* m)
+#ifdef _WIN32
+	typedef D3DXVECTOR4 Vector4;
+	typedef D3DXMATRIX Matrix4;
+#else
+	struct Vector4
 	{
-#if USE_DETERMINISTIC_MATH
+		Vector4() {}
+		Vector4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
+		float x, y, z, w;
+	};
+	struct Matrix4
+	{
+		Matrix4(float m00, float m01, float m02, float m03,
+						float m10, float m11, float m12, float m13,
+						float m20, float m21, float m22, float m23,
+						float m30, float m31, float m32, float m33)
+			: m{ { m00, m01, m02, m03 }, { m10, m11, m12, m13 }, { m20, m21, m22, m23 }, { m30, m31, m32, m33 } } {}
+		float m[4][4];
+	};
+#endif
+
+	static void transform(Vector4* out, const Vector4* v, const Matrix4* m)
+	{
+#if USE_DETERMINISTIC_MATH || !defined(_WIN32)
 		const float x = v->x, y = v->y, z = v->z, w = v->w;
 		out->x = ((x * m->m[0][0] + y * m->m[1][0]) + z * m->m[2][0]) + w * m->m[3][0];
 		out->y = ((x * m->m[0][1] + y * m->m[1][1]) + z * m->m[2][1]) + w * m->m[3][1];
@@ -51,9 +74,9 @@ public:
 #endif
 	}
 
-	static float D3DXVec4Dot(const D3DXVECTOR4* a, const D3DXVECTOR4* b)
+	static float dot(const Vector4* a, const Vector4* b)
 	{
-#if USE_DETERMINISTIC_MATH
+#if USE_DETERMINISTIC_MATH || !defined(_WIN32)
 		return ((a->x * b->x + a->y * b->y) + a->z * b->z) + a->w * b->w;
 #else
 		return ::D3DXVec4Dot(a, b);
@@ -64,7 +87,7 @@ public:
 class BezierSegment
 {
 	protected:
-		static const D3DXMATRIX s_bezBasisMatrix;
+		static const BezierMath::Matrix4 s_bezBasisMatrix;
 		Coord3D m_controlPoints[4];
 
 	public:	// Constructors

@@ -31,6 +31,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/LocalTime.h"
 #include "Common/STLTypedefs.h"
 
 #include "Common/file.h"
@@ -969,35 +970,22 @@ static Bool isAgeOkay(AsciiString &month, AsciiString &day, AsciiString year)
 	day.format("%02.2d",dayInt);
 
 	// test the year first
-	#define DATE_BUFFER_SIZE 256
-	char dateBuffer[ DATE_BUFFER_SIZE ];
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "yyyy",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	Int sysVal = atoi(dateBuffer);
+	const LocalTime today = getCurrentLocalTime();
+	Int sysVal = today.year;
 	Int userVal = atoi(year.str());
 	if(sysVal - userVal >= 14)
 		return TRUE;
 	else if( sysVal - userVal <= 12)
 		return FALSE;
 
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "MM",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	sysVal = atoi(dateBuffer);
+	sysVal = today.month;
 	userVal = atoi(month.str());
 	if(sysVal - userVal >0 )
 		return TRUE;
 	else if( sysVal -userVal < 0 )
 		return FALSE;
 //	month.format("%02.2d",userVal);
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "dd",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	sysVal = atoi(dateBuffer);
+	sysVal = today.day;
 	userVal = atoi(day.str());
 	if(sysVal - userVal< 0)
 		return FALSE;

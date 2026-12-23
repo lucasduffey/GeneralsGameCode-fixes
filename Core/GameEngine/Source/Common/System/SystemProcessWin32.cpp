@@ -35,4 +35,21 @@ void getArguments(int& count, char**& arguments)
 	arguments = __argv;
 }
 
+Bool startProgram(const Char* path)
+{
+	return _spawnl(_P_NOWAIT, path, path, nullptr) != -1;
+}
+
+FreeMemory getFreeMemory()
+{
+	MEMORYSTATUS status;
+	::GlobalMemoryStatus(&status);
+
+	FreeMemory memory;
+	memory.pageFile = (UnsignedInt)(status.dwAvailPageFile / 1024);
+	memory.physical = (UnsignedInt)(status.dwAvailPhys / 1024);
+	memory.addressSpace = (UnsignedInt)(status.dwAvailVirtual / 1024);
+	return memory;
+}
+
 } // namespace SystemProcess

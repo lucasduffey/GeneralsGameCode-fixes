@@ -233,6 +233,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h
+    Include/GameClient/SystemDesktop.h
     Include/GameClient/TerrainRoads.h
     Include/GameClient/TerrainVisual.h
     Include/GameClient/VideoPlayer.h
@@ -1185,6 +1186,7 @@ if(WIN32)
         Source/Common/System/SystemFilesWin32.cpp
         Source/Common/System/SystemProcessWin32.cpp
         Source/GameClient/ClientInstanceWin32.cpp
+        Source/GameClient/SystemDesktopWin32.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressWin32.cpp
         Source/GameNetwork/GameSpy/Thread/PingWin32.cpp
         Source/GameNetwork/IPEnumerationWin32.cpp
@@ -1195,6 +1197,7 @@ else()
         Source/Common/System/SystemFilesUnix.cpp
         Source/Common/System/SystemProcessUnix.cpp
         Source/GameClient/ClientInstanceUnix.cpp
+        Source/GameClient/SystemDesktopUnix.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
         Source/GameNetwork/GameSpy/Thread/PingUnix.cpp
         Source/GameNetwork/IPEnumerationUnix.cpp

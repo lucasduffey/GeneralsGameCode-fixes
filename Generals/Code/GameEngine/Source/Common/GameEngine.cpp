@@ -98,6 +98,7 @@
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GUICallbacks.h"
+#include "GameClient/SystemDesktop.h"
 
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/LANAPI.h"
@@ -229,15 +230,7 @@ static void updateWindowTitle()
 
 	if (!title.isEmpty())
 	{
-		AsciiString titleA;
-		titleA.translate(title);	//get ASCII version for Win 9x
-
-		extern HWND ApplicationHWnd;  ///< our application window handle
-		if (ApplicationHWnd) {
-			//Set it twice because Win 9x does not support SetWindowTextW.
-			::SetWindowText(ApplicationHWnd, titleA.str());
-			::SetWindowTextW(ApplicationHWnd, title.str());
-		}
+		SystemDesktop::setWindowTitle(title);
 	}
 }
 
@@ -755,7 +748,6 @@ void GameEngine::update()
 
 // Horrible reference, but we really, really need to know if we are windowed.
 extern bool DX8Wrapper_IsWindowed;
-extern HWND ApplicationHWnd;
 
 /** -----------------------------------------------------------------------------------------------
  * The "main loop" of the game engine. It will not return until the game exits.

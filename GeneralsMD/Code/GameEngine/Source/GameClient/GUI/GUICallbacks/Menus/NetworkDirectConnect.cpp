@@ -99,6 +99,14 @@ void PopulateRemoteIPComboBox()
 	userprefs.write();
 }
 
+/// Returns how many of the four numbers were found.
+static Int parseIP(const UnicodeString& text, Int numbers[4])
+{
+	AsciiString ascii;
+	ascii.translate(text);
+	return sscanf(ascii.str(), "%d.%d.%d.%d", &numbers[0], &numbers[1], &numbers[2], &numbers[3]);
+}
+
 void UpdateRemoteIPList()
 {
 	Int n1[4], n2[4];
@@ -114,7 +122,7 @@ void UpdateRemoteIPList()
 	UnicodeString newEntry = unisel;
 	UnicodeString newIP;
 	newEntry.nextToken(&newIP, UNITEXT(":"));
-	Int numFields = swscanf(newIP.str(), UNITEXT("%d.%d.%d.%d"), &(n1[0]), &(n1[1]), &(n1[2]), &(n1[3]));
+	Int numFields = parseIP(newIP, n1);
 
 	if (numFields != 4) {
 		// this is not a properly formatted IP, don't change a thing.
@@ -142,7 +150,7 @@ void UpdateRemoteIPList()
 				UnicodeString oldIP;
 				oldEntry.nextToken(&oldIP, UNITEXT(":"));
 
-				swscanf(oldIP.str(), UNITEXT("%d.%d.%d.%d"), &(n2[0]), &(n2[1]), &(n2[2]), &(n2[3]));
+				parseIP(oldIP, n2);
 
 				Bool isEqual = TRUE;
 				for (Int i = 0; (i < 4) && (isEqual == TRUE); ++i) {

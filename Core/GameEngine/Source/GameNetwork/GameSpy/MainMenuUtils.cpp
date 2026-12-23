@@ -53,6 +53,7 @@
 
 #include "WWDownload/Registry.h"
 #include "WWDownload/urlBuilder.h"
+#include "WWLib/asynchostlookup.h"
 
 
 ///////////////////////////////////////////////////////////////////////////////////////
@@ -68,10 +69,8 @@ static char *MOTDBuffer = nullptr;
 static char *configBuffer = nullptr;
 GameWindow *onlineCancelWindow = nullptr;
 
-static Bool s_asyncDNSThreadDone = TRUE;
-static Bool s_asyncDNSThreadSucceeded = FALSE;
 static Bool s_asyncDNSLookupInProgress = FALSE;
-static HANDLE s_asyncDNSThreadHandle = nullptr;
+static AsyncHostLookupClass s_asyncDNSLookup;
 enum {
 	LOOKUP_INPROGRESS,
 	LOOKUP_FAILED,
@@ -148,13 +147,13 @@ static Bool hasWriteAccess()
 
 	remove(filename);
 
-	int handle = _open( filename, _O_CREAT | _O_RDWR, _S_IREAD | _S_IWRITE);
-	if (handle == -1)
+	FILE* file = fopen(filename, "wb");
+	if (file == nullptr)
 	{
 		return false;
 	}
 
-	_close(handle);
+	fclose(file);
 	remove(filename);
 
 	unsigned int val;
@@ -711,56 +710,22 @@ void CheckNumPlayersOnline()
 
 ///////////////////////////////////////////////////////////////////////////////////////
 
-DWORD WINAPI asyncGethostbynameThreadFunc( void * szName )
+static int asyncGethostbyname(const char * szName)
 {
-	HOSTENT *he = gethostbyname( (const char *)szName );
-
-	if (he)
+	if (s_asyncDNSLookup.Get_Status() == AsyncHostLookupClass::IDLE && !s_asyncDNSLookup.Start(szName))
 	{
-		s_asyncDNSThreadSucceeded = TRUE;
-	}
-	else
-	{
-		s_asyncDNSThreadSucceeded = FALSE;
+		return( LOOKUP_FAILED );
 	}
 
-	s_asyncDNSThreadDone = TRUE;
-	return 0;
-}
-
-///////////////////////////////////////////////////////////////////////////////////////
-
-int asyncGethostbyname(char * szName)
-{
-	static int            stat = 0;
-	static unsigned long  threadid;
-
-	if( stat == 0 )
+	const AsyncHostLookupClass::StatusType status = s_asyncDNSLookup.Get_Status();
+	if (status == AsyncHostLookupClass::IN_PROGRESS)
 	{
-		/* Kick off gethostname thread */
-		s_asyncDNSThreadDone = FALSE;
-		s_asyncDNSThreadHandle = CreateThread( nullptr, 0, asyncGethostbynameThreadFunc, szName, 0, &threadid );
-
-		if( s_asyncDNSThreadHandle == nullptr )
-		{
-			return( LOOKUP_FAILED );
-		}
-		stat = 1;
-	}
-	if( stat == 1 )
-	{
-		if( s_asyncDNSThreadDone )
-		{
-			/* Thread finished */
-			stat = 0;
-			s_asyncDNSLookupInProgress = FALSE;
-			CloseHandle(s_asyncDNSThreadHandle);
-			s_asyncDNSThreadHandle = nullptr;
-			return( (s_asyncDNSThreadSucceeded)?LOOKUP_SUCCEEDED:LOOKUP_FAILED );
-		}
+		return( LOOKUP_INPROGRESS );
 	}
 
-	return( LOOKUP_INPROGRESS );
+	s_asyncDNSLookup.Cancel();
+	s_asyncDNSLookupInProgress = FALSE;
+	return( (status == AsyncHostLookupClass::SUCCEEDED)?LOOKUP_SUCCEEDED:LOOKUP_FAILED );
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////
@@ -807,14 +772,7 @@ void HTTPThinkWrapper()
 
 void StopAsyncDNSCheck()
 {
-	if (s_asyncDNSThreadHandle)
-	{
-		MAYBE_UNUSED Int res = TerminateThread(s_asyncDNSThreadHandle, 0);
-		(void)res;
-		DEBUG_ASSERTCRASH(res, ("Could not terminate the Async DNS Lookup thread!"));	// Thread still not killed!
-		CloseHandle(s_asyncDNSThreadHandle);
-	}
-	s_asyncDNSThreadHandle = nullptr;
+	s_asyncDNSLookup.Cancel();
 	s_asyncDNSLookupInProgress = FALSE;
 }
 

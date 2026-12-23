@@ -61,6 +61,7 @@
 #include "GameClient/Color.h"
 #include "GameClient/Display.h"
 #include "GameClient/TerrainVisual.h"
+#include "GameClient/SystemDesktop.h"
 
 #include "GameNetwork/FirewallHelper.h"
 
@@ -1033,7 +1034,7 @@ GlobalData::GlobalData()
 	m_shouldUpdateTGAToDDS = FALSE;
 
 	// Default DoubleClickTime to System double click time.
-	m_doubleClickTimeMS = GetDoubleClickTime(); // Note: This is actual MS, not frames.
+	m_doubleClickTimeMS = SystemDesktop::getDoubleClickTime(); // Note: This is actual MS, not frames.
 
 #ifdef DUMP_PERF_STATS
 	m_dumpPerformanceStatistics = FALSE;

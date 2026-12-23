@@ -60,6 +60,7 @@
 
 #include "GameClient/Display.h"
 #include "GameClient/GlobalLanguage.h"
+#include "GameClient/SystemDesktop.h"
 
 #include <Utility/algorithm_adapter.h>
 
@@ -143,7 +144,7 @@ GlobalLanguage::~GlobalLanguage()
 	while( it != m_localFonts.end())
 	{
 		AsciiString font = *it;
-		RemoveFontResource(font.str());
+		SystemDesktop::removeFontFile(font.str());
 		//SendMessage( HWND_BROADCAST, WM_FONTCHANGE, 0, 0);
 		++it;
 	}
@@ -163,7 +164,7 @@ void GlobalLanguage::init()
 	while( it != m_localFonts.end())
 	{
 		AsciiString font = *it;
-		if(AddFontResource(font.str()) == 0)
+		if(!SystemDesktop::addFontFile(font.str()))
 		{
 			DEBUG_CRASH(("GlobalLanguage::init Failed to add font %s", font.str()));
 		}

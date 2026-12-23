@@ -22,10 +22,23 @@
 namespace SystemProcess
 {
 
+/// Memory that this process can still use, in kilobytes. A value is 0 when the system does not tell it.
+struct FreeMemory
+{
+	UnsignedInt pageFile;
+	UnsignedInt physical;
+	UnsignedInt addressSpace;
+};
+
 /// Returns FALSE when the path is unknown or does not fit the buffer.
 Bool getExecutablePath(Char* path, size_t pathSize);
 
 /// Gives the command line arguments. The first one is the executable.
 void getArguments(int& count, char**& arguments);
+
+/// Starts another program without arguments and does not wait for it.
+Bool startProgram(const Char* path);
+
+FreeMemory getFreeMemory();
 
 } // namespace SystemProcess

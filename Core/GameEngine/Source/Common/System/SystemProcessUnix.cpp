@@ -20,12 +20,14 @@
 
 #include "Common/SystemProcess.h"
 
-#ifdef __APPLE__
-#include <crt_externs.h>
-#include <mach-o/dyld.h>
-#else
+#include <spawn.h>
 #include <stdio.h>
 #include <unistd.h>
+
+#ifdef __APPLE__
+#include <crt_externs.h>
+#include <mach/mach.h>
+#include <mach-o/dyld.h>
 #endif
 
 namespace SystemProcess
@@ -89,5 +91,33 @@ void getArguments(int& count, char**& arguments)
 }
 
 #endif
+
+Bool startProgram(const Char* path)
+{
+#ifdef __APPLE__
+	char** environment = *_NSGetEnviron();
+#else
+	char** environment = environ;
+#endif
+	char* arguments[] = { const_cast<Char*>(path), nullptr };
+	pid_t process;
+	return posix_spawn(&process, path, nullptr, nullptr, arguments, environment) == 0;
+}
+
+FreeMemory getFreeMemory()
+{
+	FreeMemory memory = {};
+#ifdef __APPLE__
+	vm_statistics64_data_t statistics;
+	mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+	if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&statistics, &count) == KERN_SUCCESS)
+		memory.physical = (UnsignedInt)((uint64_t)statistics.free_count * (sysconf(_SC_PAGESIZE) / 1024));
+#else
+	const long pages = sysconf(_SC_AVPHYS_PAGES);
+	if (pages > 0)
+		memory.physical = (UnsignedInt)((uint64_t)pages * (sysconf(_SC_PAGESIZE) / 1024));
+#endif
+	return memory;
+}
 
 } // namespace SystemProcess

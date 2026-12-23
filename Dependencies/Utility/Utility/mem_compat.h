@@ -16,9 +16,39 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Thhis file contains the _alloca macro for alloca, which is used in the codebase.
+// This file contains the _alloca macro for alloca and the Windows heap functions, which are used in the codebase.
 #pragma once
 
 #include <alloca.h>
 #define _alloca alloca
 
+// The heap functions of Windows that the memory manager and the system allocator use.
+#include <stddef.h>
+#include <stdlib.h>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
+
+#define GMEM_FIXED 0
+
+inline void* GlobalAlloc(unsigned int, size_t size)
+{
+  return malloc(size);
+}
+
+inline void* GlobalFree(void* memory)
+{
+  free(memory);
+  return nullptr;
+}
+
+inline size_t GlobalSize(void* memory)
+{
+#ifdef __APPLE__
+  return malloc_size(memory);
+#else
+  return malloc_usable_size(memory);
+#endif
+}

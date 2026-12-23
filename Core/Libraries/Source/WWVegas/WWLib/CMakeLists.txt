@@ -1,5 +1,7 @@
 set(WWLIB_SRC
     always.h
+    asynchostlookup.cpp
+    asynchostlookup.h
     argv.cpp
     argv.h
     b64pipe.cpp
