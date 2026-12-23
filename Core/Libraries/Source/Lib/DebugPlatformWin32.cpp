@@ -34,8 +34,10 @@ CrashBoxResult showCrashBox(void *window, const char *text, const char *caption)
 			return CRASH_BOX_ABORT;
 		case IDRETRY:
 			return CRASH_BOX_RETRY;
-		default:
+		case IDIGNORE:
 			return CRASH_BOX_IGNORE;
+		default:
+			return CRASH_BOX_FAILED;
 	}
 }
 

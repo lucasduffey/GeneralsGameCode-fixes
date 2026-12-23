@@ -28,7 +28,8 @@ namespace DebugPlatform
 	{
 		CRASH_BOX_ABORT,
 		CRASH_BOX_RETRY,
-		CRASH_BOX_IGNORE
+		CRASH_BOX_IGNORE,
+		CRASH_BOX_FAILED // The box could not be shown.
 	};
 
 	// The window is the native handle of the window that owns the box. It can be null.

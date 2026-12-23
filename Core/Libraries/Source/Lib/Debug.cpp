@@ -306,6 +306,8 @@ static DebugPlatform::CrashBoxResult doCrashBox(const char *buffer, Bool logResu
 				DebugLog("[Ignore]");
 #endif
 			break;
+		case DebugPlatform::CRASH_BOX_FAILED:
+			break;
 	}
 	return result;
 }
