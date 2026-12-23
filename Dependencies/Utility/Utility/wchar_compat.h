@@ -187,11 +187,6 @@ inline int _wtoi(const unichar* str)
   return value > 2147483647LL ? 2147483647 : (int)value;
 }
 
-inline int iswascii(wint_t c)
-{
-  return c < 0x80;
-}
-
 // Formats with the Windows meaning of the conversions: in a wide format %s and %c take wide text,
 // %S, %C, %hs and %hc take narrow text. Returns -1 when the result does not fit, like Windows.
 // Implemented in WWLib/wideformat.cpp.
