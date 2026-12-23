@@ -23,6 +23,7 @@
 //#include "../resource.h"       // main symbols
 
 #include <cstddef>
+#include <Utility/compat.h>
 #include <Utility/socket_compat.h>
 #include <Utility/stdio_adapter.h>
 
