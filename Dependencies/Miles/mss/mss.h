@@ -60,7 +60,7 @@ typedef HWAVEOUT *LPHWAVEOUT;
 
 #if !defined _MSC_VER
 #if !defined(__stdcall)
-#if defined __has_attribute && __has_attribute(stdcall)
+#if defined __i386__ && defined __has_attribute && __has_attribute(stdcall)
 #define __stdcall __attribute__((stdcall))
 #else
 #define __stdcall

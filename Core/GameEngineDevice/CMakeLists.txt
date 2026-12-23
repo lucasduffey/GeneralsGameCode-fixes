@@ -1,5 +1,4 @@
 set(GAMEENGINEDEVICE_SRC
-    Include/MilesAudioDevice/MilesAudioManager.h
     Include/VideoDevice/Bink/BinkVideoPlayer.h
     Include/W3DDevice/Common/W3DConvert.h
     Include/W3DDevice/Common/W3DFunctionLexicon.h
@@ -89,7 +88,6 @@ set(GAMEENGINEDEVICE_SRC
     Include/Win32Device/GameClient/Win32DIKeyboard.h
     #Include/Win32Device/GameClient/Win32DIMouse.h
     Include/Win32Device/GameClient/Win32Mouse.h
-    Source/MilesAudioDevice/MilesAudioManager.cpp
     Source/VideoDevice/Bink/BinkVideoPlayer.cpp
     Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp
     Source/W3DDevice/Common/System/W3DRadar.cpp
@@ -211,6 +209,14 @@ else()
         Source/W3DDevice/GameClient/W3DTreeBufferNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
+    )
+endif()
+
+# The Miles Sound System exists for Windows only. The other platforms use the AudioManagerDummy of the GameEngine.
+if(WIN32)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Include/MilesAudioDevice/MilesAudioManager.h
+        Source/MilesAudioDevice/MilesAudioManager.cpp
     )
 endif()
 
