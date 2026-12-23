@@ -44,59 +44,59 @@ unsigned FVFInfoClass::Get_FVF_Vertex_Size(unsigned FVF)
 {
 	unsigned size=0;
 
-	switch (FVF&D3DFVF_POSITION_MASK)
+	switch (FVF&VERTEX_FORMAT_POSITION_MASK)
 	{
-	case D3DFVF_XYZ:
+	case VERTEX_FORMAT_XYZ:
 		size+=3*sizeof(float);
 		break;
-	case D3DFVF_XYZRHW:
-	case D3DFVF_XYZB1:
+	case VERTEX_FORMAT_XYZRHW:
+	case VERTEX_FORMAT_XYZB1:
 		size+=4*sizeof(float);
 		break;
-	case D3DFVF_XYZB2:
+	case VERTEX_FORMAT_XYZB2:
 		size+=5*sizeof(float);
 		break;
-	case D3DFVF_XYZB3:
+	case VERTEX_FORMAT_XYZB3:
 		size+=6*sizeof(float);
 		break;
-	case D3DFVF_XYZB4:
+	case VERTEX_FORMAT_XYZB4:
 		size+=7*sizeof(float);
 		break;
-	case D3DFVF_XYZB5:
+	case VERTEX_FORMAT_XYZB5:
 		size+=8*sizeof(float);
 		break;
 	}
 
-	if (FVF&D3DFVF_NORMAL)
+	if (FVF&VERTEX_FORMAT_NORMAL)
 	{
 		size+=3*sizeof(float);
 	}
-	if (FVF&D3DFVF_PSIZE)
+	if (FVF&VERTEX_FORMAT_PSIZE)
 	{
 		size+=sizeof(float);
 	}
-	if (FVF&D3DFVF_DIFFUSE)
+	if (FVF&VERTEX_FORMAT_DIFFUSE)
 	{
-		size+=sizeof(DWORD);
+		size+=sizeof(unsigned);
 	}
-	if (FVF&D3DFVF_SPECULAR)
+	if (FVF&VERTEX_FORMAT_SPECULAR)
 	{
-		size+=sizeof(DWORD);
+		size+=sizeof(unsigned);
 	}
 
-	const unsigned tex_count=(FVF&D3DFVF_TEXCOUNT_MASK)>>D3DFVF_TEXCOUNT_SHIFT;
+	const unsigned tex_count=(FVF&VERTEX_FORMAT_TEXCOUNT_MASK)>>VERTEX_FORMAT_TEXCOUNT_SHIFT;
 	for (unsigned i=0; i<tex_count; ++i)
 	{
-		const unsigned format=FVF&D3DFVF_TEXCOORDSIZE1(i);
-		if (format==D3DFVF_TEXCOORDSIZE1(i))
+		const unsigned format=FVF&VERTEX_FORMAT_TEXCOORDSIZE1(i);
+		if (format==VERTEX_FORMAT_TEXCOORDSIZE1(i))
 		{
 			size+=sizeof(float);
 		}
-		else if (format==D3DFVF_TEXCOORDSIZE3(i))
+		else if (format==VERTEX_FORMAT_TEXCOORDSIZE3(i))
 		{
 			size+=3*sizeof(float);
 		}
-		else if (format==D3DFVF_TEXCOORDSIZE4(i))
+		else if (format==VERTEX_FORMAT_TEXCOORDSIZE4(i))
 		{
 			size+=4*sizeof(float);
 		}
@@ -117,29 +117,29 @@ FVFInfoClass::FVFInfoClass(unsigned FVF_)
 	location_offset=0;
 	blend_offset=location_offset;
 
-	if ((FVF&D3DFVF_XYZ)==D3DFVF_XYZ) blend_offset+=3*sizeof(float);
+	if ((FVF&VERTEX_FORMAT_XYZ)==VERTEX_FORMAT_XYZ) blend_offset+=3*sizeof(float);
 	normal_offset=blend_offset;
 
-	if ( ((FVF&D3DFVF_XYZB4)==D3DFVF_XYZB4) &&
-		  ((FVF&D3DFVF_LASTBETA_UBYTE4)==D3DFVF_LASTBETA_UBYTE4) ) normal_offset+=3*sizeof(float)+sizeof(DWORD);
+	if ( ((FVF&VERTEX_FORMAT_XYZB4)==VERTEX_FORMAT_XYZB4) &&
+		  ((FVF&VERTEX_FORMAT_LASTBETA_UBYTE4)==VERTEX_FORMAT_LASTBETA_UBYTE4) ) normal_offset+=3*sizeof(float)+sizeof(unsigned);
 	diffuse_offset=normal_offset;
 
-	if ((FVF&D3DFVF_NORMAL)==D3DFVF_NORMAL) diffuse_offset+=3*sizeof(float);
+	if ((FVF&VERTEX_FORMAT_NORMAL)==VERTEX_FORMAT_NORMAL) diffuse_offset+=3*sizeof(float);
 	specular_offset=diffuse_offset;
 
-	if ((FVF&D3DFVF_DIFFUSE)==D3DFVF_DIFFUSE) specular_offset+=sizeof(DWORD);
+	if ((FVF&VERTEX_FORMAT_DIFFUSE)==VERTEX_FORMAT_DIFFUSE) specular_offset+=sizeof(unsigned);
 	texcoord_offset[0]=specular_offset;
 
-	if ((FVF&D3DFVF_SPECULAR)==D3DFVF_SPECULAR) texcoord_offset[0]+=sizeof(DWORD);
+	if ((FVF&VERTEX_FORMAT_SPECULAR)==VERTEX_FORMAT_SPECULAR) texcoord_offset[0]+=sizeof(unsigned);
 
-	for (unsigned int i=1; i<D3DDP_MAXTEXCOORD; i++)
+	for (unsigned int i=1; i<VERTEX_FORMAT_MAX_TEXCOORDS; i++)
 	{
 		texcoord_offset[i]=texcoord_offset[i-1];
 
-		if ((int(FVF)&D3DFVF_TEXCOORDSIZE1(i-1))==D3DFVF_TEXCOORDSIZE1(i-1)) texcoord_offset[i]+=sizeof(float);
-		else if ((int(FVF)&D3DFVF_TEXCOORDSIZE2(i-1))==D3DFVF_TEXCOORDSIZE2(i-1)) texcoord_offset[i]+=2*sizeof(float);
-		else if ((int(FVF)&D3DFVF_TEXCOORDSIZE3(i-1))==D3DFVF_TEXCOORDSIZE3(i-1)) texcoord_offset[i]+=3*sizeof(float);
-		else if ((int(FVF)&D3DFVF_TEXCOORDSIZE4(i-1))==D3DFVF_TEXCOORDSIZE4(i-1)) texcoord_offset[i]+=4*sizeof(float);
+		if ((int(FVF)&VERTEX_FORMAT_TEXCOORDSIZE1(i-1))==VERTEX_FORMAT_TEXCOORDSIZE1(i-1)) texcoord_offset[i]+=sizeof(float);
+		else if ((int(FVF)&VERTEX_FORMAT_TEXCOORDSIZE2(i-1))==VERTEX_FORMAT_TEXCOORDSIZE2(i-1)) texcoord_offset[i]+=2*sizeof(float);
+		else if ((int(FVF)&VERTEX_FORMAT_TEXCOORDSIZE3(i-1))==VERTEX_FORMAT_TEXCOORDSIZE3(i-1)) texcoord_offset[i]+=3*sizeof(float);
+		else if ((int(FVF)&VERTEX_FORMAT_TEXCOORDSIZE4(i-1))==VERTEX_FORMAT_TEXCOORDSIZE4(i-1)) texcoord_offset[i]+=4*sizeof(float);
 	}
 }
 

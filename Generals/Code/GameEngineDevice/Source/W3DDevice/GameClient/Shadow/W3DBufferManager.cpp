@@ -24,6 +24,7 @@
 
 
 #include "Common/Debug.h"
+#include "WW3D2/dx8wrapper.h"
 #include "W3DDevice/GameClient/W3DBufferManager.h"
 
 #include <Utility/algorithm_adapter.h>

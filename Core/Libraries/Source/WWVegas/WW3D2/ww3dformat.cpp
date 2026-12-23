@@ -127,7 +127,7 @@ unsigned char RGB_to_CIEY(Vector4 color)
 void Vector4_to_Color(unsigned int *outc,const Vector4 &inc,const WW3DFormat format)
 {
 	// convert to ARGB 32-bit
-	unsigned int color=DX8Wrapper::Convert_Color(inc);
+	unsigned int color=ColorConvertClass::Convert_Color(inc);
 	unsigned char *argb=(unsigned char*) &color;
 	unsigned char r,g,b,a,lum;
 

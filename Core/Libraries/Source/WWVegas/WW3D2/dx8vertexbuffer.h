@@ -41,7 +41,7 @@
 #include "WWDebug/wwdebug.h"
 #include "dx8fvf.h"
 
-const unsigned dynamic_fvf_type=D3DFVF_XYZ|D3DFVF_NORMAL|D3DFVF_TEX2|D3DFVF_DIFFUSE;
+const unsigned dynamic_fvf_type=VERTEX_FORMAT_XYZ|VERTEX_FORMAT_NORMAL|VERTEX_FORMAT_TEX2|VERTEX_FORMAT_DIFFUSE;
 
 class DX8Wrapper;
 class SortingRendererClass;
@@ -183,7 +183,7 @@ public:
 inline VertexFormatXYZNDUV2 * DynamicVBAccessClass::WriteLockClass::Get_Formatted_Vertex_Array()
 {
 	// assert that the format of the dynamic vertex buffer is still what we think it is.
-	WWASSERT(DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF() == (D3DFVF_XYZ|D3DFVF_NORMAL|D3DFVF_TEX2|D3DFVF_DIFFUSE));
+	WWASSERT(DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF() == (VERTEX_FORMAT_XYZ|VERTEX_FORMAT_NORMAL|VERTEX_FORMAT_TEX2|VERTEX_FORMAT_DIFFUSE));
 	return Vertices;
 }
 

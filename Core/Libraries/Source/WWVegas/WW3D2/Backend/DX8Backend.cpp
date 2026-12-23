@@ -30,6 +30,37 @@
 #include "Lib/BaseType.h"
 #include <cstring>
 #include "WW3D2/texture.h"
+#include "WW3D2/vertexformat.h"
+
+// The vertex formats are passed to Direct3D unchanged, so they must have the same values there.
+static_assert_cpp98(int(VERTEX_FORMAT_POSITION_MASK) == int(D3DFVF_POSITION_MASK), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZ) == int(D3DFVF_XYZ), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZRHW) == int(D3DFVF_XYZRHW), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZB1) == int(D3DFVF_XYZB1), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZB2) == int(D3DFVF_XYZB2), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZB3) == int(D3DFVF_XYZB3), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZB4) == int(D3DFVF_XYZB4), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_XYZB5) == int(D3DFVF_XYZB5), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_NORMAL) == int(D3DFVF_NORMAL), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_PSIZE) == int(D3DFVF_PSIZE), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_DIFFUSE) == int(D3DFVF_DIFFUSE), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_SPECULAR) == int(D3DFVF_SPECULAR), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOUNT_MASK) == int(D3DFVF_TEXCOUNT_MASK), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOUNT_SHIFT) == int(D3DFVF_TEXCOUNT_SHIFT), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX1) == int(D3DFVF_TEX1), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX2) == int(D3DFVF_TEX2), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX3) == int(D3DFVF_TEX3), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX4) == int(D3DFVF_TEX4), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX5) == int(D3DFVF_TEX5), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX6) == int(D3DFVF_TEX6), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX7) == int(D3DFVF_TEX7), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEX8) == int(D3DFVF_TEX8), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_LASTBETA_UBYTE4) == int(D3DFVF_LASTBETA_UBYTE4), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_MAX_TEXCOORDS) == int(D3DDP_MAXTEXCOORD), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE1(3)) == int(D3DFVF_TEXCOORDSIZE1(3)), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE2(3)) == int(D3DFVF_TEXCOORDSIZE2(3)), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE3(3)) == int(D3DFVF_TEXCOORDSIZE3(3)), "Vertex format value mismatch");
+static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE4(3)) == int(D3DFVF_TEXCOORDSIZE4(3)), "Vertex format value mismatch");
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {

@@ -212,7 +212,7 @@ public:
 	void	Enable_Clipping( bool onoff )						{ IsClippedEnabled = onoff; }
 
 	void	Draw_Text( const char * text, unsigned long color = 0xFFFFFFFF );
-	void	Draw_Text( const WCHAR * text, unsigned long color = 0xFFFFFFFF );
+	void	Draw_Text( const unichar * text, unsigned long color = 0xFFFFFFFF );
 
 	void	Draw_Block( const RectClass & screen, unsigned long color = 0xFFFFFFFF );
 
@@ -220,7 +220,7 @@ public:
 	const RectClass & Get_Total_Extents()			{ return TotalExtents; }
 	const Vector2 & Get_Cursor()						{ return Cursor; }
 
-	Vector2	Get_Text_Extents( const WCHAR * text );
+	Vector2	Get_Text_Extents( const unichar * text );
 
 private:
 	Font3DInstanceClass* Font;
@@ -233,5 +233,5 @@ private:
 	RectClass				ClipRect;
 	bool						IsClippedEnabled;
 
-	void	Draw_Char( WCHAR ch, unsigned long color );
+	void	Draw_Char( unichar ch, unsigned long color );
 };

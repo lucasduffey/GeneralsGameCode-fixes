@@ -1822,7 +1822,7 @@ void DX8Wrapper::Clear(bool clear_color, bool clear_z_stencil, const Vector3 &co
 	if (clear_z_stencil && has_stencil) flags |= D3DCLEAR_STENCIL;
 	if (flags)
 	{
-		DX8CALL(Clear(0, nullptr, flags, Convert_Color(color,dest_alpha), z, stencil));
+		DX8CALL(Clear(0, nullptr, flags, ColorConvertClass::Convert_Color(color,dest_alpha), z, stencil));
 	}
 }
 
@@ -2998,7 +2998,7 @@ void DX8Wrapper::Set_Light_Environment(LightEnvironmentClass* light_env)
 	if (light_env)
 	{
 		int light_count = light_env->Get_Light_Count();
-		unsigned int color=Convert_Color(light_env->Get_Equivalent_Ambient(),0.0f);
+		unsigned int color=ColorConvertClass::Convert_Color(light_env->Get_Equivalent_Ambient(),0.0f);
 		if (RenderStates[D3DRS_AMBIENT]!=color)
 		{
 			Set_DX8_Render_State(D3DRS_AMBIENT,color);

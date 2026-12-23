@@ -1486,11 +1486,11 @@ void W3DAssetManager::Recolor_Vertices(unsigned int *color, int count, const Vec
 
 	for (i=0; i<count; i++)
 	{
-		rgba=DX8Wrapper::Convert_Color(color[i]);
+		rgba=ColorConvertClass::Convert_Color(color[i]);
 		Vector3 rgb(rgba.X,rgba.Y,rgba.Z);
 		Recolor(rgb,hsv_shift);
 		rgba.Set(rgb.X,rgb.Y,rgb.Z,rgba.W);
-		color[i]=DX8Wrapper::Convert_Color_Clamp(rgba);
+		color[i]=ColorConvertClass::Convert_Color_Clamp(rgba);
 	}
 }
 

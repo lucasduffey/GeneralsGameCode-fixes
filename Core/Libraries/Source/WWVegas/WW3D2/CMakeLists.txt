@@ -25,6 +25,7 @@ set(WW3D2_SRC
     #classid.h # unused
     collect.cpp
     collect.h
+    colorconvert.h
     colorspace.h
     coltest.cpp
     coltest.h
@@ -70,6 +71,7 @@ set(WW3D2_SRC
     formconv.h
     FramGrab.cpp
     framgrab.h
+    glyphrasterizer.h
     hanim.cpp
     hanim.h
     #hanimmgr.cpp
@@ -158,6 +160,7 @@ set(WW3D2_SRC
     render2dsentence.cpp
     render2dsentence.h
     Renderer.h
+    rendererdefs.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
     rendobj.cpp
@@ -214,6 +217,7 @@ set(WW3D2_SRC
     texturethumbnail.cpp
     texturethumbnail.h
     vertmaterial.cpp
+    vertexformat.h
     vertmaterial.h
     visrasterizer.cpp
     visrasterizer.h
@@ -232,6 +236,16 @@ set(WW3D2_SRC
     ww3dformat.h
     ww3dtrig.h
 )
+
+if(WIN32)
+    list(APPEND WW3D2_SRC
+        glyphrasterizerwin32.cpp
+    )
+else()
+    list(APPEND WW3D2_SRC
+        glyphrasterizerunix.cpp
+    )
+endif()
 
 add_library(corei_ww3d2 INTERFACE)
 
