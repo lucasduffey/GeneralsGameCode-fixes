@@ -29,6 +29,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/PerfTimer.h"
+#include "Common/PrecisionClock.h"
 
 #include "Common/GlobalData.h"
 #include "GameClient/DebugDisplay.h"
@@ -76,8 +77,8 @@ void InitPrecisionTimer()
     while( timeGetTime() < timeEnd ); //do nothing
 
     // get cycles
-    _int64 start, startQPC, endQPC;
-    QueryPerformanceCounter( (LARGE_INTEGER *)&startQPC );
+    _int64 start;
+    const Int64 startTicks = PrecisionClock::getTicks();
     ProfileGetTime( start );
     timeEnd += 20;
     while( timeGetTime() < timeEnd ); //do nothing
@@ -85,15 +86,8 @@ void InitPrecisionTimer()
     n[ k ] -= start;
 
     // convert to 1 second
-    if( QueryPerformanceCounter( (LARGE_INTEGER*)&endQPC ) )
-    {
-      QueryPerformanceFrequency( (LARGE_INTEGER*)&s_ticksPerSec );
-      n[ k ] = ( n[ k ] * s_ticksPerSec ) / ( endQPC - startQPC );
-    }
-    else
-    {
-      n[ k ] = ( n[ k ] * 1000 ) / 20;
-    }
+    const Int64 endTicks = PrecisionClock::getTicks();
+    n[ k ] = ( n[ k ] * PrecisionClock::getTicksPerSecond() ) / ( endTicks - startTicks );
   }
 
   // find two closest values

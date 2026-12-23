@@ -56,6 +56,7 @@
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/rendererdefs.h"
+#include "WW3D2/shader.h"
 
 #if defined(RTS_DEBUG)
 

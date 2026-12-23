@@ -47,6 +47,7 @@ static void drawFramerateBar();
 #include "Common/PerfTimer.h"
 #include "Common/PrecisionClock.h"
 #include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/FileSystem.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
@@ -161,13 +162,16 @@ protected:
 StatDumpClass::StatDumpClass( const char *fname )
 {
 	char buffer[ _MAX_PATH ];
-	GetModuleFileName( nullptr, buffer, sizeof( buffer ) );
+	if (!SystemProcess::getExecutablePath( buffer, ARRAY_SIZE( buffer ) ))
+	{
+		buffer[0] = 0;
+	}
 	if (char *pEnd = getLastPathSeparator(buffer))
 	{
-		*pEnd = 0;
+		pEnd[1] = 0;
 	}
 	// TheSuperHackers @fix Caball009 03/06/2025 Don't use AsciiString here anymore because its memory allocator may not have been initialized yet.
-	const std::string fullPath = std::string(buffer) + "\\" + fname;
+	const std::string fullPath = std::string(buffer) + fname;
 	m_fp = fopen(fullPath.c_str(), "wt");
 }
 

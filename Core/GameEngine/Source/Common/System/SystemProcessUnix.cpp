@@ -104,6 +104,19 @@ void getArguments(int& count, char**& arguments)
 
 #endif
 
+Bool getComputerName(Char* name, size_t nameSize)
+{
+	if (gethostname(name, nameSize) != 0)
+		return FALSE;
+	// A name that is too long can miss its end.
+	return memchr(name, '\0', nameSize) != nullptr;
+}
+
+Bool getUserName(Char* name, size_t nameSize)
+{
+	return getlogin_r(name, nameSize) == 0;
+}
+
 Bool startProgram(const Char* path)
 {
 #ifdef __APPLE__
