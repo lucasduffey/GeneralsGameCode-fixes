@@ -36,6 +36,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "decalmsh.h"
+#include "rendererdefs.h"
 #include "decalsys.h"
 #include "rinfo.h"
 #include "mesh.h"
@@ -46,9 +47,7 @@
 #include "dx8indexbuffer.h"
 #include "WWLib/simplevec.h"
 #include "texture.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
-#include "dx8caps.h"
 
 #define DISABLE_CLIPPING	0
 

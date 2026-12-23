@@ -41,7 +41,7 @@
 #include "coltest.h"
 #include "w3d_file.h"
 #include "texture.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "WWMath/vp.h"
 #include "WWMath/Vector3i.h"
 #include "sortingrenderer.h"

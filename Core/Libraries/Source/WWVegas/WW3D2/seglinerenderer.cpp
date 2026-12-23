@@ -36,9 +36,11 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "seglinerenderer.h"
+#include "w3d_file.h"
+#include "dx8fvf.h"
 #include "ww3d.h"
 #include "rinfo.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "sortingrenderer.h"
 #include "WWMath/vp.h"

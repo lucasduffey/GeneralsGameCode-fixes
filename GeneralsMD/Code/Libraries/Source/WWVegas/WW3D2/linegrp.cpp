@@ -36,10 +36,11 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "WWLib/sharebuf.h"
+#include "rendererdefs.h"
+#include "colorconvert.h"
 #include "linegrp.h"
 #include "texture.h"
 #include "vertmaterial.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
 #include "WWMath/wwmath.h"
 #include "rinfo.h"

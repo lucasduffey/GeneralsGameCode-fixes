@@ -35,6 +35,7 @@
  * 06/26/02 KM Matrix name change to avoid MAX conflicts                                       *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include "pointgr.h"
+#include "colorconvert.h"
 #include "vertmaterial.h"
 #include "ww3d.h"
 #include "WWMath/aabox.h"
@@ -44,7 +45,7 @@
 #include "WWLib/Vector.h"
 #include "WWMath/vp.h"
 #include "WWMath/matrix4.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"

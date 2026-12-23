@@ -35,7 +35,7 @@
 #include "dynamesh.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "sortingrenderer.h"
 #include "rinfo.h"

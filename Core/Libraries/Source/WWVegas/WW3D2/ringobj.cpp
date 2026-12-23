@@ -34,6 +34,7 @@
 
 
 #include "ringobj.h"
+#include "colorconvert.h"
 #include "w3d_util.h"
 #include "WWDebug/wwdebug.h"
 #include "vertmaterial.h"
@@ -49,7 +50,7 @@
 #include "camera.h"
 #include "statistics.h"
 #include "predlod.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "dx8indexbuffer.h"
 #include "dx8vertexbuffer.h"

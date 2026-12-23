@@ -23,7 +23,6 @@
 #include "WWMath/wwmath.h"
 #include "WW3D2/ww3d.h"
 #include <Utility/premultiply_alpha.h>
-#include <d3d8.h>
 #include <algorithm>
 #include <string.h>
 

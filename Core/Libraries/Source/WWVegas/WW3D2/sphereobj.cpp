@@ -37,6 +37,7 @@
 
 
 #include "sphereobj.h"
+#include "colorconvert.h"
 #include "w3d_util.h"
 #include "WWDebug/wwdebug.h"
 #include "vertmaterial.h"
@@ -52,7 +53,7 @@
 #include "WWLib/wwstring.h"
 #include "camera.h"
 #include "statistics.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"

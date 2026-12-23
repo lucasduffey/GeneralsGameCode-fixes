@@ -37,6 +37,8 @@
 
 
 #include "dazzle.h"
+#include "rendererdefs.h"
+#include "colorconvert.h"
 #include "WWLib/simplevec.h"
 #include "WWMath/vector2.h"
 #include "camera.h"
@@ -53,7 +55,6 @@
 #include "WWLib/chunkio.h"
 #include "WWLib/WWFILE.h"
 #include "WWLib/inisup.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"

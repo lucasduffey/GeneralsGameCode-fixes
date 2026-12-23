@@ -27,7 +27,6 @@
 #include "WWLib/ffactory.h"
 #include "WWLib/RAWFILE.h"
 #include "WWDebug/wwprofile.h"
-#include <windows.h>
 
 static DLListClass<ThumbnailManagerClass> ThumbnailManagerList;
 static ThumbnailManagerClass* GlobalThumbnailManager;

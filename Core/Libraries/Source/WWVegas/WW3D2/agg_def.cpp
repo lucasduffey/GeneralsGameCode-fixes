@@ -43,7 +43,7 @@
 #include "texture.h"
 #include "WWLib/wwstring.h"
 
-#include <windows.h>
+#include "WWLib/win.h"
 
 
 ///////////////////////////////////////////////////////////////////////////////////

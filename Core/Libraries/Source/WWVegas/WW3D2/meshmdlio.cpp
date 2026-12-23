@@ -33,6 +33,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "meshmdl.h"
+#include "colorconvert.h"
 #include "aabtree.h"
 #include "matinfo.h"
 #include "vertmaterial.h"
@@ -45,7 +46,7 @@
 #include "assetmgr.h"
 #include "WWLib/simplevec.h"
 #include "WWLib/realcrc.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 
 #define MESH_SINGLE_MATERIAL_HACK		0		// (gth) forces all multi-material meshes to use their first material only. (NOT RECOMMENDED, TESTING ONLY!)
 #define MESH_FORCE_STATIC_SORT_HACK	0		// (gth) forces all sorting meshes to use static sort level 1 instead.
