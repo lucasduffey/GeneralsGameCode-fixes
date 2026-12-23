@@ -21,13 +21,31 @@
 #include "ddsfile.h"
 #include "WWLib/ffactory.h"
 #include "WWLib/bufffile.h"
-#include "formconv.h"
-#include "dx8wrapper.h"
+#include "ww3dformat.h"
+#include "RenderResources.h"
 #include "bitmaphandler.h"
 #include "colorspace.h"
-#include <ddraw.h>
 
 // ----------------------------------------------------------------------------
+
+// Values in the header of a DDS file.
+static const unsigned DDS_CAPS2_CUBEMAP=0x00000200;
+static const unsigned DDS_CAPS2_VOLUME=0x00200000;
+
+static_assert_cpp98(sizeof(LegacyDDSURFACEDESC2)==124, "The header of a DDS file must keep its size");
+
+static WW3DFormat FourCC_To_WW3DFormat(unsigned four_cc)
+{
+	switch (four_cc)
+	{
+	case 0x31545844: return WW3D_FORMAT_DXT1;
+	case 0x32545844: return WW3D_FORMAT_DXT2;
+	case 0x33545844: return WW3D_FORMAT_DXT3;
+	case 0x34545844: return WW3D_FORMAT_DXT4;
+	case 0x35545844: return WW3D_FORMAT_DXT5;
+	default: return WW3D_FORMAT_UNKNOWN;
+	}
+}
 
 DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
 	:
@@ -87,7 +105,7 @@ DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
 		return;
 	}
 
-	Format=D3DFormat_To_WW3DFormat((D3DFORMAT)SurfaceDesc.PixelFormat.FourCC);
+	Format=FourCC_To_WW3DFormat(SurfaceDesc.PixelFormat.FourCC);
 	WWASSERT(
 		Format==WW3D_FORMAT_DXT1 ||
 		Format==WW3D_FORMAT_DXT2 ||
@@ -110,11 +128,11 @@ DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
 	else MipLevels=1;
 
 	// check texture type, normal, cube or volume
-	if (SurfaceDesc.Caps.Caps2&DDSCAPS2_CUBEMAP)
+	if (SurfaceDesc.Caps.Caps2&DDS_CAPS2_CUBEMAP)
 	{
 		Type=DDS_CUBEMAP;
 	}
-	else if (SurfaceDesc.Caps.Caps2&DDSCAPS2_VOLUME)
+	else if (SurfaceDesc.Caps.Caps2&DDS_CAPS2_VOLUME)
 	{
 		Type=DDS_VOLUME;
 	}
@@ -353,24 +371,24 @@ void DDSFileClass::Copy_Level_To_Surface(unsigned level,IDirect3DSurface8* d3d_s
 {
 	WWASSERT(d3d_surface);
 	// Verify that the destination surface size matches the source surface size
-	D3DSURFACE_DESC surface_desc;
-	DX8_ErrorCode(d3d_surface->GetDesc(&surface_desc));
+	RenderImageDescription surface_desc;
+	RenderResources::Get_Surface_Description(d3d_surface,surface_desc);
 
 	// First lock the surface
-	D3DLOCKED_RECT locked_rect;
-	DX8_ErrorCode(d3d_surface->LockRect(&locked_rect,nullptr,0));
+	RenderLockedImage locked_rect;
+	RenderResources::Lock_Surface(d3d_surface,nullptr,false,locked_rect);
 
 	Copy_Level_To_Surface(
 		level,
-		D3DFormat_To_WW3DFormat(surface_desc.Format),
-		surface_desc.Width,
-		surface_desc.Height,
-		reinterpret_cast<unsigned char*>(locked_rect.pBits),
-		locked_rect.Pitch,
+		surface_desc.format,
+		surface_desc.width,
+		surface_desc.height,
+		reinterpret_cast<unsigned char*>(locked_rect.bits),
+		locked_rect.pitch,
 		hsv_shift);
 
 	// Finally, unlock the surface
-	DX8_ErrorCode(d3d_surface->UnlockRect());
+	RenderResources::Unlock_Surface(d3d_surface);
 }
 
 // ----------------------------------------------------------------------------

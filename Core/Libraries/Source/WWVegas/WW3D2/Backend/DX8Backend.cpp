@@ -353,6 +353,34 @@ RenderDeviceStatus Renderer::Get_Device_Status()
     return device->TestCooperativeLevel() == D3D_OK ? RenderDeviceStatus_Ready : RenderDeviceStatus_NotReady;
 }
 
+bool Renderer::Is_Render_Thread()
+{
+    return ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID();
+}
+
+bool Renderer::Recover_Device()
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    if (device == nullptr)
+    {
+        return true;
+    }
+
+    const HRESULT hr = device->TestCooperativeLevel();
+    if (hr == D3D_OK)
+    {
+        return true;
+    }
+
+    // With D3DERR_DEVICELOST another application has the device.
+    if (hr == D3DERR_DEVICENOTRESET)
+    {
+        WWDEBUG_SAY(("Renderer::Recover_Device is resetting the device."));
+        DX8Wrapper::Reset_Device();
+    }
+    return false;
+}
+
 void Renderer::Set_Cleanup_Hook(DX8_CleanupHook * hook)
 {
     DX8Wrapper::SetCleanupHook(hook);
@@ -362,6 +390,61 @@ bool Renderer::Is_Debug_Runtime()
 {
     RegistryClass registry("Software\\Microsoft\\Direct3d");
     return registry.Is_Valid() && registry.Get_Int("LoadDebugRuntime", 0) == 1;
+}
+
+const RenderDeviceDescClass & Renderer::Get_Render_Device_Desc(int device_index)
+{
+    return DX8Wrapper::Get_Render_Device_Desc(device_index);
+}
+
+bool Renderer::Set_Any_Render_Device()
+{
+    return DX8Wrapper::Set_Any_Render_Device();
+}
+
+bool Renderer::Set_Next_Render_Device()
+{
+    return DX8Wrapper::Set_Next_Render_Device();
+}
+
+bool Renderer::Set_Render_Device(const char * device_name, int width, int height, int bits, int windowed, bool resize_window)
+{
+    return DX8Wrapper::Set_Render_Device(device_name, width, height, bits, windowed, resize_window);
+}
+
+bool Renderer::Set_Render_Device(int device, int width, int height, int bits, int windowed, bool resize_window, bool reset_device, bool restore_assets)
+{
+    return DX8Wrapper::Set_Render_Device(device, width, height, bits, windowed, resize_window, reset_device, restore_assets);
+}
+
+bool Renderer::Set_Device_Resolution(int width, int height, int bits, int windowed, bool resize_window)
+{
+    return DX8Wrapper::Set_Device_Resolution(width, height, bits, windowed, resize_window);
+}
+
+bool Renderer::Toggle_Windowed()
+{
+    return DX8Wrapper::Toggle_Windowed();
+}
+
+bool Renderer::Save_Render_Device_Settings(const char * sub_key)
+{
+    return DX8Wrapper::Registry_Save_Render_Device(sub_key);
+}
+
+bool Renderer::Save_Render_Device_Settings(const char * sub_key, int device, int width, int height, int depth, bool windowed, int texture_depth)
+{
+    return DX8Wrapper::Registry_Save_Render_Device(sub_key, device, width, height, depth, windowed, texture_depth);
+}
+
+bool Renderer::Load_Render_Device_Settings(const char * sub_key, bool resize_window)
+{
+    return DX8Wrapper::Registry_Load_Render_Device(sub_key, resize_window);
+}
+
+bool Renderer::Load_Render_Device_Settings(const char * sub_key, char * device, int device_len, int & width, int & height, int & depth, int & windowed, int & texture_depth)
+{
+    return DX8Wrapper::Registry_Load_Render_Device(sub_key, device, device_len, width, height, depth, windowed, texture_depth);
 }
 
 int Renderer::Get_Render_Device_Count()
@@ -407,6 +490,34 @@ bool Renderer::Is_Windowed()
 int Renderer::Get_Texture_Bitdepth()
 {
     return DX8Wrapper::Get_Texture_Bitdepth();
+}
+
+void Renderer::Set_Texture_Bitdepth(int bitdepth)
+{
+    DX8Wrapper::Set_Texture_Bitdepth(bitdepth);
+}
+
+void Renderer::Set_Swap_Interval(int swap)
+{
+    DX8Wrapper::Set_Swap_Interval(swap);
+}
+
+int Renderer::Get_Multisample_Count()
+{
+    // The values from D3DMULTISAMPLE_2_SAMPLES on are the number of samples.
+    const D3DMULTISAMPLE_TYPE type = DX8Wrapper::Get_MSAA_Mode();
+    return type == D3DMULTISAMPLE_NONE ? 1 : int(type);
+}
+
+void Renderer::Set_Multisample_Count(int count)
+{
+    WWASSERT(count >= 1 && count <= int(D3DMULTISAMPLE_16_SAMPLES));
+    DX8Wrapper::Set_MSAA_Mode(count == 1 ? D3DMULTISAMPLE_NONE : D3DMULTISAMPLE_TYPE(count));
+}
+
+SurfaceClass * Renderer::Get_Back_Buffer()
+{
+    return DX8Wrapper::_Get_DX8_Back_Buffer();
 }
 
 int Renderer::Get_Swap_Interval()
@@ -472,6 +583,15 @@ bool Renderer::Supports_Color_Write_Mask()
 int Renderer::Get_Max_Textures_Per_Pass()
 {
     return DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();
+}
+
+void Renderer::Get_Texture_Limits(RenderTextureLimits & limits)
+{
+    const D3DCAPS8 & caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+    limits.max_width = caps.MaxTextureWidth;
+    limits.max_height = caps.MaxTextureHeight;
+    limits.max_volume_extent = caps.MaxVolumeExtent;
+    limits.max_aspect_ratio = caps.MaxTextureAspectRatio;
 }
 
 void Renderer::Begin_Statistics()
@@ -1017,6 +1137,11 @@ bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability capability)
         default:
             return false;
     }
+}
+
+void Renderer::Apply_Texture(unsigned stage, TextureBaseClass * texture)
+{
+    DX8Wrapper::Set_DX8_Texture(stage, (texture != nullptr) ? texture->Peek_D3D_Base_Texture() : nullptr);
 }
 
 void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)

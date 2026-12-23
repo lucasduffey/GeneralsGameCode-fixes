@@ -17,6 +17,7 @@
 */
 
 #include "WW3D2/textureatlas.h"
+#include "RenderResources.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/textureloader.h"
 #include "WWMath/vector2i.h"
@@ -214,7 +215,7 @@ bool TextureAtlasClass::Create_Page()
 	page.usedHeight = 0;
 
 	// The device may give a different format, size or mip count than asked for. In that case a page cannot be created.
-	if (page.texture->Peek_D3D_Texture() == nullptr || page.texture->Peek_D3D_Texture()->GetLevelCount() != TextureAtlas::MIP_LEVEL_COUNT)
+	if (page.texture->Peek_D3D_Texture() == nullptr || RenderResources::Get_Texture_Level_Count(page.texture->Peek_D3D_Base_Texture()) != TextureAtlas::MIP_LEVEL_COUNT)
 	{
 		DEBUG_CRASH(("TextureAtlas: page not allocated or wrong mip count. Atlas disabled."));
 		AtlasDisabled = true;
@@ -245,7 +246,7 @@ bool TextureAtlasClass::Create_Page()
 
 bool TextureAtlasClass::Copy_To_Cell(const TextureClass& source, const TextureClass* page, const bool premultiplyAlpha, const int left, const int top)
 {
-	const int sourceLevels = (int)source.Peek_D3D_Texture()->GetLevelCount();
+	const int sourceLevels = (int)RenderResources::Get_Texture_Level_Count(source.Peek_D3D_Base_Texture());
 
 	// WW3D stores the address mode on the texture and applies it whenever the texture is drawn.
 	// Padding follows the source texture's wrap/clamp addressing modes.

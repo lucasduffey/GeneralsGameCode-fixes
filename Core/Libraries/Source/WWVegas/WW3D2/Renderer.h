@@ -37,7 +37,9 @@ class LightClass;
 class LightEnvironmentClass;
 class Matrix3D;
 class Matrix4x4;
+class RenderDeviceDescClass;
 class ShaderClass;
+class SurfaceClass;
 class TextureBaseClass;
 class TextureClass;
 class Vector3;
@@ -63,6 +65,14 @@ enum RenderDeviceStatus
     RenderDeviceStatus_None, // There is no device, for example in headless mode.
     RenderDeviceStatus_Ready,
     RenderDeviceStatus_NotReady // The device was lost and must be reset before it can draw.
+};
+
+struct RenderTextureLimits
+{
+    unsigned max_width;
+    unsigned max_height;
+    unsigned max_volume_extent;
+    unsigned max_aspect_ratio; // 0 means no limit.
 };
 
 enum RenderTransform
@@ -190,6 +200,7 @@ enum RenderStencilOp
 // unchanged, and DX8Backend.cpp checks that they have the same values there.
 enum RenderLockFlags
 {
+    RENDER_LOCK_NOSYSLOCK = 0x0800, // Other programs keep running during a long lock.
     RENDER_LOCK_NOOVERWRITE = 0x1000, // The caller only writes to parts that are not used for drawing yet.
     RENDER_LOCK_DISCARD = 0x2000 // The caller does not need the old content.
 };
@@ -223,8 +234,13 @@ public:
     static bool Init(void * window, bool lite);
     static void Shutdown();
     static bool Is_Initialized();
+    // Only the thread that called Init may use the device.
+    static bool Is_Render_Thread();
 
     static RenderDeviceStatus Get_Device_Status();
+    // Call before a frame. Returns false when the device was lost and nothing can be drawn. When a lost device is
+    // available again, this resets it.
+    static bool Recover_Device();
     // The hook is told to release its resources before a device reset and to create them again after it.
     static void Set_Cleanup_Hook(DX8_CleanupHook * hook);
 
@@ -234,15 +250,39 @@ public:
     static int Get_Render_Device_Count();
     static int Get_Render_Device();
     static const char * Get_Render_Device_Name(int device_index);
+    // A device_index of -1 is the current device.
+    static const RenderDeviceDescClass & Get_Render_Device_Desc(int device_index);
+
+    // These create or change the device. A value of -1 keeps the current value.
+    static bool Set_Any_Render_Device();
+    static bool Set_Next_Render_Device();
+    static bool Set_Render_Device(const char * device_name, int width, int height, int bits, int windowed, bool resize_window);
+    static bool Set_Render_Device(int device, int width, int height, int bits, int windowed, bool resize_window, bool reset_device, bool restore_assets);
+    static bool Set_Device_Resolution(int width, int height, int bits, int windowed, bool resize_window);
+    static bool Toggle_Windowed();
+
+    // The device settings of the user, stored under the given key.
+    static bool Save_Render_Device_Settings(const char * sub_key);
+    static bool Save_Render_Device_Settings(const char * sub_key, int device, int width, int height, int depth, bool windowed, int texture_depth);
+    static bool Load_Render_Device_Settings(const char * sub_key, bool resize_window);
+    static bool Load_Render_Device_Settings(const char * sub_key, char * device, int device_len, int & width, int & height, int & depth, int & windowed, int & texture_depth);
+
     static void Get_Device_Resolution(int & width, int & height, int & bits, bool & windowed);
     static void Get_Render_Target_Resolution(int & width, int & height, int & bits, bool & windowed);
     static int Get_Device_Resolution_Width();
     static int Get_Device_Resolution_Height();
     static bool Is_Windowed();
     static int Get_Texture_Bitdepth();
+    static void Set_Texture_Bitdepth(int bitdepth);
     static int Get_Swap_Interval();
+    static void Set_Swap_Interval(int swap);
+    // Samples per pixel. 1 is no anti-aliasing. Takes effect when the device is created or reset.
+    static int Get_Multisample_Count();
+    static void Set_Multisample_Count(int count);
     static bool Has_Stencil();
     static WW3DFormat Get_Back_Buffer_Format();
+    // Returns a reference that the caller releases, or null.
+    static SurfaceClass * Get_Back_Buffer();
 
     static bool Supports_Texture_Format(WW3DFormat format);
     static bool Supports_DXTC();
@@ -254,6 +294,7 @@ public:
     static bool Supports_ZBias();
     static bool Supports_Color_Write_Mask();
     static int Get_Max_Textures_Per_Pass();
+    static void Get_Texture_Limits(RenderTextureLimits & limits);
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
 
     // The counters of the backend for one frame.
@@ -280,6 +321,9 @@ public:
     static void Apply_Material_State(const RenderMaterialState & material);
     static void Set_Material_Color_Source(RenderMaterialColorSource ambient_source, RenderMaterialColorSource diffuse_source, RenderMaterialColorSource emissive_source);
     static void Set_Texture(unsigned stage, TextureBaseClass * texture);
+    // Changes the texture on the device at once, unless it is set already. TextureBaseClass::Apply uses this.
+    static void Apply_Texture(unsigned stage, TextureBaseClass * texture);
+    // As above, but does not remember the texture. The caller restores the previous one.
     static void Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture);
     static void Apply_Render_State_Changes();
     // Copy the complete draw state, to draw with it later. The copy holds references to its resources.

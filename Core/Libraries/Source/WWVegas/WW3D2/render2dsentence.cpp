@@ -37,7 +37,8 @@
 #include "texture.h"
 #include "WWDebug/wwprofile.h"
 #include "WWDebug/wwmemlog.h"
-#include "dx8wrapper.h"
+#include "Renderer.h"
+#include "RenderResources.h"
 
 #include <Utility/algorithm_adapter.h>
 
@@ -367,7 +368,7 @@ Render2DSentenceClass::Build_Textures ()
 		//
 		//	Copy the contents of the texture from the surface
 		//
-		DX8Wrapper::_Copy_DX8_Rects (curr_surface->Peek_D3D_Surface (), nullptr, 0, texture_surface->Peek_D3D_Surface (), nullptr);
+		RenderResources::Copy_Surface (curr_surface->Peek_D3D_Surface (), nullptr, texture_surface->Peek_D3D_Surface (), 0, 0);
 		REF_PTR_RELEASE (texture_surface);
 
 		//
@@ -649,8 +650,9 @@ Render2DSentenceClass::Allocate_New_Surface (const unichar *text, bool justCalcE
 		//	The font does not fit the search range, so use the smallest texture that fits, limited to
 		//	the largest texture the device supports.
 		//
-		const D3DCAPS8 &dx8caps = DX8Wrapper::Get_Current_Caps ()->Get_DX8_Caps ();
-		const int max_device_size = (int)std::min (dx8caps.MaxTextureHeight, dx8caps.MaxTextureWidth);
+		RenderTextureLimits limits;
+		Renderer::Get_Texture_Limits (limits);
+		const int max_device_size = (int)std::min (limits.max_height, limits.max_width);
 		while (max_pow2 > TextureSizeMinPow2 && (1 << max_pow2) > max_device_size) {
 			max_pow2 --;
 		}

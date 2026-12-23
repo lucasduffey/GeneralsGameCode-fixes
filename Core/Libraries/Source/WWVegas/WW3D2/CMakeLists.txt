@@ -13,8 +13,6 @@ set(WW3D2_SRC
     #assetmgr.h
     assetstatus.cpp
     assetstatus.h
-    Backend/DX8Backend.cpp
-    Backend/DX8Shader.cpp
     bitmaphandler.cpp
     bitmaphandler.h
     bmp2d.cpp
@@ -44,8 +42,6 @@ set(WW3D2_SRC
     distlod.cpp
     distlod.h
     dllist.h
-    dx8caps.cpp
-    dx8caps.h
     dx8convert.h
     dx8fvf.cpp
     dx8fvf.h
@@ -62,16 +58,10 @@ set(WW3D2_SRC
     dx8texman.h
     dx8vertexbuffer.cpp
     dx8vertexbuffer.h
-    dx8wrapper.cpp
-    dx8wrapper.h
     dynamesh.cpp
     dynamesh.h
     font3d.cpp
     font3d.h
-    formconv.cpp
-    formconv.h
-    FramGrab.cpp
-    framgrab.h
     glyphrasterizer.h
     hanim.cpp
     hanim.h
@@ -161,6 +151,7 @@ set(WW3D2_SRC
     render2dsentence.cpp
     render2dsentence.h
     Renderer.h
+    RenderResources.h
     rendererdefs.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
@@ -241,10 +232,23 @@ set(WW3D2_SRC
 
 if(WIN32)
     list(APPEND WW3D2_SRC
+        Backend/DX8Backend.cpp
+        Backend/DX8Resources.cpp
+        Backend/DX8Shader.cpp
+        dx8caps.cpp
+        dx8caps.h
+        dx8wrapper.cpp
+        dx8wrapper.h
+        formconv.cpp
+        formconv.h
+        FramGrab.cpp
+        framgrab.h
         glyphrasterizerwin32.cpp
     )
 else()
     list(APPEND WW3D2_SRC
+        Backend/NullBackend.cpp
+        Backend/NullResources.cpp
         glyphrasterizerunix.cpp
     )
 endif()

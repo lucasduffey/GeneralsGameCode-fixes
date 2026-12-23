@@ -44,7 +44,7 @@
 // destructor
 
 #include "dx8texman.h"
-#include "dx8wrapper.h"
+#include "RenderResources.h"
 
 TextureTrackerList DX8TextureManagerClass::Managed_Textures;
 
@@ -116,13 +116,13 @@ void DX8TextureTrackerClass::Recreate() const
 	WWASSERT(Texture->Peek_D3D_Base_Texture()==nullptr);
 	Texture->Poke_Texture
 	(
-		DX8Wrapper::_Create_DX8_Texture
+		RenderResources::Create_Texture
 		(
 			Width,
 			Height,
 			Format,
 			Mip_level_count,
-			D3DPOOL_DEFAULT,
+			RenderPool_Default,
 			RenderTarget
 		)
 	);
@@ -133,13 +133,13 @@ void DX8ZTextureTrackerClass::Recreate() const
 	WWASSERT(Texture->Peek_D3D_Base_Texture()==nullptr);
 	Texture->Poke_Texture
 	(
-		DX8Wrapper::_Create_DX8_ZTexture
+		RenderResources::Create_Depth_Texture
 		(
 			Width,
 			Height,
 			ZFormat,
 			Mip_level_count,
-			D3DPOOL_DEFAULT
+			RenderPool_Default
 		)
 	);
 }

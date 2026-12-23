@@ -68,7 +68,7 @@ inline char* itoa(int value, char* str, int base)
 #define strcmpi strcasecmp
 
 #define strupr _strupr
-inline char* _strupr(char* str)
+extern "C" inline char* _strupr(char* str)
 {
   for (int i = 0; str[i] != '\0'; i++) {
     str[i] = toupper(str[i]);

@@ -127,6 +127,7 @@ protected:
 
 class DynamicVBAccessClass
 {
+	friend class Renderer;
 	friend DX8Wrapper;
 	friend SortingRendererClass;
 

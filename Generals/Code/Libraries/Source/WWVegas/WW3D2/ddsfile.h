@@ -138,7 +138,7 @@ struct LegacyDDSURFACEDESC2 {
 	};
 	unsigned AlphaBitDepth;
 	unsigned Reserved;
-	void* Surface;
+	unsigned Surface;				// a pointer in the old structure, but always 4 bytes in the file
 	union
 	{
 		LegacyDDCOLORKEY CKDestOverlay;
