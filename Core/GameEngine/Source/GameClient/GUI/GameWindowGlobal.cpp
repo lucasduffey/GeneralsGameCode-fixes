@@ -208,7 +208,7 @@ Int GameWindowManager::winIsDigit( Int c )
 Int GameWindowManager::winIsAscii( Int c )
 {
 
-	return iswascii( c );
+	return static_cast<UnsignedInt>( c ) < 0x80;
 
 }
 
