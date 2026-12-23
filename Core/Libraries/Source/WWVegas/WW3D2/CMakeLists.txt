@@ -14,6 +14,7 @@ set(WW3D2_SRC
     assetstatus.cpp
     assetstatus.h
     Backend/DX8Backend.cpp
+    Backend/DX8Shader.cpp
     bitmaphandler.cpp
     bitmaphandler.h
     bmp2d.cpp
@@ -163,6 +164,7 @@ set(WW3D2_SRC
     rendererdefs.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
+    renderstate.h
     rendobj.cpp
     rendobj.h
     #rinfo.cpp

@@ -36,7 +36,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "texturefilter.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 
 const char* const TextureFilterClass::TextureFilterModeString[] = {
@@ -81,6 +81,11 @@ TextureFilterClass::TextureFilterClass(MipCountType mip_level_count)
 	}
 }
 
+static RenderTextureAddress To_Render_Texture_Address(TextureFilterClass::TxtAddrMode mode)
+{
+	return mode == TextureFilterClass::TEXTURE_ADDRESS_CLAMP ? RenderTextureAddress_Clamp : RenderTextureAddress_Wrap;
+}
+
 //**********************************************************************************************
 //! Apply filters (legacy)
 /*!
@@ -90,27 +95,7 @@ void TextureFilterClass::Apply(unsigned int stage)
 	Renderer::Set_Texture_Min_Mag_Filter(stage,_MinTextureFilters[stage][TextureMinFilter],_MagTextureFilters[stage][TextureMagFilter]);
 	Renderer::Set_Texture_Mip_Filter(stage,_MipMapFilters[stage][MipMapFilter]);
 
-	switch (Get_U_Addr_Mode())
-	{
-	case TEXTURE_ADDRESS_REPEAT:
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		break;
-
-	case TEXTURE_ADDRESS_CLAMP:
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		break;
-	}
-
-	switch (Get_V_Addr_Mode())
-	{
-	case TEXTURE_ADDRESS_REPEAT:
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-		break;
-
-	case TEXTURE_ADDRESS_CLAMP:
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		break;
-	}
+	Renderer::Set_Texture_Address(stage,To_Render_Texture_Address(Get_U_Addr_Mode()),To_Render_Texture_Address(Get_V_Addr_Mode()));
 }
 
 //**********************************************************************************************

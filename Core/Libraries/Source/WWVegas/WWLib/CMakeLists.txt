@@ -42,6 +42,7 @@ set(WWLIB_SRC
     inisup.h
     iostruct.h
     jshell.cpp
+    localdisk.h
     LISTNODE.h
     mempool.h
     mmsys.h
@@ -122,6 +123,7 @@ if(WIN32)
         rcfile.h
         registry.cpp
         registry.h
+        localdiskwin32.cpp
         settingsstorewin32.cpp
         verchk.cpp
         verchk.h
@@ -130,6 +132,7 @@ if(WIN32)
     )
 else()
     list(APPEND WWLIB_SRC
+        localdiskunix.cpp
         settingsstoreunix.cpp
         wideformat.cpp
     )

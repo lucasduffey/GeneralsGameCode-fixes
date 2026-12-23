@@ -23,6 +23,7 @@
 #include "WW3D2/Renderer.h"
 
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/dx8convert.h"
 #include "WW3D2/formconv.h"
 #include "WWLib/registry.h"
 #include "WWMath/vector3.h"
@@ -65,6 +66,11 @@ static_assert_cpp98(int(VERTEX_FORMAT_TEXCOORDSIZE4(3)) == int(D3DFVF_TEXCOORDSI
 
 static_assert_cpp98(int(RENDER_LOCK_NOOVERWRITE) == int(D3DLOCK_NOOVERWRITE), "Lock flag value mismatch");
 static_assert_cpp98(int(RENDER_LOCK_DISCARD) == int(D3DLOCK_DISCARD), "Lock flag value mismatch");
+
+static_assert_cpp98(int(RenderMaterialColorSource_Material) == int(D3DMCS_MATERIAL), "Material color source value mismatch");
+static_assert_cpp98(int(RenderMaterialColorSource_Color1) == int(D3DMCS_COLOR1), "Material color source value mismatch");
+static_assert_cpp98(int(RenderMaterialColorSource_Color2) == int(D3DMCS_COLOR2), "Material color source value mismatch");
+static_assert_cpp98(sizeof(RenderMaterialState) == sizeof(D3DMATERIAL8), "Material state size mismatch");
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {
@@ -287,6 +293,19 @@ static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
     return D3DTEXF_LINEAR;
 }
 
+static D3DTEXTUREADDRESS To_D3D_Texture_Address(RenderTextureAddress address)
+{
+    switch (address)
+    {
+    case RenderTextureAddress_Wrap:
+        return D3DTADDRESS_WRAP;
+    case RenderTextureAddress_Clamp:
+        return D3DTADDRESS_CLAMP;
+    }
+    WWASSERT(0);
+    return D3DTADDRESS_WRAP;
+}
+
 static bool Initialized = false;
 static bool Lite = false;
 
@@ -317,6 +336,11 @@ void Renderer::Shutdown()
         DX8Wrapper::Shutdown();
     }
     Initialized = false;
+}
+
+bool Renderer::Is_Initialized()
+{
+    return DX8Wrapper::Is_Initted();
 }
 
 RenderDeviceStatus Renderer::Get_Device_Status()
@@ -450,6 +474,16 @@ int Renderer::Get_Max_Textures_Per_Pass()
     return DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();
 }
 
+void Renderer::Begin_Statistics()
+{
+    DX8Wrapper::Begin_Statistics();
+}
+
+void Renderer::End_Statistics()
+{
+    DX8Wrapper::End_Statistics();
+}
+
 void Renderer::Set_Gamma(float gamma, float bright, float contrast, bool calibrate, bool uselimit)
 {
     DX8Wrapper::Set_Gamma(gamma, bright, contrast, calibrate, uselimit);
@@ -527,6 +561,21 @@ void Renderer::Set_Texture(unsigned stage, TextureBaseClass * texture)
 void Renderer::Apply_Render_State_Changes()
 {
     DX8Wrapper::Apply_Render_State_Changes();
+}
+
+void Renderer::Get_Render_State(RenderStateStruct & state)
+{
+    DX8Wrapper::Get_Render_State(state);
+}
+
+void Renderer::Set_Render_State(const RenderStateStruct & state)
+{
+    DX8Wrapper::Set_Render_State(state);
+}
+
+void Renderer::Release_Render_State()
+{
+    DX8Wrapper::Release_Render_State();
 }
 
 void Renderer::Set_Depth_Compare(RenderCompare compare)
@@ -648,6 +697,16 @@ void Renderer::Set_Alpha_Test_Reference(unsigned ref)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF, ref);
 }
 
+void Renderer::Set_Triangle_Draw_Enable(bool enable)
+{
+    DX8Wrapper::_Enable_Triangle_Draw(enable);
+}
+
+bool Renderer::Is_Triangle_Draw_Enabled()
+{
+    return DX8Wrapper::_Is_Triangle_Draw_Enabled();
+}
+
 void * Renderer::Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex, unsigned vertex_count, RenderLockFlags flags)
 {
     const unsigned vertex_size = vb->FVF_Info().Get_FVF_Size();
@@ -730,6 +789,12 @@ void Renderer::Set_Transform(RenderTransform transform, const Matrix3D & m)
     DX8Wrapper::Set_Transform(To_D3D_Transform(transform), m);
 }
 
+void Renderer::Apply_World_And_View_Transform(const Matrix4x4 & world, const Matrix4x4 & view)
+{
+    DX8Wrapper::_Set_DX8_Transform(D3DTS_WORLD, To_D3DMATRIX(world));
+    DX8Wrapper::_Set_DX8_Transform(D3DTS_VIEW, To_D3DMATRIX(view));
+}
+
 void Renderer::Set_Texture_Transform(unsigned stage, const Matrix4x4 & m)
 {
     WWASSERT(stage < MAX_TEXTURE_STAGES);
@@ -748,9 +813,22 @@ void Renderer::Set_Texture_Transform_Count(unsigned stage, unsigned coord_count)
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, To_D3D_Texture_Transform_Flags(coord_count));
 }
 
+void Renderer::Set_Texture_Transform_Count_Projected(unsigned stage, unsigned coord_count)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_PROJECTED | To_D3D_Texture_Transform_Flags(coord_count));
+}
+
 void Renderer::Get_Transform(RenderTransform transform, Matrix4x4 & m)
 {
     DX8Wrapper::Get_Transform(To_D3D_Transform(transform), m);
+}
+
+void Renderer::Set_Texture_Address(unsigned stage, RenderTextureAddress u_address, RenderTextureAddress v_address)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, To_D3D_Texture_Address(u_address));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, To_D3D_Texture_Address(v_address));
 }
 
 void Renderer::Set_Texture_Border_Address(unsigned stage, unsigned argb)
@@ -779,6 +857,42 @@ void Renderer::Set_Texture_Color_Arg2_Constant(unsigned stage)
 void Renderer::Set_Constant_Color(unsigned argb)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, argb);
+}
+
+void Renderer::Set_Texture_Bump_Matrix(unsigned stage, float m00, float m01, float m10, float m11)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT00, F2DW(m00));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT01, F2DW(m01));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT10, F2DW(m10));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT11, F2DW(m11));
+}
+
+void Renderer::Set_Texture_Stages_Grayscale()
+{
+    if (Supports_Dot3())
+    {
+        DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x80A5CA8E);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG0, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MULTIPLYADD);
+
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DOTPRODUCT3);
+    }
+    else
+    {
+        // Without the DOT3 blend mode, fake it another way.
+        DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x60606060);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+
+        // TheSuperHackers @bugfix Stubbjax 08/01/2026 Fix possible greyscale rendering issues on hardware without DOT3 support.
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    }
 }
 
 void Renderer::Set_World_Identity()
@@ -814,6 +928,19 @@ void Renderer::Set_Light(unsigned index, const LightClass & light)
 void Renderer::Clear_Light(unsigned index)
 {
     DX8Wrapper::Set_Light(index, nullptr);
+}
+
+void Renderer::Apply_Light(unsigned index, const RenderLightState * light)
+{
+    if (light != nullptr)
+    {
+        D3DLIGHT8 dx_light = To_D3DLIGHT8(*light);
+        DX8Wrapper::Set_DX8_Light(index, &dx_light);
+    }
+    else
+    {
+        DX8Wrapper::Set_DX8_Light(index, nullptr);
+    }
 }
 
 void Renderer::Set_Fog(bool enable, const Vector3 & color, float start, float end)
@@ -859,6 +986,11 @@ void Renderer::Set_Lighting_Enable(bool enable)
 void Renderer::Set_Specular_Enable(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_SPECULARENABLE, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Normalize_Normals_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, enable ? TRUE : FALSE);
 }
 
 bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability capability)

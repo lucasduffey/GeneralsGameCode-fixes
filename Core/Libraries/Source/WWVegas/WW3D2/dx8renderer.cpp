@@ -39,19 +39,18 @@
 //#define ENABLE_STRIPING
 
 #include "dx8renderer.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
 #include "dx8polygonrenderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
 #include "dx8fvf.h"
-#include "dx8caps.h"
 #include "dx8rendererdebugger.h"
 #include "WWDebug/wwdebug.h"
 #include "WWDebug/wwprofile.h"
 #include "WWDebug/wwmemlog.h"
 #include "rinfo.h"
 #include "statistics.h"
+#include "texture.h"
 #include "meshmdl.h"
 #include "WWMath/vp.h"
 #include "decalmsh.h"
@@ -433,14 +432,14 @@ DX8FVFCategoryContainer::DX8FVFCategoryContainer(unsigned FVF_,bool sorting_)
 	AnythingToRender(false),
 	AnyDelayedPassesToRender(false)
 {
-	if ((FVF&D3DFVF_TEX1)==D3DFVF_TEX1) uv_coordinate_channels=1;
-	if ((FVF&D3DFVF_TEX2)==D3DFVF_TEX2) uv_coordinate_channels=2;
-	if ((FVF&D3DFVF_TEX3)==D3DFVF_TEX3) uv_coordinate_channels=3;
-	if ((FVF&D3DFVF_TEX4)==D3DFVF_TEX4) uv_coordinate_channels=4;
-	if ((FVF&D3DFVF_TEX5)==D3DFVF_TEX5) uv_coordinate_channels=5;
-	if ((FVF&D3DFVF_TEX6)==D3DFVF_TEX6) uv_coordinate_channels=6;
-	if ((FVF&D3DFVF_TEX7)==D3DFVF_TEX7) uv_coordinate_channels=7;
-	if ((FVF&D3DFVF_TEX8)==D3DFVF_TEX8) uv_coordinate_channels=8;
+	if ((FVF&VERTEX_FORMAT_TEX1)==VERTEX_FORMAT_TEX1) uv_coordinate_channels=1;
+	if ((FVF&VERTEX_FORMAT_TEX2)==VERTEX_FORMAT_TEX2) uv_coordinate_channels=2;
+	if ((FVF&VERTEX_FORMAT_TEX3)==VERTEX_FORMAT_TEX3) uv_coordinate_channels=3;
+	if ((FVF&VERTEX_FORMAT_TEX4)==VERTEX_FORMAT_TEX4) uv_coordinate_channels=4;
+	if ((FVF&VERTEX_FORMAT_TEX5)==VERTEX_FORMAT_TEX5) uv_coordinate_channels=5;
+	if ((FVF&VERTEX_FORMAT_TEX6)==VERTEX_FORMAT_TEX6) uv_coordinate_channels=6;
+	if ((FVF&VERTEX_FORMAT_TEX7)==VERTEX_FORMAT_TEX7) uv_coordinate_channels=7;
+	if ((FVF&VERTEX_FORMAT_TEX8)==VERTEX_FORMAT_TEX8) uv_coordinate_channels=8;
 }
 
 // ----------------------------------------------------------------------------
@@ -705,29 +704,29 @@ unsigned DX8FVFCategoryContainer::Define_FVF(MeshModelClass* mmc,bool enable_lig
 		return dynamic_fvf_type;
 	}
 
-	unsigned fvf=D3DFVF_XYZ;
+	unsigned fvf=VERTEX_FORMAT_XYZ;
 
 	int tex_coord_count=mmc->Get_UV_Array_Count();
 
 	if (mmc->Get_Color_Array(0,false)) {
-		fvf|=D3DFVF_DIFFUSE;
+		fvf|=VERTEX_FORMAT_DIFFUSE;
 	}
 	if (mmc->Get_Color_Array(1,false)) {
-		fvf|=D3DFVF_SPECULAR;
+		fvf|=VERTEX_FORMAT_SPECULAR;
 	}
 
 	switch (tex_coord_count) {
 	default:
 	case 0:
 		break;
-	case 1: fvf|=D3DFVF_TEX1; break;
-	case 2: fvf|=D3DFVF_TEX2; break;
-	case 3: fvf|=D3DFVF_TEX3; break;
-	case 4: fvf|=D3DFVF_TEX4; break;
-	case 5: fvf|=D3DFVF_TEX5; break;
-	case 6: fvf|=D3DFVF_TEX6; break;
-	case 7: fvf|=D3DFVF_TEX7; break;
-	case 8: fvf|=D3DFVF_TEX8; break;
+	case 1: fvf|=VERTEX_FORMAT_TEX1; break;
+	case 2: fvf|=VERTEX_FORMAT_TEX2; break;
+	case 3: fvf|=VERTEX_FORMAT_TEX3; break;
+	case 4: fvf|=VERTEX_FORMAT_TEX4; break;
+	case 5: fvf|=VERTEX_FORMAT_TEX5; break;
+	case 6: fvf|=VERTEX_FORMAT_TEX6; break;
+	case 7: fvf|=VERTEX_FORMAT_TEX7; break;
+	case 8: fvf|=VERTEX_FORMAT_TEX8; break;
 	}
 
 	if (!mmc->Needs_Vertex_Normals()) {
@@ -735,7 +734,7 @@ unsigned DX8FVFCategoryContainer::Define_FVF(MeshModelClass* mmc,bool enable_lig
 		return fvf;
 	}
 
-	fvf|=D3DFVF_NORMAL;	// Realtime-lit
+	fvf|=VERTEX_FORMAT_NORMAL;	// Realtime-lit
 	return fvf;
 }
 
@@ -1029,11 +1028,11 @@ void DX8RigidFVFCategoryContainer::Add_Mesh(MeshModelClass* mmc_)
 	{
 		*(Vector3*)(vb+fi.Get_Location_Offset())=locs[i];
 
-		if ((FVF&D3DFVF_NORMAL)==D3DFVF_NORMAL && norms) {
+		if ((FVF&VERTEX_FORMAT_NORMAL)==VERTEX_FORMAT_NORMAL && norms) {
 			*(Vector3*)(vb+fi.Get_Normal_Offset())=norms[i];
 		}
 
-		if ((FVF&D3DFVF_DIFFUSE)==D3DFVF_DIFFUSE) {
+		if ((FVF&VERTEX_FORMAT_DIFFUSE)==VERTEX_FORMAT_DIFFUSE) {
 			if (diffuse) {
 				*(unsigned int*)(vb+fi.Get_Diffuse_Offset())=diffuse[i];
 			} else {
@@ -1041,7 +1040,7 @@ void DX8RigidFVFCategoryContainer::Add_Mesh(MeshModelClass* mmc_)
 			}
 		}
 
-		if ((FVF&D3DFVF_SPECULAR)==D3DFVF_SPECULAR) {
+		if ((FVF&VERTEX_FORMAT_SPECULAR)==VERTEX_FORMAT_SPECULAR) {
 			if (specular) {
 				*(unsigned int*)(vb+fi.Get_Specular_Offset())=specular[i];
 			} else {
@@ -1057,28 +1056,28 @@ void DX8RigidFVFCategoryContainer::Add_Mesh(MeshModelClass* mmc_)
 	** Append the UV coordinates to the vertex buffer
 	*/
 	int uvcount = 0;
-	if ((FVF&D3DFVF_TEX1) == D3DFVF_TEX1) {
+	if ((FVF&VERTEX_FORMAT_TEX1) == VERTEX_FORMAT_TEX1) {
 		uvcount = 1;
 	}
-	if ((FVF&D3DFVF_TEX2) == D3DFVF_TEX2) {
+	if ((FVF&VERTEX_FORMAT_TEX2) == VERTEX_FORMAT_TEX2) {
 		uvcount = 2;
 	}
-	if ((FVF&D3DFVF_TEX3) == D3DFVF_TEX3) {
+	if ((FVF&VERTEX_FORMAT_TEX3) == VERTEX_FORMAT_TEX3) {
 		uvcount = 3;
 	}
-	if ((FVF&D3DFVF_TEX4) == D3DFVF_TEX4) {
+	if ((FVF&VERTEX_FORMAT_TEX4) == VERTEX_FORMAT_TEX4) {
 		uvcount = 4;
 	}
-	if ((FVF&D3DFVF_TEX5) == D3DFVF_TEX5) {
+	if ((FVF&VERTEX_FORMAT_TEX5) == VERTEX_FORMAT_TEX5) {
 		uvcount = 5;
 	}
-	if ((FVF&D3DFVF_TEX6) == D3DFVF_TEX6) {
+	if ((FVF&VERTEX_FORMAT_TEX6) == VERTEX_FORMAT_TEX6) {
 		uvcount = 6;
 	}
-	if ((FVF&D3DFVF_TEX7) == D3DFVF_TEX7) {
+	if ((FVF&VERTEX_FORMAT_TEX7) == VERTEX_FORMAT_TEX7) {
 		uvcount = 7;
 	}
-	if ((FVF&D3DFVF_TEX8) == D3DFVF_TEX8) {
+	if ((FVF&VERTEX_FORMAT_TEX8) == VERTEX_FORMAT_TEX8) {
 		uvcount = 8;
 	}
 
@@ -1862,7 +1861,7 @@ void DX8TextureCategoryClass::Render()
 
 //--------------------------------------------------------------------
 		if (mesh->Get_ObjectScale() != 1.0f)
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, TRUE);
+			Renderer::Set_Normalize_Normals_Enable(true);
 //--------------------------------------------------------------------
 		/*
 		** Render mesh using either sorting or immediate pipeline
@@ -1931,7 +1930,7 @@ void DX8TextureCategoryClass::Render()
 		}
 //--------------------------------------------------------------------
 		if (mesh->Get_ObjectScale() != 1.0f)
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
+			Renderer::Set_Normalize_Normals_Enable(false);
 //--------------------------------------------------------------------
 
 
@@ -2222,7 +2221,7 @@ void DX8MeshRendererClass::Render_Decal_Meshes()
 	DecalMeshClass * decal_mesh = visible_decal_meshes;
 	if (!decal_mesh) return;
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,8);
+	Renderer::Set_Z_Bias(8);
 
 	while (decal_mesh != nullptr) {
 		decal_mesh->Render();
@@ -2230,7 +2229,7 @@ void DX8MeshRendererClass::Render_Decal_Meshes()
 	}
 	visible_decal_meshes = nullptr;
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
+	Renderer::Set_Z_Bias(0);
 }
 
 // ----------------------------------------------------------------------------

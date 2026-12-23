@@ -38,9 +38,8 @@
 #include "texture.h"
 #include "vertmaterial.h"
 #include "WWLib/realcrc.h"
-#include	"dx8wrapper.h"
-#include	"Renderer.h"
-#include "dx8caps.h"
+#include "Renderer.h"
+#include "colorconvert.h"
 
 
 /**************************************************************************************************

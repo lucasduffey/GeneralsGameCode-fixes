@@ -41,17 +41,11 @@
 #include "WW3D2/meshbuild.h"
 #include "WW3D2/w3derr.h"
 #include "mapper.h"
+#include "Renderer.h"
 #include "WWLib/wwstring.h"
 
 class ChunkLoadClass;
 class ChunkSaveClass;
-
-#define DYN_MAT8
-#ifdef DYN_MAT8
-class DynD3DMATERIAL8;
-#else
-struct _D3DMATERIAL8;
-#endif
 
 /**
 ** VertexMaterialClass
@@ -232,13 +226,7 @@ public:
 	void Make_Unique();
 
 private:
-	// We're using the pointer instead of the actual structure
-	// so we don't have to include the d3d header - HY
-#ifdef DYN_MAT8
-	DynD3DMATERIAL8 *			MaterialDyn;
-#else
-	_D3DMATERIAL8 *				MaterialOld;
-#endif
+	RenderMaterialState		Material;
 	unsigned int					Flags;
 	unsigned int					AmbientColorSource;
 	unsigned int					EmissiveColorSource;

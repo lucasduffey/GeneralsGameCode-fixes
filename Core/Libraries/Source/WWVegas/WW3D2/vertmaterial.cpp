@@ -40,7 +40,7 @@
 #include "w3derr.h"
 #include "WWLib/INI.h"
 #include "WWLib/XSTRAW.h"
-#include "dx8wrapper.h"
+#include "ww3d.h"
 #include "Renderer.h"
 
 
@@ -48,60 +48,14 @@ static unsigned int unique=1;
 
 VertexMaterialClass* VertexMaterialClass::Presets[VertexMaterialClass::PRESET_COUNT];
 
-#ifdef DYN_MAT8
-class DynD3DMATERIAL8
-{
-	W3DMPO_CODE(DynD3DMATERIAL8)
-public:
-	D3DMATERIAL8 Mat;
-};
-#define Material				(&MaterialDyn->Mat)
-#define SRCMATPTR(src)	(&(src)->MaterialDyn->Mat)
-#else
-#define Material				(MaterialOld)
-#define SRCMATPTR(src)	((src)->MaterialOld)
-#endif
-
-static RenderMaterialState Make_Render_Material_State(const D3DMATERIAL8 & mat)
-{
-	RenderMaterialState state;
-	memcpy(state.diffuse, &mat.Diffuse, sizeof(state.diffuse));
-	memcpy(state.ambient, &mat.Ambient, sizeof(state.ambient));
-	memcpy(state.specular, &mat.Specular, sizeof(state.specular));
-	memcpy(state.emissive, &mat.Emissive, sizeof(state.emissive));
-	state.power = mat.Power;
-	return state;
-}
-
-static RenderMaterialColorSource To_Render_Color_Source(unsigned int source)
-{
-	switch (source)
-	{
-	case D3DMCS_MATERIAL:
-		return RenderMaterialColorSource_Material;
-	case D3DMCS_COLOR1:
-		return RenderMaterialColorSource_Color1;
-	case D3DMCS_COLOR2:
-		return RenderMaterialColorSource_Color2;
-	default:
-		WWASSERT(0);
-		return RenderMaterialColorSource_Material;
-	}
-}
-
 /*
 ** VertexMaterialClass Implementation
 */
 VertexMaterialClass::VertexMaterialClass():
-#ifdef DYN_MAT8
-	MaterialDyn(nullptr),
-#else
-	MaterialOld(nullptr),
-#endif
 	Flags(0),
-	AmbientColorSource(D3DMCS_MATERIAL),
-	EmissiveColorSource(D3DMCS_MATERIAL),
-	DiffuseColorSource(D3DMCS_MATERIAL),
+	AmbientColorSource(RenderMaterialColorSource_Material),
+	EmissiveColorSource(RenderMaterialColorSource_Material),
+	DiffuseColorSource(RenderMaterialColorSource_Material),
 	UseLighting(false),
 	UniqueID(0),
 	CRCDirty(true)
@@ -114,12 +68,7 @@ VertexMaterialClass::VertexMaterialClass():
 		UVSource[i] = i;
 	}
 
-#ifdef DYN_MAT8
-	MaterialDyn=W3DNEW DynD3DMATERIAL8;
-#else
-	MaterialOld=W3DNEW D3DMATERIAL8;
-#endif
-	memset(Material,0,sizeof(D3DMATERIAL8));
+	memset(&Material,0,sizeof(Material));
 	Set_Ambient(1.0f,1.0f,1.0f);
 	Set_Diffuse(1.0f,1.0f,1.0f);
 
@@ -127,11 +76,7 @@ VertexMaterialClass::VertexMaterialClass():
 }
 
 VertexMaterialClass::VertexMaterialClass(const VertexMaterialClass & src) :
-#ifdef DYN_MAT8
-	MaterialDyn(nullptr),
-#else
-	MaterialOld(nullptr),
-#endif
+	Material(src.Material),
 	Flags(src.Flags),
 	AmbientColorSource(src.AmbientColorSource),
 	EmissiveColorSource(src.EmissiveColorSource),
@@ -154,13 +99,6 @@ VertexMaterialClass::VertexMaterialClass(const VertexMaterialClass & src) :
 
 		UVSource[i] = src.UVSource[i];
 	}
-
-#ifdef DYN_MAT8
-	MaterialDyn=W3DNEW DynD3DMATERIAL8;
-#else
-	MaterialOld=W3DNEW D3DMATERIAL8;
-#endif
-	memcpy(Material, SRCMATPTR(&src), sizeof(D3DMATERIAL8));
 }
 
 void VertexMaterialClass::Make_Unique()
@@ -182,12 +120,6 @@ VertexMaterialClass::~VertexMaterialClass()
 			Mapper[i]=nullptr;
 		}
 	}
-
-#ifdef DYN_MAT8
-	delete MaterialDyn;
-#else
-	delete MaterialOld;
-#endif
 }
 
 VertexMaterialClass & VertexMaterialClass::operator = (const VertexMaterialClass &src)
@@ -218,7 +150,7 @@ VertexMaterialClass & VertexMaterialClass::operator = (const VertexMaterialClass
 			UVSource[stage] = src.UVSource[stage];
 		}
 
-		*Material = *SRCMATPTR(&src);
+		Material = src.Material;
 	}
 	return *this;
 }
@@ -230,7 +162,7 @@ unsigned long VertexMaterialClass::Compute_CRC() const
 // don't include the name when determining whether two vertex materials match
 //	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(Name.Peek_Buffer()),sizeof(char)*strlen(Name),crc);
 
-	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(Material),sizeof(D3DMATERIAL8),crc);
+	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(&Material),sizeof(Material),crc);
 	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(&Flags),sizeof(Flags),crc);
 	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(&DiffuseColorSource),sizeof(DiffuseColorSource),crc);
 	crc = CRC_Memory(reinterpret_cast<const unsigned char *>(&AmbientColorSource),sizeof(AmbientColorSource),crc);
@@ -253,23 +185,23 @@ unsigned long VertexMaterialClass::Compute_CRC() const
 void VertexMaterialClass::Get_Ambient(Vector3 * set) const
 {
 	assert(set);
-	*set=Vector3(Material->Ambient.r,Material->Ambient.g,Material->Ambient.b);
+	*set=Vector3(Material.ambient[0],Material.ambient[1],Material.ambient[2]);
 }
 
 void VertexMaterialClass::Set_Ambient(const Vector3 & color)
 {
 	CRCDirty=true;
-	Material->Ambient.r=color.X;
-	Material->Ambient.g=color.Y;
-	Material->Ambient.b=color.Z;
+	Material.ambient[0]=color.X;
+	Material.ambient[1]=color.Y;
+	Material.ambient[2]=color.Z;
 }
 
 void VertexMaterialClass::Set_Ambient(float r,float g,float b)
 {
 	CRCDirty=true;
-	Material->Ambient.r=r;
-	Material->Ambient.g=g;
-	Material->Ambient.b=b;
+	Material.ambient[0]=r;
+	Material.ambient[1]=g;
+	Material.ambient[2]=b;
 }
 
 // Diffuse Get and Sets
@@ -277,23 +209,23 @@ void VertexMaterialClass::Set_Ambient(float r,float g,float b)
 void VertexMaterialClass::Get_Diffuse(Vector3 * set) const
 {
 	assert(set);
-	*set=Vector3(Material->Diffuse.r,Material->Diffuse.g,Material->Diffuse.b);
+	*set=Vector3(Material.diffuse[0],Material.diffuse[1],Material.diffuse[2]);
 }
 
 void VertexMaterialClass::Set_Diffuse(const Vector3 & color)
 {
 	CRCDirty=true;
-	Material->Diffuse.r=color.X;
-	Material->Diffuse.g=color.Y;
-	Material->Diffuse.b=color.Z;
+	Material.diffuse[0]=color.X;
+	Material.diffuse[1]=color.Y;
+	Material.diffuse[2]=color.Z;
 }
 
 void VertexMaterialClass::Set_Diffuse(float r,float g,float b)
 {
 	CRCDirty=true;
-	Material->Diffuse.r=r;
-	Material->Diffuse.g=g;
-	Material->Diffuse.b=b;
+	Material.diffuse[0]=r;
+	Material.diffuse[1]=g;
+	Material.diffuse[2]=b;
 }
 
 // Specular Get and Sets
@@ -301,23 +233,23 @@ void VertexMaterialClass::Set_Diffuse(float r,float g,float b)
 void VertexMaterialClass::Get_Specular(Vector3 * set) const
 {
 	assert(set);
-	*set=Vector3(Material->Specular.r,Material->Specular.g,Material->Specular.b);
+	*set=Vector3(Material.specular[0],Material.specular[1],Material.specular[2]);
 }
 
 void VertexMaterialClass::Set_Specular(const Vector3 & color)
 {
 	CRCDirty=true;
-	Material->Specular.r=color.X;
-	Material->Specular.g=color.Y;
-	Material->Specular.b=color.Z;
+	Material.specular[0]=color.X;
+	Material.specular[1]=color.Y;
+	Material.specular[2]=color.Z;
 }
 
 void VertexMaterialClass::Set_Specular(float r,float g,float b)
 {
 	CRCDirty=true;
-	Material->Specular.r=r;
-	Material->Specular.g=g;
-	Material->Specular.b=b;
+	Material.specular[0]=r;
+	Material.specular[1]=g;
+	Material.specular[2]=b;
 }
 
 // Emissive Get and Sets
@@ -325,46 +257,46 @@ void VertexMaterialClass::Set_Specular(float r,float g,float b)
 void VertexMaterialClass::Get_Emissive(Vector3 * set) const
 {
 	assert(set);
-	*set=Vector3(Material->Emissive.r,Material->Emissive.g,Material->Emissive.b);
+	*set=Vector3(Material.emissive[0],Material.emissive[1],Material.emissive[2]);
 }
 
 void VertexMaterialClass::Set_Emissive(const Vector3 & color)
 {
 	CRCDirty=true;
-	Material->Emissive.r=color.X;
-	Material->Emissive.g=color.Y;
-	Material->Emissive.b=color.Z;
+	Material.emissive[0]=color.X;
+	Material.emissive[1]=color.Y;
+	Material.emissive[2]=color.Z;
 }
 
 void VertexMaterialClass::Set_Emissive(float r,float g,float b)
 {
 	CRCDirty=true;
-	Material->Emissive.r=r;
-	Material->Emissive.g=g;
-	Material->Emissive.b=b;
+	Material.emissive[0]=r;
+	Material.emissive[1]=g;
+	Material.emissive[2]=b;
 }
 
 
 float	VertexMaterialClass::Get_Shininess() const
 {
-	return Material->Power;
+	return Material.power;
 }
 
 void	VertexMaterialClass::Set_Shininess(float shin)
 {
 	CRCDirty=true;
-	Material->Power=shin;
+	Material.power=shin;
 }
 
 float	VertexMaterialClass::Get_Opacity() const
 {
-	return Material->Diffuse.a;
+	return Material.diffuse[3];
 }
 
 void	VertexMaterialClass::Set_Opacity(float o)
 {
 	CRCDirty=true;
-	Material->Diffuse.a=o;
+	Material.diffuse[3]=o;
 }
 
 void	VertexMaterialClass::Set_Ambient_Color_Source(ColorSourceType src)
@@ -372,9 +304,9 @@ void	VertexMaterialClass::Set_Ambient_Color_Source(ColorSourceType src)
 	CRCDirty=true;
 	switch (src)
 	{
-	case	COLOR1:		AmbientColorSource = D3DMCS_COLOR1; break;
-	case	COLOR2:		AmbientColorSource = D3DMCS_COLOR2; break;
-	default:				AmbientColorSource = D3DMCS_MATERIAL; break;
+	case	COLOR1:		AmbientColorSource = RenderMaterialColorSource_Color1; break;
+	case	COLOR2:		AmbientColorSource = RenderMaterialColorSource_Color2; break;
+	default:				AmbientColorSource = RenderMaterialColorSource_Material; break;
 	}
 }
 
@@ -383,9 +315,9 @@ void	VertexMaterialClass::Set_Emissive_Color_Source(ColorSourceType src)
 	CRCDirty=true;
 	switch (src)
 	{
-	case	COLOR1:		EmissiveColorSource = D3DMCS_COLOR1; break;
-	case	COLOR2:		EmissiveColorSource = D3DMCS_COLOR2; break;
-	default:				EmissiveColorSource = D3DMCS_MATERIAL; break;
+	case	COLOR1:		EmissiveColorSource = RenderMaterialColorSource_Color1; break;
+	case	COLOR2:		EmissiveColorSource = RenderMaterialColorSource_Color2; break;
+	default:				EmissiveColorSource = RenderMaterialColorSource_Material; break;
 	}
 }
 
@@ -394,9 +326,9 @@ void	VertexMaterialClass::Set_Diffuse_Color_Source(ColorSourceType src)
 	CRCDirty=true;
 	switch (src)
 	{
-	case	COLOR1:		DiffuseColorSource = D3DMCS_COLOR1; break;
-	case	COLOR2:		DiffuseColorSource = D3DMCS_COLOR2; break;
-	default:				DiffuseColorSource = D3DMCS_MATERIAL; break;
+	case	COLOR1:		DiffuseColorSource = RenderMaterialColorSource_Color1; break;
+	case	COLOR2:		DiffuseColorSource = RenderMaterialColorSource_Color2; break;
+	default:				DiffuseColorSource = RenderMaterialColorSource_Material; break;
 	}
 }
 
@@ -405,8 +337,8 @@ VertexMaterialClass::Get_Ambient_Color_Source()
 {
 	switch(AmbientColorSource)
 	{
-	case D3DMCS_COLOR1:	return COLOR1;
-	case D3DMCS_COLOR2:	return COLOR2;
+	case RenderMaterialColorSource_Color1:	return COLOR1;
+	case RenderMaterialColorSource_Color2:	return COLOR2;
 	default:					return MATERIAL;
 	}
 }
@@ -416,8 +348,8 @@ VertexMaterialClass::Get_Emissive_Color_Source()
 {
 	switch(EmissiveColorSource)
 	{
-	case D3DMCS_COLOR1:	return COLOR1;
-	case D3DMCS_COLOR2:	return COLOR2;
+	case RenderMaterialColorSource_Color1:	return COLOR1;
+	case RenderMaterialColorSource_Color2:	return COLOR2;
 	default:					return MATERIAL;
 	}
 }
@@ -427,8 +359,8 @@ VertexMaterialClass::Get_Diffuse_Color_Source()
 {
 	switch(DiffuseColorSource)
 	{
-	case D3DMCS_COLOR1:	return COLOR1;
-	case D3DMCS_COLOR2:	return COLOR2;
+	case RenderMaterialColorSource_Color1:	return COLOR1;
+	case RenderMaterialColorSource_Color2:	return COLOR2;
 	default:					return MATERIAL;
 	}
 }
@@ -971,15 +903,15 @@ void VertexMaterialClass::Apply() const
 {
 	int i;
 
-	Renderer::Apply_Material_State(Make_Render_Material_State(*Material));
+	Renderer::Apply_Material_State(Material);
 
 	if (WW3D::Is_Coloring_Enabled())
 		Renderer::Set_Lighting_Enable(false);
 	else
 		Renderer::Set_Lighting_Enable(UseLighting);
-	Renderer::Set_Material_Color_Source(To_Render_Color_Source(AmbientColorSource),
-		To_Render_Color_Source(DiffuseColorSource),
-		To_Render_Color_Source(EmissiveColorSource));
+	Renderer::Set_Material_Color_Source(static_cast<RenderMaterialColorSource>(AmbientColorSource),
+		static_cast<RenderMaterialColorSource>(DiffuseColorSource),
+		static_cast<RenderMaterialColorSource>(EmissiveColorSource));
 
 	// set to default values if no mappers
 	for (i=0; i<MeshBuilderClass::MAX_STAGES; i++) {
@@ -995,7 +927,7 @@ void VertexMaterialClass::Apply() const
 void VertexMaterialClass::Apply_Null()
 {
 	int i;
-	static D3DMATERIAL8 default_settings =
+	static const RenderMaterialState default_settings =
 	{
 		{ 1.0f, 1.0f, 1.0f, 1.0f },	// diffuse
 		{ 1.0f, 1.0f, 1.0f, 1.0f },	// ambient
@@ -1005,7 +937,7 @@ void VertexMaterialClass::Apply_Null()
 	};
 
 	Renderer::Set_Lighting_Enable(false);
-	Renderer::Apply_Material_State(Make_Render_Material_State(default_settings));
+	Renderer::Apply_Material_State(default_settings);
 
 	Renderer::Set_Material_Color_Source(RenderMaterialColorSource_Material,
 		RenderMaterialColorSource_Material,
