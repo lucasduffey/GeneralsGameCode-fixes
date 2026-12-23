@@ -40,6 +40,7 @@
 #include "Common/OptionPreferences.h"
 #include "Common/version.h"
 #include "Common/GameLOD.h"
+#include "Common/SystemProcess.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ExtendedMessageBox.h"
 #include "GameClient/MessageBox.h"
@@ -535,7 +536,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	instData.init();
 	BitSet( instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK );
 	instData.m_textLabelString = "Debug: Compress/Decompress Maps";
-	instData.setTooltipText(L"Only Used in Debug and Internal!");
+	instData.setTooltipText(UNITEXT("Only Used in Debug and Internal!"));
 	buttonCompressTest = TheWindowManager->gogoGadgetPushButton( parentMainMenu,
 																									 WIN_STATUS_ENABLED | WIN_STATUS_IMAGE,
 																									 25, 175,
@@ -547,7 +548,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	BitSet( instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK );
 	instData.m_textLabelString = "Debug: Load Map";
 
-	instData.setTooltipText(L"Only Used in Debug and Internal!");
+	instData.setTooltipText(UNITEXT("Only Used in Debug and Internal!"));
 	buttonCampaign = TheWindowManager->gogoGadgetPushButton( parentMainMenu,
 																									 WIN_STATUS_ENABLED,
 																									 25, 54,
@@ -738,7 +739,7 @@ void DoResolutionDialog()
 
 	UnicodeString resTimerString = TheGameText->fetch("GUI:Resolution");
 
-	resolutionNew.format(L": %dx%d\n", newDispSettings.xRes , newDispSettings.yRes);
+	resolutionNew.format(UNITEXT(": %dx%d\n"), newDispSettings.xRes , newDispSettings.yRes);
 
 	resTimerString.concat(resolutionNew);
 
@@ -1456,10 +1457,10 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			else if( controlID == worldBuilderID )
 			{
 #if defined RTS_DEBUG
-				if(_spawnl(_P_NOWAIT,"WorldBuilderD.exe","WorldBuilderD.exe", nullptr) < 0)
+				if(!SystemProcess::startProgram("WorldBuilderD.exe"))
 					MessageBoxOk(TheGameText->fetch("GUI:WorldBuilder"), TheGameText->fetch("GUI:WorldBuilderLoadFailed"),nullptr);
 #else
-				if(_spawnl(_P_NOWAIT,"WorldBuilder.exe","WorldBuilder.exe", nullptr) < 0)
+				if(!SystemProcess::startProgram("WorldBuilder.exe"))
 					MessageBoxOk(TheGameText->fetch("GUI:WorldBuilder"), TheGameText->fetch("GUI:WorldBuilderLoadFailed"),nullptr);
 #endif
 			}

@@ -1362,7 +1362,7 @@ void Mouse::setCursor( MouseCursor cursor )
 										 &(cursorInfo->cursorTextColor),
 										 &(cursorInfo->cursorTextDropColor) );
 		else
-			setMouseText( L"", nullptr, nullptr );
+			setMouseText( UNITEXT(""), nullptr, nullptr );
 
 	}
 

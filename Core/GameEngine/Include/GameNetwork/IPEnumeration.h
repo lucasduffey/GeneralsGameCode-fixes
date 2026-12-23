@@ -70,6 +70,7 @@ public:
 	AsciiString getMachineName();			///< Return the Network Neighborhood machine name
 
 protected:
+	Bool addHostIPs();		///< Add the addresses of this machine. Returns false when they cannot be found.
 	void addNewIP( UnsignedByte a, UnsignedByte b, UnsignedByte c, UnsignedByte d );
 
 	EnumeratedIP *m_IPlist;

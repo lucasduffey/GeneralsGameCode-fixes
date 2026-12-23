@@ -48,6 +48,7 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/Display.h"
 #include "GameClient/MessageBox.h"
+#include "GameClient/SystemDesktop.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/PeerThread.h"
@@ -557,7 +558,7 @@ static void populateBattleHonors(const PSPlayerStats& stats, Int battleHonors, I
 	row = 3;
 
 	UnicodeString uStr;
-	uStr.format(L"%10d", stats.maxWinsInARow);
+	uStr.format(UNITEXT("%10d"), stats.maxWinsInARow);
 	if(BitIsSet(battleHonors, BATTLE_HONOR_STREAK_25))
 	{
 		InsertBattleHonor(list, TheMappedImageCollection->findImageByName("HonorStreak_G"), TRUE,
@@ -799,32 +800,32 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 	win = findWindow(nullptr, parentWindowName, "StaticTextGamesPlayedValue");
 	if(win)
 	{
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextWinsValue");
 	if(win)
 	{
-		uStr.format(L"%d", numWins);
+		uStr.format(UNITEXT("%d"), numWins);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextLossesValue");
 	if(win)
 	{
-		uStr.format(L"%d", numLosses);
+		uStr.format(UNITEXT("%d"), numLosses);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextDisconnectsValue");
 	if(win)
 	{
-		uStr.format(L"%d", numDiscons);
+		uStr.format(UNITEXT("%d"), numDiscons);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
 	win = findWindow(nullptr, parentWindowName, "StaticTextBestStreakValue");
 	if (win)
 	{
-		uStr.format(L"%d", stats.maxWinsInARow);
+		uStr.format(UNITEXT("%d"), stats.maxWinsInARow);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
@@ -844,7 +845,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 	if(win)
 	{
 		Int streak = std::max(stats.winsInARow, stats.lossesInARow);
-		uStr.format(L"%d", streak);
+		uStr.format(UNITEXT("%d"), streak);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
@@ -888,7 +889,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextTotalDeathsValue");
@@ -899,7 +900,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextTotalBuiltValue");
@@ -910,7 +911,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsKilledValue");
@@ -921,7 +922,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsLostValue");
@@ -932,7 +933,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 	win = findWindow(nullptr, parentWindowName, "StaticTextBuildingsBuiltValue");
@@ -943,7 +944,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 		{
 			numGames += it->second;
 		}
-		uStr.format(L"%d", numGames);
+		uStr.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(win, uStr);
 	}
 
@@ -1206,18 +1207,13 @@ void GameSpyPlayerInfoOverlayInit( WindowLayout *layout, void *userData )
 	GadgetCheckBoxSetChecked(checkBoxAsianFont,!pref.getDisallowAsianText());
 	GadgetCheckBoxSetChecked(checkBoxNonAsianFont,!pref.getDisallowNonAsianText());
 
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
-	if (GetVersionEx(&osvi))
+	//check if we're running Win9x variant since they may need different fonts
+	if (SystemDesktop::isLimitedToSystemLanguageText())
 	{
-		//check if we're running Win9x variant since they may need different fonts
-		if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS)
-		{
-			if (checkBoxAsianFont)
-				checkBoxAsianFont->winEnable(FALSE);
-			if (checkBoxNonAsianFont)
-				checkBoxNonAsianFont->winEnable(FALSE);
-		}
+		if (checkBoxAsianFont)
+			checkBoxAsianFont->winEnable(FALSE);
+		if (checkBoxNonAsianFont)
+			checkBoxNonAsianFont->winEnable(FALSE);
 	}
 
 	//TheWindowManager->winSetModal(parent);

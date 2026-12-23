@@ -1214,24 +1214,24 @@ void W3DDisplay::gatherDebugStats()
 		Int LOD = TheGlobalData->m_terrainLOD;
 		//unibuffer.format( L"FPS: %.2f, %.2fms mapLOD=%d [cumu FPS=%.2f] draws: %.2f sort: %.2f", fps, ms, LOD, cumuFPS, drawsPerFrame,sortPolysPerFrame);
 		if (TheGlobalData->m_useFpsLimit)
-				unibuffer.format( L"%.2f/%d FPS, ", fps, TheFramePacer->getFramesPerSecondLimit());
+				unibuffer.format( UNITEXT("%.2f/%d FPS, "), fps, TheFramePacer->getFramesPerSecondLimit());
 		else
-				unibuffer.format( L"%.2f FPS, ", fps);
+				unibuffer.format( UNITEXT("%.2f FPS, "), fps);
 
-		unibuffer2.format( L"%.2fms [cumuFPS=%.2f] draws: %d skins: %d sortP: %d skinP: %d LOD %d", ms, cumuFPS, (Int)drawsPerFrame,(Int)skinDrawsPerFrame,(Int)sortPolysPerFrame, (Int)skinPolysPerFrame, LOD);
+		unibuffer2.format( UNITEXT("%.2fms [cumuFPS=%.2f] draws: %d skins: %d sortP: %d skinP: %d LOD %d"), ms, cumuFPS, (Int)drawsPerFrame,(Int)skinDrawsPerFrame,(Int)sortPolysPerFrame, (Int)skinPolysPerFrame, LOD);
 		unibuffer.concat(unibuffer2);
 #else
 		//Int LOD = TheGlobalData->m_terrainLOD;
 		//unibuffer.format( L"FPS: %.2f, %.2fms mapLOD=%d draws: %.2f sort %.2f", fps, ms, LOD, drawsPerFrame,sortPolysPerFrame);
-		unibuffer.format( L"FPS: %.2f, %.2fms draws: %.2f skins: %.2f sort %.2f", fps, ms, drawsPerFrame,skinDrawsPerFrame,sortPolysPerFrame);
+		unibuffer.format( UNITEXT("FPS: %.2f, %.2fms draws: %.2f skins: %.2f sort %.2f"), fps, ms, drawsPerFrame,skinDrawsPerFrame,sortPolysPerFrame);
 		if (TheGlobalData->m_useFpsLimit)
 		{
-			unibuffer2.format(L", FPSLock %d",TheGlobalData->m_framesPerSecondLimit);
+			unibuffer2.format(UNITEXT(", FPSLock %d"),TheGlobalData->m_framesPerSecondLimit);
 			unibuffer.concat(unibuffer2);
 		}
 #endif
 
-		fpsString.format( L"FPS: %.2f", fps);
+		fpsString.format( UNITEXT("FPS: %.2f"), fps);
 		m_benchmarkDisplayString->setText( fpsString );
 
 		Int polyPerFrame = Debug_Statistics::Get_DX8_Polygons();
@@ -1330,10 +1330,10 @@ void W3DDisplay::gatherDebugStats()
 			objectMS = 0.0f;
 		}
 		if (statMode != disabled) {
-			unibuffer.format(L"FPS: %.2f, %.2fms - Collecting extended stats.", fps, ms);
+			unibuffer.format(UNITEXT("FPS: %.2f, %.2fms - Collecting extended stats."), fps, ms);
 		} else if (extendedStats>0) {
 			extendedStats--;
-			unibuffer.format( L"FPS: %.2f, %.2fms - OH %.2fms, Console %.2fms, 3D OH %.2fms, Terrain %.2fms, Obs %.2fms, CPU %.2fms",
+			unibuffer.format( UNITEXT("FPS: %.2f, %.2fms - OH %.2fms, Console %.2fms, 3D OH %.2fms, Terrain %.2fms, Obs %.2fms, CPU %.2fms"),
 				fps, ms, gameOverheadMS, consoleMS, threeDOverheadMS, terrainMS, objectMS, overlapMS);
 			if (extendedStats==SHOW_STATS_TIME-2) {
 				char bufferA[ 256 ];
@@ -1373,32 +1373,32 @@ void W3DDisplay::gatherDebugStats()
 			}
 		}
 		if (debugD3D) {
-			unibuffer.concat(L", DEBUG D3D");
+			unibuffer.concat(UNITEXT(", DEBUG D3D"));
 		}
 #ifdef RTS_DEBUG
-		unibuffer.concat(L", DEBUG app");
+		unibuffer.concat(UNITEXT(", DEBUG app"));
 #endif
 
 		m_displayStrings[FPS]->setText( unibuffer );
 
 		// Actual GameLogic frame number
-		unibuffer.format(L"Frame: %d", TheGameLogic->getFrame());
+		unibuffer.format(UNITEXT("Frame: %d"), TheGameLogic->getFrame());
 		m_displayStrings[Frame]->setText( unibuffer );
 
 		// polygons this frame
-		unibuffer.format( L"Polygons: per frame %d, per second %d", polyPerFrame,
+		unibuffer.format( UNITEXT("Polygons: per frame %d, per second %d"), polyPerFrame,
 				(Int)(polyPerFrame*fps));
 		m_displayStrings[Polygons]->setText( unibuffer );
 
 		// vertices this frame
-		unibuffer.format( L"Vertices: %d", Debug_Statistics::Get_DX8_Vertices() );
+		unibuffer.format( UNITEXT("Vertices: %d"), Debug_Statistics::Get_DX8_Vertices() );
 		m_displayStrings[Vertices]->setText( unibuffer );
 
 		//
 		// I'm adjusting the texture memory usage counter by subtracting
 		// out the terrain alpha texture (since it's really == terrain texture).
 		//
-		unibuffer.format( L"Video RAM: %d", Debug_Statistics::Get_Record_Texture_Size() - 1376256 );
+		unibuffer.format( UNITEXT("Video RAM: %d"), Debug_Statistics::Get_Record_Texture_Size() - 1376256 );
 		m_displayStrings[VideoRam]->setText( unibuffer );
 
 		s_lastUpdateTime64 = time64;
@@ -1408,7 +1408,7 @@ void W3DDisplay::gatherDebugStats()
 		s_sortedPolysSinceLastUpdate = 0;
 
 		// terrain stats
-		unibuffer.format( L"3-Way Blends: %d/%d, Shoreline Blends: %d/%d", TheTerrainRenderObject->getNumExtraBlendTiles(TRUE),
+		unibuffer.format( UNITEXT("3-Way Blends: %d/%d, Shoreline Blends: %d/%d"), TheTerrainRenderObject->getNumExtraBlendTiles(TRUE),
 			TheTerrainRenderObject->getNumExtraBlendTiles(FALSE),
 			TheTerrainRenderObject->getNumShoreLineTiles(TRUE),
 			TheTerrainRenderObject->getNumShoreLineTiles(FALSE));
@@ -1425,8 +1425,8 @@ void W3DDisplay::gatherDebugStats()
 		Real actualHeightAboveGround = TheTacticalView->getCurrentHeightAboveGround();
 
 		unibuffer.format(
-			L"Camera zoom: %.3f, pitch: %.2f, FXpitch: %.2f, yaw: %.2f, pos: (%.2f, %.2f, %.2f), FOV: %.2f\n"
-			L"Height above ground: %.2f, Terrain height at camera pivot: %.2f",
+			UNITEXT("Camera zoom: %.3f, pitch: %.2f, FXpitch: %.2f, yaw: %.2f, pos: (%.2f, %.2f, %.2f), FOV: %.2f\n")
+			UNITEXT("Height above ground: %.2f, Terrain height at camera pivot: %.2f"),
 			zoom,
 			RAD_TO_DEGF(pitch),
 			RAD_TO_DEGF(FXPitch),
@@ -1438,60 +1438,60 @@ void W3DDisplay::gatherDebugStats()
 		m_displayStrings[DebugInfo]->setText( unibuffer );
 
 		// display the keyboard modifier and mouse states.
-		unibuffer.format( L"States: " );
+		unibuffer.format( UNITEXT("States: ") );
 		if( TheKeyboard->isShift() )
 		{
-			unibuffer.concat( L"Shift(" );
+			unibuffer.concat( UNITEXT("Shift(") );
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_LSHIFT )
 			{
-				unibuffer.concat( L"L" );
+				unibuffer.concat( UNITEXT("L") );
 			}
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_RSHIFT )
 			{
-				unibuffer.concat( L"R" );
+				unibuffer.concat( UNITEXT("R") );
 			}
-			unibuffer.concat( L") " );
+			unibuffer.concat( UNITEXT(") ") );
 		}
 		if( TheKeyboard->isCtrl() )
 		{
-			unibuffer.concat( L"Ctrl(" );
+			unibuffer.concat( UNITEXT("Ctrl(") );
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_LCONTROL )
 			{
-				unibuffer.concat( L"L" );
+				unibuffer.concat( UNITEXT("L") );
 			}
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_RCONTROL )
 			{
-				unibuffer.concat( L"R" );
+				unibuffer.concat( UNITEXT("R") );
 			}
-			unibuffer.concat( L") " );
+			unibuffer.concat( UNITEXT(") ") );
 		}
 		if( TheKeyboard->isAlt() )
 		{
-			unibuffer.concat( L"Alt(" );
+			unibuffer.concat( UNITEXT("Alt(") );
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_LALT )
 			{
-				unibuffer.concat( L"L" );
+				unibuffer.concat( UNITEXT("L") );
 			}
 			if( TheKeyboard->getModifierFlags() & KEY_STATE_RALT )
 			{
-				unibuffer.concat( L"R" );
+				unibuffer.concat( UNITEXT("R") );
 			}
-			unibuffer.concat( L") " );
+			unibuffer.concat( UNITEXT(") ") );
 		}
 
 		const MouseIO *mouseStatus = TheMouse->getMouseStatus();
 
 		if( mouseStatus->leftState )
 		{
-			unibuffer.concat( L"LMB " );
+			unibuffer.concat( UNITEXT("LMB ") );
 		}
 		if( mouseStatus->middleState )
 		{
-			unibuffer.concat( L"MMB " );
+			unibuffer.concat( UNITEXT("MMB ") );
 		}
 		if( mouseStatus->rightState )
 		{
-			unibuffer.concat( L"RMB " );
+			unibuffer.concat( UNITEXT("RMB ") );
 		}
 
 		Object *object = nullptr;
@@ -1504,12 +1504,12 @@ void W3DDisplay::gatherDebugStats()
 			object = draw->getObject();
 		if( object )
 		{
-			unibuffer2.format( L"Moused over object: %S (%d) ", object->getTemplate()->getName().str(), object->getID() );
+			unibuffer2.format( UNITEXT("Moused over object: %S (%d) "), object->getTemplate()->getName().str(), object->getID() );
 			unibuffer.concat( unibuffer2 );
 		}
 		else
 		{
-			unibuffer.concat( L"Moused over object: TERRAIN " );
+			unibuffer.concat( UNITEXT("Moused over object: TERRAIN ") );
 		}
 
 		m_displayStrings[ KEY_MOUSE_STATES ]->setText( unibuffer );
@@ -1519,12 +1519,12 @@ void W3DDisplay::gatherDebugStats()
 		Coord3D worldPos;
 		if( TheTacticalView->screenToTerrain(&mouseIO->pos, &worldPos) )
 		{
-			unibuffer.format( L"Mouse position: screen: (%d, %d), world: (%g, %g, %g)",
+			unibuffer.format( UNITEXT("Mouse position: screen: (%d, %d), world: (%g, %g, %g)"),
 				mouseIO->pos.x, mouseIO->pos.y, worldPos.x, worldPos.y, worldPos.z);
 		}
 		else
 		{
-			unibuffer.format( L"Mouse position: screen: (%d, %d), world: none",
+			unibuffer.format( UNITEXT("Mouse position: screen: (%d, %d), world: none"),
 				mouseIO->pos.x, mouseIO->pos.y);
 		}
 		m_displayStrings[MousePosition]->setText( unibuffer );
@@ -1532,11 +1532,11 @@ void W3DDisplay::gatherDebugStats()
 		//display the number of particles in the world and being displayed on screen
 		Int totalParticles = TheParticleSystemManager->getParticleCount();
 		Int onScreenParticleCount = TheParticleSystemManager->getOnScreenParticleCount();
-		unibuffer.format( L"Particles: %d in world, %d being displayed", totalParticles, onScreenParticleCount );
+		unibuffer.format( UNITEXT("Particles: %d in world, %d being displayed"), totalParticles, onScreenParticleCount );
 		m_displayStrings[Particles]->setText( unibuffer );
 
 		//display the terrain-conforming particle load
-		unibuffer.format( L"Terrain Particles: %d tris, %d draws",
+		unibuffer.format( UNITEXT("Terrain Particles: %d tris, %d draws"),
 			Debug_Statistics::Get_Terrain_Particle_Triangles(),
 			Debug_Statistics::Get_Terrain_Particle_Batches() );
 		m_displayStrings[TerrainParticles]->setText( unibuffer );
@@ -1545,22 +1545,22 @@ void W3DDisplay::gatherDebugStats()
 		UnsignedInt objCount = TheGameLogic->getObjectCount();
 		UnsignedInt objScreenCount = TheGameClient->getRenderedObjectCount();
 
-		unibuffer.format(L"Objects: %d in world, %d being displayed", objCount, objScreenCount );
+		unibuffer.format(UNITEXT("Objects: %d in world, %d being displayed"), objCount, objScreenCount );
 		m_displayStrings[Objects]->setText( unibuffer );
 
 		// Network incoming bandwidth stats
 		if (TheNetwork != nullptr) {
-			unibuffer.format(L"IN: %.2f bytes/sec, %.2f packets/sec",
+			unibuffer.format(UNITEXT("IN: %.2f bytes/sec, %.2f packets/sec"),
 				TheNetwork->getIncomingBytesPerSecond(), TheNetwork->getIncomingPacketsPerSecond());
 			m_displayStrings[NetIncoming]->setText( unibuffer );
 
 			// Network outgoing bandwidth stats
-			unibuffer.format(L"OUT: %.2f bytes/sec, %.2f packets/sec",
+			unibuffer.format(UNITEXT("OUT: %.2f bytes/sec, %.2f packets/sec"),
 				TheNetwork->getOutgoingBytesPerSecond(), TheNetwork->getOutgoingPacketsPerSecond());
 			m_displayStrings[NetOutgoing]->setText( unibuffer );
 
 			// Network performance stats
-			unibuffer.format(L"Run Ahead: %d, Net FPS: %d, Packet arrival cushion: %d",
+			unibuffer.format(UNITEXT("Run Ahead: %d, Net FPS: %d, Packet arrival cushion: %d"),
 				TheNetwork->getRunAhead(), TheNetwork->getFrameRate(), TheNetwork->getPacketArrivalCushion());
 			m_displayStrings[NetStats]->setText( unibuffer );
 
@@ -1569,7 +1569,7 @@ void W3DDisplay::gatherDebugStats()
 			Int numPlayers = TheNetwork->getNumPlayers();
 			for (Int i = 0; i < numPlayers; ++i) {
 				UnicodeString tempstr;
-				tempstr.format(L"%s: %d ", TheNetwork->getPlayerName(i).str(), TheNetwork->getSlotAverageFPS(i));
+				tempstr.format(UNITEXT("%s: %d "), TheNetwork->getPlayerName(i).str(), TheNetwork->getSlotAverageFPS(i));
 				unibuffer.concat(tempstr);
 			}
 			m_displayStrings[NetFPSAverages]->setText( unibuffer );
@@ -1589,7 +1589,7 @@ void W3DDisplay::gatherDebugStats()
 		}
 
 		// selected object info stats
-		unibuffer.format( L"Select Info: '%d' drawables selected", TheInGameUI->getSelectCount() );
+		unibuffer.format( UNITEXT("Select Info: '%d' drawables selected"), TheInGameUI->getSelectCount() );
 
 
 
@@ -1609,7 +1609,7 @@ void W3DDisplay::gatherDebugStats()
 			if( obj && obj->getName().isEmpty() == FALSE )
 				objectName = obj->getName();
 
-			unibuffer.format( L"Select Info: '%S'(%S) at (%.3f,%.3f,%.3f)",
+			unibuffer.format( UNITEXT("Select Info: '%S'(%S) at (%.3f,%.3f,%.3f)"),
 												draw->getTemplate()->getName().str(),
 												objectName.str(),
 												draw->getPosition()->x,
@@ -1623,7 +1623,7 @@ void W3DDisplay::gatherDebugStats()
 			const DrawableLocoInfo *locoInfo = draw->getLocoInfo();
 			if( locoInfo )
 			{
-				unibuffer2.format( L"\nPhysics Info -- Turn: %d, Pitch(accel): %.3f(%.3f), Roll(accel): %.3f(%.3f)",
+				unibuffer2.format( UNITEXT("\nPhysics Info -- Turn: %d, Pitch(accel): %.3f(%.3f), Roll(accel): %.3f(%.3f)"),
 													 turnType,
 													 locoInfo->m_accelerationPitch, locoInfo->m_accelerationPitchRate,
 													 locoInfo->m_accelerationRoll, locoInfo->m_accelerationRollRate );
@@ -1644,12 +1644,12 @@ void W3DDisplay::gatherDebugStats()
 			}
 			if (rcost.getDrawCallCount() > 0)
 			{
-				unibuffer2.format( L"\ndraw calls: %d(+%d) sort meshes: %d skins: %d  bones: %d",rcost.getDrawCallCount(),rcost.getShadowDrawCount(),rcost.getSortedMeshCount(),rcost.getSkinMeshCount(),rcost.getBoneCount());
+				unibuffer2.format( UNITEXT("\ndraw calls: %d(+%d) sort meshes: %d skins: %d  bones: %d"),rcost.getDrawCallCount(),rcost.getShadowDrawCount(),rcost.getSortedMeshCount(),rcost.getSkinMeshCount(),rcost.getBoneCount());
 				unibuffer.concat( unibuffer2 );
 			}
 #endif
 
-			unibuffer.concat( L"\nModelStates: " );
+			unibuffer.concat( UNITEXT("\nModelStates: ") );
 			ModelConditionFlags mcFlags = draw->getModelConditionFlags();
 			const int numEntriesPerLine = 4;
 			int lineCount = 0;
@@ -1658,13 +1658,13 @@ void W3DDisplay::gatherDebugStats()
 			{
 				if( mcFlags.test( i ) )
 				{
-					unibuffer2.format( L"%S ", ModelConditionFlags::getBitNames()[ i ] );
+					unibuffer2.format( UNITEXT("%S "), ModelConditionFlags::getBitNames()[ i ] );
 					unibuffer.concat( unibuffer2 );
 					lineCount++;
 					if( lineCount == numEntriesPerLine )
 					{
 						lineCount = 0;
-						unibuffer.concat( L"\n" );
+						unibuffer.concat( UNITEXT("\n") );
 					}
 				}
 			}
@@ -1967,7 +1967,7 @@ AGAIN:
     if ( TheGameLogic->getFrame() > 0 && (TheGameLogic->getFrame() % interval) == 0 )
     {
   	  TheStatDump.dumpStats( TRUE, TRUE );
-    	TheInGameUI->message( L"-stats is running, at interval: %d.", TheGlobalData->m_statsInterval );
+    	TheInGameUI->message( UNITEXT("-stats is running, at interval: %d."), TheGlobalData->m_statsInterval );
     }
   }
 #endif

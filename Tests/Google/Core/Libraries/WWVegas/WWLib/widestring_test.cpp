@@ -20,6 +20,8 @@
 
 #include "WWLib/INI.h"
 #include "WWLib/widestring.h"
+#include <limits.h>
+#include <time.h>
 
 TEST(WideString, ConvertsNarrowText)
 {
@@ -80,3 +82,88 @@ TEST(WideString, IniFileKeepsWideText)
 	ini.Get_Wide_String(wide, "Section", "Missing", UNITEXT("Default"));
 	EXPECT_TRUE(wide == UNITEXT("Default"));
 }
+
+TEST(WideString, FormatsNumbersAndText)
+{
+	WideStringClass wide;
+	EXPECT_EQ(wide.Format(UNITEXT("%d|%5d|%-5d|%05d|%2.2d|%u"), -7, 42, 42, 42, 3, 4000000000u), 34);
+	EXPECT_TRUE(wide == UNITEXT("-7|   42|42   |00042|03|4000000000"));
+
+	wide.Format(UNITEXT("%8.8X %02x %.2f %g %%"), 0xBEEFu, 10u, 2.5, 0.25);
+	EXPECT_TRUE(wide == UNITEXT("0000BEEF 0a 2.50 0.25 %"));
+
+	wide.Format(UNITEXT("[%ls] [%hs] [%6ls] [%-6hs] [%.2ls]"), UNITEXT("\u00FCber"), "narrow", UNITEXT("abc"), "abc", UNITEXT("abc"));
+	EXPECT_TRUE(wide == UNITEXT("[\u00FCber] [narrow] [   abc] [abc   ] [ab]"));
+
+	wide.Format(UNITEXT("%*d|%-*d|%.*f"), 4, 1, 4, 1, 1, 0.5);
+	EXPECT_TRUE(wide == UNITEXT("   1|1   |0.5"));
+}
+
+#ifndef _WIN32
+// In a wide format, Windows reads %s as wide text and %S as narrow text.
+TEST(WideString, FormatFollowsWindowsTextConversions)
+{
+	WideStringClass wide;
+	wide.Format(u"%s %S %c%C", u"wide", "narrow", u'\u00FC', 'n');
+	EXPECT_TRUE(wide == u"wide narrow \u00FCn");
+}
+
+TEST(WideString, FormatReportsTextThatDoesNotFit)
+{
+	unichar buffer[4];
+	EXPECT_EQ(swprintf(buffer, 4, u"%s", u"abc"), 3);
+	EXPECT_EQ(swprintf(buffer, 4, u"%s", u"abcd"), -1);
+	EXPECT_TRUE(wcscmp(buffer, u"abc") == 0);
+	EXPECT_EQ(swprintf(buffer, 4, u"%n", nullptr), -1);
+}
+
+TEST(WideString, SearchFunctionsMatchTheStandardOnes)
+{
+	const unichar* text = u"one two one";
+	EXPECT_EQ(wcschr(text, u'o'), text);
+	EXPECT_EQ(wcschr(text, u'\0'), text + 11);
+	EXPECT_EQ(wcschr(text, u'x'), nullptr);
+	EXPECT_EQ(wcsrchr(text, u'o'), text + 8);
+	EXPECT_EQ(wcsstr(text, u"two"), text + 4);
+	EXPECT_EQ(wcsstr(text, u""), text);
+	EXPECT_EQ(wcsstr(text, u"three"), nullptr);
+	EXPECT_EQ(wcspbrk(text, u"wt"), text + 4);
+	EXPECT_EQ(wcspbrk(text, u"xyz"), nullptr);
+	EXPECT_EQ(wcsspn(text, u"eno"), 3u);
+	EXPECT_EQ(wcscspn(text, u" "), 3u);
+
+	unichar buffer[6] = u"abcde";
+	wcsncpy(buffer, u"xy", 4);
+	EXPECT_EQ(buffer[1], u'y');
+	EXPECT_EQ(buffer[3], u'\0');
+	EXPECT_EQ(buffer[4], u'e');
+}
+
+TEST(WideString, NumbersMatchTheWindowsFunctions)
+{
+	EXPECT_EQ(_wtoi(u" -42x"), -42);
+	EXPECT_EQ(_wtoi(u"+7"), 7);
+	EXPECT_EQ(_wtoi(u"abc"), 0);
+	EXPECT_EQ(_wtoi(u"-2147483648"), INT_MIN);
+	EXPECT_EQ(_wtoi(u"99999999999999999999"), INT_MAX);
+
+	char text[33];
+	EXPECT_STREQ(itoa(0, text, 10), "0");
+	EXPECT_STREQ(itoa(INT_MIN, text, 10), "-2147483648");
+	EXPECT_STREQ(itoa(-1, text, 16), "ffffffff");
+	EXPECT_STREQ(itoa(5, text, 2), "101");
+}
+
+TEST(WideString, FormatsTime)
+{
+	tm time = {};
+	time.tm_year = 125;
+	time.tm_mon = 9;
+	time.tm_mday = 17;
+	time.tm_hour = 13;
+	unichar text[20];
+	EXPECT_EQ(wcsftime(text, 20, u"%Y-%m-%d %H:%M:%S", &time), 19u);
+	EXPECT_TRUE(wcscmp(text, u"2025-10-17 13:00:00") == 0);
+	EXPECT_EQ(wcsftime(text, 19, u"%Y-%m-%d %H:%M:%S", &time), 0u);
+}
+#endif

@@ -42,6 +42,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
+#include "GameClient/SystemDesktop.h"
 #if defined(DEBUG_STACKTRACE) || defined(IG_DEBUG_STACKTRACE)
 	#include "Common/StackDump.h"
 #endif
@@ -52,7 +53,6 @@
 
 // Horrible reference, but we really, really need to know if we are windowed.
 extern bool DX8Wrapper_IsWindowed;
-extern HWND ApplicationHWnd;
 
 extern const char *gAppPrefix; /// So WB can have a different log file name.
 
@@ -75,7 +75,7 @@ static bool queryIgnoreAsserts()
 // ----------------------------------------------------------------------------
 static void *queryMainWindow()
 {
-	return ApplicationHWnd;
+	return SystemDesktop::getWindow();
 }
 
 #ifdef DEBUG_STACKTRACE
@@ -217,9 +217,7 @@ void ReleaseCrash(const char *reason)
 	/// do additional reporting on the crash, if possible
 
 	if (!DX8Wrapper_IsWindowed) {
-		if (ApplicationHWnd) {
-			ShowWindow(ApplicationHWnd, SW_HIDE);
-		}
+		SystemDesktop::hideWindow();
 	}
 
 	TriggerMiniDump();
@@ -267,9 +265,7 @@ void ReleaseCrash(const char *reason)
 	}
 
 	if (!DX8Wrapper_IsWindowed) {
-		if (ApplicationHWnd) {
-			ShowWindow(ApplicationHWnd, SW_HIDE);
-		}
+		SystemDesktop::hideWindow();
 	}
 
 #if defined(RTS_DEBUG)
@@ -277,7 +273,7 @@ void ReleaseCrash(const char *reason)
 	snprintf(buff, 8192, "Sorry, a serious error occurred. (%s)", reason);
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{
-		::MessageBox(nullptr, buff, "Technical Difficulties...", MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
+		SystemDesktop::showErrorMessage("Technical Difficulties...", buff);
 	}
 #else
 // crash error messaged changed 3/6/03 BGC
@@ -287,9 +283,8 @@ void ReleaseCrash(const char *reason)
 // crash error message changed again 8/22/03 M Lorenzen... made this message box modal to the system so it will appear on top of any task-modal windows, splash-screen, etc.
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{
-		::MessageBox(nullptr, "You have encountered a serious error.  Serious errors can be caused by many things including viruses, overheated hardware and hardware that does not meet the minimum specifications for the game. Please visit the forums at www.generals.ea.com for suggested courses of action or consult your manual for Technical Support contact information.",
-			"Technical Difficulties...",
-			MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
+		SystemDesktop::showErrorMessage("Technical Difficulties...",
+			"You have encountered a serious error.  Serious errors can be caused by many things including viruses, overheated hardware and hardware that does not meet the minimum specifications for the game. Please visit the forums at www.generals.ea.com for suggested courses of action or consult your manual for Technical Support contact information.");
 	}
 
 
@@ -321,14 +316,12 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 	/// do additional reporting on the crash, if possible
 
 	if (!DX8Wrapper_IsWindowed) {
-		if (ApplicationHWnd) {
-			ShowWindow(ApplicationHWnd, SW_HIDE);
-		}
+		SystemDesktop::hideWindow();
 	}
 
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{
-		::MessageBoxW(nullptr, mesg.str(), prompt.str(), MB_OK | MB_SYSTEMMODAL | MB_ICONERROR);
+		SystemDesktop::showErrorMessage(prompt, mesg);
 	}
 
 	char prevbuf[ _MAX_PATH ];
@@ -356,7 +349,9 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 	theReleaseCrashLogFile = fopen(curbuf, "w");
 	if (theReleaseCrashLogFile)
 	{
-		fprintf(theReleaseCrashLogFile, "Release Crash at %s; Reason %ls\n", getCurrentTimeString(), mesg.str());
+		AsciiString reason;
+		reason.translate(mesg);
+		fprintf(theReleaseCrashLogFile, "Release Crash at %s; Reason %s\n", getCurrentTimeString(), reason.str());
 
 		const int STACKTRACE_SIZE	= 12;
 		const int STACKTRACE_SKIP = 6;

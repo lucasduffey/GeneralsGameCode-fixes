@@ -515,7 +515,7 @@ static Bool parseTooltip( const char *token, WinInstanceData *instData,
 													char *buffer, void *data )
 {
 	UnicodeString tooltip;
-	tooltip.set(L"Need tooltip translation");
+	tooltip.set(UNITEXT("Need tooltip translation"));
 	/// @todo need to parse the tooltip in multibyte here
 
 	instData->setTooltipText( tooltip );

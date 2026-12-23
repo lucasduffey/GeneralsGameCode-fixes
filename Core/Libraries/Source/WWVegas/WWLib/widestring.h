@@ -102,11 +102,8 @@ public:
 	bool			Is_Empty () const;
 
 	void			Erase (int start_index, int char_count);
-#ifdef _WIN32
-	// There is no standard library function that formats UTF-16 text on the other platforms.
 	int __cdecl  Format (const unichar *format, ...);
 	int __cdecl  Format_Args (const unichar *format, va_list arg_list );
-#endif
 	bool			Convert_From (const char *text);
 	bool			Convert_To (StringClass &string);
 	bool			Convert_To (StringClass &string) const;

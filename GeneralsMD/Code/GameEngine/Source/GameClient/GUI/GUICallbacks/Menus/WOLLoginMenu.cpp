@@ -31,6 +31,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/LocalTime.h"
 #include "Common/STLTypedefs.h"
 
 #include "Common/file.h"
@@ -816,7 +817,7 @@ void WOLLoginMenuUpdate( WindowLayout * layout, void *userData)
 					room.m_groupID = resp.groupRoom.id;
 					room.m_maxWaiting = resp.groupRoom.maxWaiting;
 					room.m_name = resp.groupRoomName.c_str();
-					room.m_translatedName = L"TEST";
+					room.m_translatedName = UNITEXT("TEST");
 					room.m_numGames = resp.groupRoom.numGames;
 					room.m_numPlaying = resp.groupRoom.numPlaying;
 					room.m_numWaiting = resp.groupRoom.numWaiting;
@@ -938,13 +939,13 @@ WindowMsgHandledType WOLLoginMenuInput( GameWindow *window, UnsignedInt msg,
 
 static Bool isNickOkay(UnicodeString nick)
 {
-	static const WideChar * legalIRCChars = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789[]`_^{|}-";
+	static const WideChar * legalIRCChars = UNITEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789[]`_^{|}-");
 
 	Int len = nick.getLength();
 	if (len == 0)
 		return TRUE;
 
-	if (len == 1 && nick.getCharAt(0) == L'-')
+	if (len == 1 && nick.getCharAt(0) == UNITEXT('-'))
 		return FALSE;
 
 	WideChar newChar = nick.getCharAt(len-1);
@@ -969,35 +970,22 @@ static Bool isAgeOkay(AsciiString &month, AsciiString &day, AsciiString year)
 	day.format("%02.2d",dayInt);
 
 	// test the year first
-	#define DATE_BUFFER_SIZE 256
-	char dateBuffer[ DATE_BUFFER_SIZE ];
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "yyyy",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	Int sysVal = atoi(dateBuffer);
+	const LocalTime today = getCurrentLocalTime();
+	Int sysVal = today.year;
 	Int userVal = atoi(year.str());
 	if(sysVal - userVal >= 14)
 		return TRUE;
 	else if( sysVal - userVal <= 12)
 		return FALSE;
 
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "MM",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	sysVal = atoi(dateBuffer);
+	sysVal = today.month;
 	userVal = atoi(month.str());
 	if(sysVal - userVal >0 )
 		return TRUE;
 	else if( sysVal -userVal < 0 )
 		return FALSE;
 //	month.format("%02.2d",userVal);
-	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
-								 0, nullptr,
-								 "dd",
-								 dateBuffer, DATE_BUFFER_SIZE );
-	sysVal = atoi(dateBuffer);
+	sysVal = today.day;
 	userVal = atoi(day.str());
 	if(sysVal - userVal< 0)
 		return FALSE;
@@ -1052,13 +1040,13 @@ WindowMsgHandledType WOLLoginMenuSystem( GameWindow *window, UnsignedInt msg,
 				trimmedEmail.trim();
 				if (!trimmedNick.isEmpty())
 				{
-					trimmedNick.trimEnd(L'\\');
-					trimmedNick.trimEnd(L'/');
+					trimmedNick.trimEnd(UNITEXT('\\'));
+					trimmedNick.trimEnd(UNITEXT('/'));
 				}
 				if (!trimmedEmail.isEmpty())
 				{
-					trimmedEmail.trimEnd(L'\\');
-					trimmedEmail.trimEnd(L'/');
+					trimmedEmail.trimEnd(UNITEXT('\\'));
+					trimmedEmail.trimEnd(UNITEXT('/'));
 				}
 				if (trimmedEmail.getLength() != uEmail.getLength())
 				{

@@ -12,6 +12,7 @@ set(UTILITY_SRC
     Utility/erase_adapter.h
     Utility/fstream_adapter.h
     Utility/hash_map_adapter.h
+    Utility/hresult_compat.h
     Utility/interlocked_adapter.h
     Utility/interlocked_x86asm.inl
     Utility/intrin_compat.h
@@ -23,6 +24,7 @@ set(UTILITY_SRC
     Utility/premultiply_alpha.inl
     Utility/premultiply_alpha_sse2.inl
     Utility/premultiply_alpha_x86asm.inl
+    Utility/socket_compat.h
     Utility/sstream_adapter.h
     Utility/stdio_adapter.h
     Utility/STLUtils.h

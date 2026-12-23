@@ -18,24 +18,20 @@
 
 #include "PreRTS.h"
 #include "Common/FrameRateLimit.h"
+#include "Common/PrecisionClock.h"
 
 
 FrameRateLimit::FrameRateLimit()
 {
-	LARGE_INTEGER freq;
-	LARGE_INTEGER start;
-	QueryPerformanceFrequency(&freq);
-	QueryPerformanceCounter(&start);
-	m_freq = freq.QuadPart;
-	m_start = start.QuadPart;
+	m_freq = PrecisionClock::getTicksPerSecond();
+	m_start = PrecisionClock::getTicks();
 }
 
 Real FrameRateLimit::wait(UnsignedInt maxFps)
 {
 	PROFILER_SECTION;
-	LARGE_INTEGER tick;
-	QueryPerformanceCounter(&tick);
-	double elapsedSeconds = static_cast<double>(tick.QuadPart - m_start) / m_freq;
+	Int64 tick = PrecisionClock::getTicks();
+	double elapsedSeconds = static_cast<double>(tick - m_start) / m_freq;
 	const double targetSeconds = 1.0 / maxFps;
 	const double sleepSeconds = targetSeconds - elapsedSeconds - 0.002; // leave ~2ms for spin wait
 
@@ -49,20 +45,18 @@ Real FrameRateLimit::wait(UnsignedInt maxFps)
 	// Busy wait for remaining time
 	do
 	{
-		QueryPerformanceCounter(&tick);
-		elapsedSeconds = static_cast<double>(tick.QuadPart - m_start) / m_freq;
+		tick = PrecisionClock::getTicks();
+		elapsedSeconds = static_cast<double>(tick - m_start) / m_freq;
 	}
 	while (elapsedSeconds < targetSeconds);
 
-	m_start = tick.QuadPart;
+	m_start = tick;
 	return (Real)elapsedSeconds;
 }
 
 void FrameRateLimit::reset()
 {
-	LARGE_INTEGER tick;
-	QueryPerformanceCounter(&tick);
-	m_start = tick.QuadPart;
+	m_start = PrecisionClock::getTicks();
 }
 
 

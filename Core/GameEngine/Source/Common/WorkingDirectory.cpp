@@ -18,6 +18,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/WorkingDirectory.h"
 
 namespace rts
@@ -41,8 +43,8 @@ Bool WorkingDirectory::saveStartupWorkingDirectory()
 {
 	// An earlier static constructor may call a setter before our initializer runs.
 	// Cache the first capture, including failure, without logging or allocating.
-	static const DWORD len = ::GetCurrentDirectory(ARRAY_SIZE(s_startupWorkingDirectory), s_startupWorkingDirectory);
-	return len > 0 && len < ARRAY_SIZE(s_startupWorkingDirectory);
+	static const Bool success = SystemFiles::getCurrentDirectory(s_startupWorkingDirectory, ARRAY_SIZE(s_startupWorkingDirectory));
+	return success;
 }
 
 Bool WorkingDirectory::setWorkingDirectory(const char *path)
@@ -53,9 +55,9 @@ Bool WorkingDirectory::setWorkingDirectory(const char *path)
 		return FALSE;
 	}
 
-	if (::SetCurrentDirectory(path) == 0)
+	if (!SystemFiles::setCurrentDirectory(path))
 	{
-		DEBUG_LOG(("Failed to set working directory to '%s' (error %d)", path, GetLastError()));
+		DEBUG_LOG(("Failed to set working directory to '%s'", path));
 		return FALSE;
 	}
 
@@ -78,15 +80,9 @@ Bool WorkingDirectory::setExecutableWorkingDirectory()
 	saveStartupWorkingDirectory();
 
 	Char buffer[_MAX_PATH];
-	const DWORD len = GetModuleFileName(nullptr, buffer, ARRAY_SIZE(buffer));
-	if (len == 0)
+	if (!SystemProcess::getExecutablePath(buffer, ARRAY_SIZE(buffer)))
 	{
-		DEBUG_LOG(("Failed to get executable path for working directory (error %d)", GetLastError()));
-		return FALSE;
-	}
-	if (len >= ARRAY_SIZE(buffer))
-	{
-		DEBUG_LOG(("Executable path exceeds the working directory path buffer"));
+		DEBUG_LOG(("Failed to get executable path for working directory"));
 		return FALSE;
 	}
 

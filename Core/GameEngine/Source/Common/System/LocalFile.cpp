@@ -48,7 +48,9 @@
 #include "PreRTS.h"
 
 #include <fcntl.h>
+#ifdef _WIN32
 #include <io.h>
+#endif
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -380,7 +382,7 @@ Int LocalFile::readChar()
 
 Int LocalFile::readWideChar()
 {
-	WideChar character = L'\0';
+	WideChar character = UNITEXT('\0');
 
 	Int ret = read( &character, sizeof(character) );
 

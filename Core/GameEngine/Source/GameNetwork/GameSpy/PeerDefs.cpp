@@ -32,6 +32,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/MapUtil.h"
 #include "GameClient/ShellHooks.h"
 #include "GameClient/GameText.h"
@@ -309,7 +310,7 @@ void GameSpyInfo::addGroupRoom( GameSpyGroupRoom room )
 				GameSpyGroupRoom room = iter->second;
 				if (room.m_groupID != TheGameSpyConfig->getQMChannel())
 				{
-					room.m_translatedName.format(L"%ls %d", names[nameIndex].str(), timesThrough);
+					room.m_translatedName.format(UNITEXT("%ls %d"), names[nameIndex].str(), timesThrough);
 					nameIndex = (nameIndex+1)%names.size();
 					m_groupRooms[room.m_groupID] = room;
 					if (!nameIndex)
@@ -588,11 +589,11 @@ void SetUpGameSpy( const char *motdBuffer, const char *configBuffer )
 	TearDownGameSpy();
 
 	AsciiString dir = TheGlobalData->getPath_UserData();
-	CreateDirectory(dir.str(), nullptr);
+	SystemFiles::createDirectory(dir.str());
 	dir.format("%sGeneralsOnline", TheGlobalData->getPath_UserData().str());
-	CreateDirectory(dir.str(), nullptr);
+	SystemFiles::createDirectory(dir.str());
 	dir.format("%sGeneralsOnline\\Ladders", TheGlobalData->getPath_UserData().str());
-	CreateDirectory(dir.str(), nullptr);
+	SystemFiles::createDirectory(dir.str());
 
 	TheGameSpyBuddyMessageQueue = GameSpyBuddyMessageQueueInterface::createNewMessageQueue();
 	TheGameSpyBuddyMessageQueue->startThread();

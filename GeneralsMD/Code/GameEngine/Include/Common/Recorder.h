@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "Common/LocalTime.h"
 #include "Common/MessageStream.h"
 #include "GameNetwork/GameInfo.h"
 
@@ -142,7 +143,7 @@ public:
 	{
 		AsciiString filename;
 		UnicodeString replayName;
-		SYSTEMTIME timeVal;
+		LocalTime timeVal;
 		UnicodeString versionString;
 		UnicodeString versionTimeString;
 		UnsignedInt versionNumber;

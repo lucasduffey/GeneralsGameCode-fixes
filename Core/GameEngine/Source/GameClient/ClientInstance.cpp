@@ -22,7 +22,7 @@
 
 namespace rts
 {
-HANDLE ClientInstance::s_mutexHandle = nullptr;
+bool ClientInstance::s_isInitialized = false;
 UnsignedInt ClientInstance::s_instanceIndex = 0;
 
 #if defined(RTS_MULTI_INSTANCE)
@@ -52,14 +52,8 @@ bool ClientInstance::initialize()
 				guidStr.push_back('-');
 				guidStr.append(idStr);
 			}
-			s_mutexHandle = CreateMutex(nullptr, FALSE, guidStr.c_str());
-			if (GetLastError() == ERROR_ALREADY_EXISTS)
+			if (!acquireLock(guidStr.c_str()))
 			{
-				if (s_mutexHandle != nullptr)
-				{
-					CloseHandle(s_mutexHandle);
-					s_mutexHandle = nullptr;
-				}
 				// Try again with a new instance.
 				++s_instanceIndex;
 				continue;
@@ -67,14 +61,8 @@ bool ClientInstance::initialize()
 		}
 		else
 		{
-			s_mutexHandle = CreateMutex(nullptr, FALSE, getFirstInstanceName());
-			if (GetLastError() == ERROR_ALREADY_EXISTS)
+			if (!acquireLock(getFirstInstanceName()))
 			{
-				if (s_mutexHandle != nullptr)
-				{
-					CloseHandle(s_mutexHandle);
-					s_mutexHandle = nullptr;
-				}
 				return false;
 			}
 		}
@@ -86,7 +74,7 @@ bool ClientInstance::initialize()
 
 bool ClientInstance::isInitialized()
 {
-	return s_mutexHandle != nullptr;
+	return s_isInitialized;
 }
 
 bool ClientInstance::isMultiInstance()

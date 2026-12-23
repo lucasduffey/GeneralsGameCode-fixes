@@ -29,90 +29,25 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Registry.h"
+#include "WWLib/settingsstore.h"
 
 
-Bool  getStringFromRegistry(HKEY root, AsciiString path, AsciiString key, AsciiString& val)
+// The settings of the user take precedence over the settings of the machine.
+static Bool readString(const AsciiString& path, const AsciiString& key, AsciiString& val)
 {
-	HKEY handle;
-	unsigned char buffer[256];
-	unsigned long size = 256;
-	unsigned long type;
-	int returnValue;
+	char buffer[256];
+	if (!SettingsStoreClass::Read_String(SettingsStoreClass::USER, path.str(), key.str(), buffer, ARRAY_SIZE(buffer))
+		&& !SettingsStoreClass::Read_String(SettingsStoreClass::MACHINE, path.str(), key.str(), buffer, ARRAY_SIZE(buffer)))
+		return FALSE;
 
-	if ((returnValue = RegOpenKeyEx( root, path.str(), 0, KEY_READ, &handle )) == ERROR_SUCCESS)
-	{
-		returnValue = RegQueryValueEx(handle, key.str(), nullptr, &type, (unsigned char *) &buffer, &size);
-		RegCloseKey( handle );
-	}
-
-	if (returnValue == ERROR_SUCCESS)
-	{
-		val = (char *)buffer;
-		return TRUE;
-	}
-
-	return FALSE;
+	val = buffer;
+	return TRUE;
 }
 
-Bool getUnsignedIntFromRegistry(HKEY root, AsciiString path, AsciiString key, UnsignedInt& val)
+static Bool readUnsignedInt(const AsciiString& path, const AsciiString& key, UnsignedInt& val)
 {
-	HKEY handle;
-	unsigned char buffer[4];
-	unsigned long size = 4;
-	unsigned long type;
-	int returnValue;
-
-	if ((returnValue = RegOpenKeyEx( root, path.str(), 0, KEY_READ, &handle )) == ERROR_SUCCESS)
-	{
-		returnValue = RegQueryValueEx(handle, key.str(), nullptr, &type, (unsigned char *) &buffer, &size);
-		RegCloseKey( handle );
-	}
-
-	if (returnValue == ERROR_SUCCESS)
-	{
-		val = *(UnsignedInt *)buffer;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-Bool setStringInRegistry( HKEY root, AsciiString path, AsciiString key, AsciiString val)
-{
-	HKEY handle;
-	unsigned long type;
-	unsigned long returnValue;
-	int size;
-	char lpClass[] = "REG_NONE";
-
-	if ((returnValue = RegCreateKeyEx( root, path.str(), 0, lpClass, REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &handle, nullptr )) == ERROR_SUCCESS)
-	{
-		type = REG_SZ;
-		size = val.getLength()+1;
-		returnValue = RegSetValueEx(handle, key.str(), 0, type, (unsigned char *)val.str(), size);
-		RegCloseKey( handle );
-	}
-
-	return (returnValue == ERROR_SUCCESS);
-}
-
-Bool setUnsignedIntInRegistry( HKEY root, AsciiString path, AsciiString key, UnsignedInt val)
-{
-	HKEY handle;
-	unsigned long type;
-	unsigned long returnValue;
-	int size;
-	char lpClass[] = "REG_NONE";
-
-	if ((returnValue = RegCreateKeyEx( root, path.str(), 0, lpClass, REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &handle, nullptr )) == ERROR_SUCCESS)
-	{
-		type = REG_DWORD;
-		size = 4;
-		returnValue = RegSetValueEx(handle, key.str(), 0, type, (unsigned char *)&val, size);
-		RegCloseKey( handle );
-	}
-
-	return (returnValue == ERROR_SUCCESS);
+	return SettingsStoreClass::Read_Int(SettingsStoreClass::USER, path.str(), key.str(), val)
+		|| SettingsStoreClass::Read_Int(SettingsStoreClass::MACHINE, path.str(), key.str(), val);
 }
 
 Bool GetStringFromGeneralsRegistry(AsciiString path, AsciiString key, AsciiString& val)
@@ -121,12 +56,7 @@ Bool GetStringFromGeneralsRegistry(AsciiString path, AsciiString key, AsciiStrin
 
 	fullPath.concat(path);
 	DEBUG_LOG(("GetStringFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getStringFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getStringFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
+	return readString(fullPath, key, val);
 }
 
 Bool GetStringFromRegistry(AsciiString path, AsciiString key, AsciiString& val)
@@ -139,12 +69,7 @@ Bool GetStringFromRegistry(AsciiString path, AsciiString key, AsciiString& val)
 
 	fullPath.concat(path);
 	DEBUG_LOG(("GetStringFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getStringFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getStringFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
+	return readString(fullPath, key, val);
 }
 
 Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& val)
@@ -157,12 +82,7 @@ Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& 
 
 	fullPath.concat(path);
 	DEBUG_LOG(("GetUnsignedIntFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getUnsignedIntFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getUnsignedIntFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
+	return readUnsignedInt(fullPath, key, val);
 }
 
 AsciiString GetRegistryLanguage()

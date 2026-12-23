@@ -46,6 +46,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/PrecisionClock.h"
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
@@ -197,6 +198,7 @@ void setFPMode()
 	//
 	_fpreset();
 
+#ifdef _WIN32
 	UnsignedInt curVal = _statusfp();
 	UnsignedInt newVal = curVal;
 	newVal = (newVal & ~_MCW_RC) | (_RC_NEAR & _MCW_RC);
@@ -204,6 +206,10 @@ void setFPMode()
 	newVal = (newVal & ~_MCW_PC) | (_PC_24   & _MCW_PC);
 
 	_controlfp(newVal, _MCW_PC | _MCW_RC);
+#else
+	// The precision is fixed there, because the compiler uses the float instructions of SSE2 or ARM64.
+	fesetround(FE_TONEAREST);
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1348,7 +1354,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		Dict d;
 		d.setAsciiString(TheKey_playerName, "ReplayObserver");
 		d.setBool(TheKey_playerIsHuman, TRUE);
-		d.setUnicodeString(TheKey_playerDisplayName, L"Observer");
+		d.setUnicodeString(TheKey_playerDisplayName, UNITEXT("Observer"));
 		const PlayerTemplate* pt;
 		pt = ThePlayerTemplateStore->findPlayerTemplate( TheNameKeyGenerator->nameToKey("FactionObserver") );
 		if (pt)
@@ -2111,7 +2117,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
   if ( isInReplayGame() && TheInGameUI && TheGameText )
   {
-		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", L"Press F to toggle Fast Forward" ) );
+		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", UNITEXT("Press F to toggle Fast Forward") ) );
   }
 
 #ifdef PROFILER_ENABLED
@@ -2363,7 +2369,7 @@ void GameLogic::processCommandList( CommandList *list )
 			{
 				Player *player = ThePlayerList->getNthPlayer(crcIt->first);
 				DEBUG_LOG(("CRC from player %d (%ls) = %X", crcIt->first,
-					player?player->getPlayerDisplayName().str():L"<NONE>", crcIt->second));
+					player?player->getPlayerDisplayName().str():UNITEXT("<NONE>"), crcIt->second));
 			}
 #endif // DEBUG_LOGGING
 			TheNetwork->setSawCRCMismatch();
@@ -2897,8 +2903,8 @@ static void unitTimings()
 		settleFrames--;
 		if (settleFrames>0) return;
 
-		QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-		QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+		startTime64 = PrecisionClock::getTicks();
+		freq64 = PrecisionClock::getTicksPerSecond();
 		timeFrames = TIME_FRAMES/FACTOR;
 
 		// reset the draw counter
@@ -2910,7 +2916,7 @@ static void unitTimings()
 		timeFrames--;
 		if (timeFrames>0) return;
 
-		QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+		endTime64 = PrecisionClock::getTicks();
 		double timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 		timeToUpdate *= FACTOR;
 
@@ -3234,7 +3240,7 @@ void GameLogic::update()
 		if (TheInGameUI->getInputEnabled())
 		{
 			const AsciiString &saveName = TheGlobalData->m_saveToFile;
-			const SaveResult saveResult = TheGameState->saveGame(saveName, UnicodeString(L"Command line save"), SAVE_FILE_TYPE_NORMAL);
+			const SaveResult saveResult = TheGameState->saveGame(saveName, UnicodeString(UNITEXT("Command line save")), SAVE_FILE_TYPE_NORMAL);
 			DEBUG_LOG(("Command line save to '%s' at frame %d returned %d", saveName.str(), m_frame, (Int)saveResult.saveCode));
 			TheWritableGlobalData->m_saveAtFrame = 0;
 			TheGameEngine->setExitCode(saveResult.saveCode == SC_OK ? 0 : 1);

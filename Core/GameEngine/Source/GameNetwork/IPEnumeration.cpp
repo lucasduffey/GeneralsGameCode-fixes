@@ -73,29 +73,8 @@ EnumeratedIP * IPEnumeration::getAddresses()
 		m_isWinsockInitialized = true;
 	}
 
-	// get the local machine's host name
-	char hostname[256];
-	if (gethostname(hostname, sizeof(hostname)))
-	{
-		DEBUG_LOG(("Failed call to gethostname; WSAGetLastError returned %d", WSAGetLastError()));
+	if (!addHostIPs())
 		return nullptr;
-	}
-	DEBUG_LOG(("Hostname is '%s'", hostname));
-
-	// get host information from the host name
-	HOSTENT* hostEnt = gethostbyname(hostname);
-	if (hostEnt == nullptr)
-	{
-		DEBUG_LOG(("Failed call to gethostbyname; WSAGetLastError returned %d", WSAGetLastError()));
-		return nullptr;
-	}
-
-	// sanity-check the length of the IP adress
-	if (hostEnt->h_length != 4)
-	{
-		DEBUG_LOG(("gethostbyname returns oddly-sized IP addresses!"));
-		return nullptr;
-	}
 
 	// TheSuperHackers @feature Add one unique local host IP address for each multi client instance.
 	if (rts::ClientInstance::isMultiInstance())
@@ -106,18 +85,6 @@ EnumeratedIP * IPEnumeration::getAddresses()
 			(UnsignedByte)(id >> 16),
 			(UnsignedByte)(id >> 8),
 			(UnsignedByte)(id));
-	}
-
-	// construct a list of addresses
-	int numAddresses = 0;
-	char *entry;
-	while ( (entry = hostEnt->h_addr_list[numAddresses++]) != nullptr )
-	{
-		addNewIP(
-			(UnsignedByte)entry[0],
-			(UnsignedByte)entry[1],
-			(UnsignedByte)entry[2],
-			(UnsignedByte)entry[3]);
 	}
 
 	return m_IPlist;

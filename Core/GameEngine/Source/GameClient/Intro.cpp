@@ -166,7 +166,7 @@ void Intro::doTheSuperHackers()
 
 	{
 		// Pretext
-		m_unicodeStrings[0] = TheGameText->FETCH_OR_SUBSTITUTE("CREDITS:CustomIntroPretext", L"Game improved by");
+		m_unicodeStrings[0] = TheGameText->FETCH_OR_SUBSTITUTE("CREDITS:CustomIntroPretext", UNITEXT("Game improved by"));
 		DisplaySetting setting;
 		setting.font = "Consolas";
 		setting.text = m_unicodeStrings[0].str();
@@ -182,7 +182,7 @@ void Intro::doTheSuperHackers()
 		// Team name
 		DisplaySetting setting;
 		setting.font = "Consolas";
-		setting.text = L"THE SUPER HACKERS";
+		setting.text = UNITEXT("THE SUPER HACKERS");
 		setting.sizeY = 32;
 		setting.centerOffsetY = centerOffsetY;
 		centerOffsetY += setting.sizeY * resolutionScale * 2;
@@ -195,7 +195,7 @@ void Intro::doTheSuperHackers()
 		// Website
 		DisplaySetting setting;
 		setting.font = "Consolas";
-		setting.text = L"thesuperhackers.org";
+		setting.text = UNITEXT("thesuperhackers.org");
 		setting.sizeY = 16;
 		setting.centerOffsetY = centerOffsetY;
 		centerOffsetY += setting.sizeY * resolutionScale * 2;

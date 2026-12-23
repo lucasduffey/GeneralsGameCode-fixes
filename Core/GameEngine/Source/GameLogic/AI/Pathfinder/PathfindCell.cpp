@@ -24,6 +24,7 @@
 #include "GameLogic/Module/BodyModule.h"
 
 #include <Utility/algorithm_adapter.h>
+#include <limits.h>
 
 /**
  * Constructor

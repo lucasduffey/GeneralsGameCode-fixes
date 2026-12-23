@@ -50,6 +50,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/MessageStream.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetTextEntry.h"
@@ -463,12 +464,12 @@ static void setEditDescription( GameWindow *editControl )
 	// the map name (which is really only used in debug)
 	//
 	if( campaign )
-		defaultDesc.format( L"%s %d",
+		defaultDesc.format( UNITEXT("%s %d"),
 												TheGameText->fetch( campaign->m_campaignNameLabel ).str(),
 												TheCampaignManager->getCurrentMissionNumber() + 1 );
 	else
 	{
-		defaultDesc.format( L"%S", getFileName( TheGlobalData->m_mapName.str() ) );
+		defaultDesc.format( UNITEXT("%S"), getFileName( TheGlobalData->m_mapName.str() ) );
 
 		//Keep the extension out of the descriptive name.
 		if( (defaultDesc.getLength() >= 4)  &&  (defaultDesc.getCharAt(defaultDesc.getLength()-4) == '.') )
@@ -719,7 +720,7 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 					AsciiString filepath = TheGameState->getFilePathInSaveDirectory(selectedGameInfo->filename);
 
 					// delete the file
-					DeleteFile( filepath.str() );
+					SystemFiles::deleteFile( filepath.str() );
 
 					// repopulate the listbox
 					TheGameState->populateSaveGameListbox( listboxGames, currentLayoutType );

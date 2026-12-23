@@ -1127,7 +1127,7 @@ void checkQR2Queries( PEER peer, SOCKET sock )
 {
 	static char indata[INBUF_LEN];
 	struct sockaddr_in saddr;
-	int saddrlen = sizeof(struct sockaddr_in);
+	socket_length_t saddrlen = sizeof(struct sockaddr_in);
 	fd_set set;
 	struct timeval timeout = {0,0};
 	int error;
@@ -1262,7 +1262,7 @@ void PeerThreadClass::Thread_Function()
 	peerSetRoomWatchKeys(peer, GroupRoom, 1, &key, PEERTrue);
 
 	m_localRoomID = 0;
-	m_localStagingServerName = L"";
+	m_localStagingServerName = UNITEXT("");
 
 	m_qmStatus = QM_IDLE;
 
@@ -1649,7 +1649,7 @@ void PeerThreadClass::Thread_Function()
 							peerJoinGroupRoom( peer, oldGroupID, joinRoomCallback, (void *)this, PEERTrue );
 						}
 						m_isHosting = FALSE;
-						m_localStagingServerName = L"";
+						m_localStagingServerName = UNITEXT("");
 						m_playerNames[0] = "";
 					}
 					else

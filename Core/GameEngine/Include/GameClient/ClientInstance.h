@@ -48,7 +48,11 @@ public:
 	static const char* getFirstInstanceName();
 
 private:
-	static HANDLE s_mutexHandle;
+	// Takes the lock with the given name. The system releases it when the process ends, also after a crash.
+	// Returns false if another process has it.
+	static bool acquireLock(const char* name);
+
+	static bool s_isInitialized;
 	static UnsignedInt s_instanceIndex;
 	static Bool s_isMultiInstance;
 };

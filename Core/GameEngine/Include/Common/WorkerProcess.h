@@ -18,6 +18,10 @@
 
 #pragma once
 
+#include "Common/UnicodeString.h"
+
+#include <vector>
+
 // Helper class that allows you to start a worker process and retrieve its exit code
 // and console output as a string.
 // It also makes sure that the started process is killed in case our process exits in any way.
@@ -26,7 +30,8 @@ class WorkerProcess
 public:
 	WorkerProcess();
 
-	bool startProcess(UnicodeString command);
+	// The first argument is the path of the program.
+	bool startProcess(const std::vector<UnicodeString>& arguments);
 
 	void update();
 
@@ -47,9 +52,14 @@ private:
 	bool fetchStdOutput();
 
 private:
+#ifdef _WIN32
 	HANDLE m_processHandle;
 	HANDLE m_readHandle;
 	HANDLE m_jobHandle;
+#else
+	int m_processId;
+	int m_readHandle;
+#endif
 	AsciiString m_stdOutput;
 	DWORD m_exitcode;
 	bool m_isDone;

@@ -98,6 +98,7 @@
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GUICallbacks.h"
+#include "GameClient/SystemDesktop.h"
 
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/LANAPI.h"
@@ -186,7 +187,7 @@ static void updateWindowTitle()
 	if (rts::ClientInstance::getInstanceId() > 1u)
 	{
 		UnicodeString str;
-		str.format(L"Instance:%.2u", rts::ClientInstance::getInstanceId());
+		str.format(UNITEXT("Instance:%.2u"), rts::ClientInstance::getInstanceId());
 		title.concat(str);
 	}
 
@@ -195,14 +196,14 @@ static void updateWindowTitle()
 	if (!productString.isEmpty())
 	{
 		if (!title.isEmpty())
-			title.concat(L" ");
+			title.concat(UNITEXT(" "));
 		title.concat(productString);
 	}
 
 #if RTS_GENERALS
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals");
+	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", UNITEXT("Command and Conquer Generals"));
 #elif RTS_ZEROHOUR
-	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", L"Command and Conquer Generals Zero Hour");
+	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", UNITEXT("Command and Conquer Generals Zero Hour"));
 #endif
 
 	if (!gameTitle.isEmpty())
@@ -216,28 +217,20 @@ static void updateWindowTitle()
 		}
 		else
 		{
-			UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", L"for %ls");
+			UnicodeString gameTitleFormat = TheGameText->FETCH_OR_SUBSTITUTE("Version:GameTitle", UNITEXT("for %ls"));
 			gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
 		}
 
 		if (!title.isEmpty())
-			title.concat(L" ");
+			title.concat(UNITEXT(" "));
 		title.concat(gameTitleFinal.str());
-		title.concat(L" ");
+		title.concat(UNITEXT(" "));
 		title.concat(gameVersion.str());
 	}
 
 	if (!title.isEmpty())
 	{
-		AsciiString titleA;
-		titleA.translate(title);	//get ASCII version for Win 9x
-
-		extern HWND ApplicationHWnd;  ///< our application window handle
-		if (ApplicationHWnd) {
-			//Set it twice because Win 9x does not support SetWindowTextW.
-			::SetWindowText(ApplicationHWnd, titleA.str());
-			::SetWindowTextW(ApplicationHWnd, title.str());
-		}
+		SystemDesktop::setWindowTitle(title);
 	}
 }
 
@@ -755,7 +748,6 @@ void GameEngine::update()
 
 // Horrible reference, but we really, really need to know if we are windowed.
 extern bool DX8Wrapper_IsWindowed;
-extern HWND ApplicationHWnd;
 
 /** -----------------------------------------------------------------------------------------------
  * The "main loop" of the game engine. It will not return until the game exits.

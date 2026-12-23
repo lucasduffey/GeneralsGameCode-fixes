@@ -34,6 +34,7 @@
 #include "Common/MessageStream.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/SystemDesktop.h"
 
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
@@ -288,80 +289,73 @@ void Keyboard::initKeyNames()
 	for( i = 0; i < ARRAY_SIZE(m_keyNames); i++ )
 	{
 
-		m_keyNames[ i ].stdKey =		L'\0';
-		m_keyNames[ i ].shifted =		L'\0';
-		m_keyNames[ i ].shifted2 =	L'\0';
+		m_keyNames[ i ].stdKey =		UNITEXT('\0');
+		m_keyNames[ i ].shifted =		UNITEXT('\0');
+		m_keyNames[ i ].shifted2 =	UNITEXT('\0');
 
 	}
 
 	m_shift2Key = KEY_NONE;
 
 	// generic to all languages
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_UP );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_DOWN );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_LEFT );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_RIGHT );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_UP );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_DOWN );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_LEFT );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_RIGHT );
 
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_HOME );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_END );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_PGUP );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_PGDN );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_INS );
-	_set_keyname_(L'\b',	L'\b',	L'\0',	KEY_DEL );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_HOME );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_END );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_PGUP );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_PGDN );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_INS );
+	_set_keyname_(UNITEXT('\b'),	UNITEXT('\b'),	UNITEXT('\0'),	KEY_DEL );
 
-	_set_keyname_(L'\b',	L'\b',	L'\0',	KEY_BACKSPACE  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_ESC  );
-	_set_keyname_(L'\t',	L'\t',	L'\0',	KEY_TAB  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_CAPS  );
-	_set_keyname_(L'\n',	L'\n',	L'\0',	KEY_ENTER  );
+	_set_keyname_(UNITEXT('\b'),	UNITEXT('\b'),	UNITEXT('\0'),	KEY_BACKSPACE  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_ESC  );
+	_set_keyname_(UNITEXT('\t'),	UNITEXT('\t'),	UNITEXT('\0'),	KEY_TAB  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_CAPS  );
+	_set_keyname_(UNITEXT('\n'),	UNITEXT('\n'),	UNITEXT('\0'),	KEY_ENTER  );
 
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_RALT );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_RCTRL );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_RSHIFT  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_RALT );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_RCTRL );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_RSHIFT  );
 
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_LALT  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_LCTRL  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_LSHIFT  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_LALT  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_LCTRL  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_LSHIFT  );
 
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_NUM );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_SCROLL );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_SYSREQ );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_NUM );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_SCROLL );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_SYSREQ );
 
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F1  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F2  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F3  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F4  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F5  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F6  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F7  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F8  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F9  );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F10 );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F11 );
-	_set_keyname_(L'\0',	L'\0',	L'\0',	KEY_F12 );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F1  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F2  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F3  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F4  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F5  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F6  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F7  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F8  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F9  );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F10 );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F11 );
+	_set_keyname_(UNITEXT('\0'),	UNITEXT('\0'),	UNITEXT('\0'),	KEY_F12 );
 
-	_set_keyname_(L'1',		L'1',		L'\0',	KEY_KP1 );
-	_set_keyname_(L'2',		L'2',		L'\0',	KEY_KP2 );
-	_set_keyname_(L'3',		L'3',		L'\0',	KEY_KP3 );
-	_set_keyname_(L'4',		L'4',		L'\0',	KEY_KP4 );
-	_set_keyname_(L'5',		L'5',		L'\0',	KEY_KP5 );
-	_set_keyname_(L'6',		L'6',		L'\0',	KEY_KP6 );
-	_set_keyname_(L'7',		L'7',		L'\0',	KEY_KP7 );
-	_set_keyname_(L'8',		L'8',		L'\0',	KEY_KP8 );
-	_set_keyname_(L'9',		L'9',		L'\0',	KEY_KP9 );
-	_set_keyname_(L'0',		L'0',		L'\0',	KEY_KP0 );
+	_set_keyname_(UNITEXT('1'),		UNITEXT('1'),		UNITEXT('\0'),	KEY_KP1 );
+	_set_keyname_(UNITEXT('2'),		UNITEXT('2'),		UNITEXT('\0'),	KEY_KP2 );
+	_set_keyname_(UNITEXT('3'),		UNITEXT('3'),		UNITEXT('\0'),	KEY_KP3 );
+	_set_keyname_(UNITEXT('4'),		UNITEXT('4'),		UNITEXT('\0'),	KEY_KP4 );
+	_set_keyname_(UNITEXT('5'),		UNITEXT('5'),		UNITEXT('\0'),	KEY_KP5 );
+	_set_keyname_(UNITEXT('6'),		UNITEXT('6'),		UNITEXT('\0'),	KEY_KP6 );
+	_set_keyname_(UNITEXT('7'),		UNITEXT('7'),		UNITEXT('\0'),	KEY_KP7 );
+	_set_keyname_(UNITEXT('8'),		UNITEXT('8'),		UNITEXT('\0'),	KEY_KP8 );
+	_set_keyname_(UNITEXT('9'),		UNITEXT('9'),		UNITEXT('\0'),	KEY_KP9 );
+	_set_keyname_(UNITEXT('0'),		UNITEXT('0'),		UNITEXT('\0'),	KEY_KP0 );
 
-	_set_keyname_(L' ',		L' ',		L'\0',	KEY_SPACE  );
+	_set_keyname_(UNITEXT(' '),		UNITEXT(' '),		UNITEXT('\0'),	KEY_SPACE  );
 
-	HKL kLayout = GetKeyboardLayout(0);
-
-	Int low = (Int)(uintptr_t)kLayout & 0xFFFF;
 	LanguageID currentLanguage = OurLanguage;
-	if(low == 0x040c ||
-		 low == 0x080c ||
-		 low == 0x0c0c ||
-		 low == 0x100c ||
-		 low == 0x140c)
+	if (SystemDesktop::isFrenchKeyboardLayout())
 		currentLanguage = LANGUAGE_ID_FRENCH;
 
 	switch( currentLanguage )
@@ -372,328 +366,328 @@ void Keyboard::initKeyNames()
 		case LANGUAGE_ID_JABBER:
 		case LANGUAGE_ID_UNKNOWN:
 		case LANGUAGE_ID_SPANISH:		// not localized
-			_set_keyname_(L'-',				L'-',				L'\0',	KEY_KPMINUS );
-			_set_keyname_(L'+',				L'+',				L'\0',	KEY_KPPLUS );
-			_set_keyname_(L'\n',			L'\n',			L'\0',	KEY_KPENTER );
-			_set_keyname_(L'/',				L'/',				L'\0',	KEY_KPSLASH );
-			_set_keyname_(L'.',				L'.',				L'\0',	KEY_KPDEL );
-			_set_keyname_(L'*',				L'*',				L'\0',	KEY_KPSTAR );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('-'),				UNITEXT('\0'),	KEY_KPMINUS );
+			_set_keyname_(UNITEXT('+'),				UNITEXT('+'),				UNITEXT('\0'),	KEY_KPPLUS );
+			_set_keyname_(UNITEXT('\n'),			UNITEXT('\n'),			UNITEXT('\0'),	KEY_KPENTER );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_KPSLASH );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('.'),				UNITEXT('\0'),	KEY_KPDEL );
+			_set_keyname_(UNITEXT('*'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_KPSTAR );
 
-			_set_keyname_(L'a',				L'A',				L'\0',	KEY_A  );
-			_set_keyname_(L'b',				L'B',				L'\0',	KEY_B  );
-			_set_keyname_(L'c',				L'C',				L'\0',	KEY_C  );
-			_set_keyname_(L'd',				L'D',				L'\0',	KEY_D  );
-			_set_keyname_(L'e',				L'E',				L'\0',	KEY_E  );
-			_set_keyname_(L'f',				L'F',				L'\0',	KEY_F  );
-			_set_keyname_(L'g',				L'G',				L'\0',	KEY_G  );
-			_set_keyname_(L'h',				L'H',				L'\0',	KEY_H  );
-			_set_keyname_(L'i',				L'I',				L'\0',	KEY_I  );
-			_set_keyname_(L'j',				L'J',				L'\0',	KEY_J  );
-			_set_keyname_(L'k',				L'K',				L'\0',	KEY_K  );
-			_set_keyname_(L'l',				L'L',				L'\0',	KEY_L  );
-			_set_keyname_(L'm',				L'M',				L'\0',	KEY_M  );
-			_set_keyname_(L'n',				L'N',				L'\0',	KEY_N  );
-			_set_keyname_(L'o',				L'O',				L'\0',	KEY_O  );
-			_set_keyname_(L'p',				L'P',				L'\0',	KEY_P  );
-			_set_keyname_(L'q',				L'Q',				L'\0',	KEY_Q  );
-			_set_keyname_(L'r',				L'R',				L'\0',	KEY_R  );
-			_set_keyname_(L's',				L'S',				L'\0',	KEY_S  );
-			_set_keyname_(L't',				L'T',				L'\0',	KEY_T  );
-			_set_keyname_(L'u',				L'U',				L'\0',	KEY_U  );
-			_set_keyname_(L'v',				L'V',				L'\0',	KEY_V  );
-			_set_keyname_(L'w',				L'W',				L'\0',	KEY_W  );
-			_set_keyname_(L'x',				L'X',				L'\0',	KEY_X  );
-			_set_keyname_(L'y',				L'Y',				L'\0',	KEY_Y  );
-			_set_keyname_(L'z',				L'Z',				L'\0',	KEY_Z  );
+			_set_keyname_(UNITEXT('a'),				UNITEXT('A'),				UNITEXT('\0'),	KEY_A  );
+			_set_keyname_(UNITEXT('b'),				UNITEXT('B'),				UNITEXT('\0'),	KEY_B  );
+			_set_keyname_(UNITEXT('c'),				UNITEXT('C'),				UNITEXT('\0'),	KEY_C  );
+			_set_keyname_(UNITEXT('d'),				UNITEXT('D'),				UNITEXT('\0'),	KEY_D  );
+			_set_keyname_(UNITEXT('e'),				UNITEXT('E'),				UNITEXT('\0'),	KEY_E  );
+			_set_keyname_(UNITEXT('f'),				UNITEXT('F'),				UNITEXT('\0'),	KEY_F  );
+			_set_keyname_(UNITEXT('g'),				UNITEXT('G'),				UNITEXT('\0'),	KEY_G  );
+			_set_keyname_(UNITEXT('h'),				UNITEXT('H'),				UNITEXT('\0'),	KEY_H  );
+			_set_keyname_(UNITEXT('i'),				UNITEXT('I'),				UNITEXT('\0'),	KEY_I  );
+			_set_keyname_(UNITEXT('j'),				UNITEXT('J'),				UNITEXT('\0'),	KEY_J  );
+			_set_keyname_(UNITEXT('k'),				UNITEXT('K'),				UNITEXT('\0'),	KEY_K  );
+			_set_keyname_(UNITEXT('l'),				UNITEXT('L'),				UNITEXT('\0'),	KEY_L  );
+			_set_keyname_(UNITEXT('m'),				UNITEXT('M'),				UNITEXT('\0'),	KEY_M  );
+			_set_keyname_(UNITEXT('n'),				UNITEXT('N'),				UNITEXT('\0'),	KEY_N  );
+			_set_keyname_(UNITEXT('o'),				UNITEXT('O'),				UNITEXT('\0'),	KEY_O  );
+			_set_keyname_(UNITEXT('p'),				UNITEXT('P'),				UNITEXT('\0'),	KEY_P  );
+			_set_keyname_(UNITEXT('q'),				UNITEXT('Q'),				UNITEXT('\0'),	KEY_Q  );
+			_set_keyname_(UNITEXT('r'),				UNITEXT('R'),				UNITEXT('\0'),	KEY_R  );
+			_set_keyname_(UNITEXT('s'),				UNITEXT('S'),				UNITEXT('\0'),	KEY_S  );
+			_set_keyname_(UNITEXT('t'),				UNITEXT('T'),				UNITEXT('\0'),	KEY_T  );
+			_set_keyname_(UNITEXT('u'),				UNITEXT('U'),				UNITEXT('\0'),	KEY_U  );
+			_set_keyname_(UNITEXT('v'),				UNITEXT('V'),				UNITEXT('\0'),	KEY_V  );
+			_set_keyname_(UNITEXT('w'),				UNITEXT('W'),				UNITEXT('\0'),	KEY_W  );
+			_set_keyname_(UNITEXT('x'),				UNITEXT('X'),				UNITEXT('\0'),	KEY_X  );
+			_set_keyname_(UNITEXT('y'),				UNITEXT('Y'),				UNITEXT('\0'),	KEY_Y  );
+			_set_keyname_(UNITEXT('z'),				UNITEXT('Z'),				UNITEXT('\0'),	KEY_Z  );
 
-			_set_keyname_(L'1',				L'!',				L'\0',	KEY_1  );
-			_set_keyname_(L'2',				L'@',				L'\0',	KEY_2  );
-			_set_keyname_(L'3',				L'#',				L'\0',	KEY_3  );
-			_set_keyname_(L'4',				L'$',				L'\0',	KEY_4  );
-			_set_keyname_(L'5',				L'%',				L'\0',	KEY_5  );
-			_set_keyname_(L'6',				L'^',				L'\0',	KEY_6  );
-			_set_keyname_(L'7',				L'&',				L'\0',	KEY_7  );
-			_set_keyname_(L'8',				L'*',				L'\0',	KEY_8  );
-			_set_keyname_(L'9',				L'(',				L'\0',	KEY_9  );
-			_set_keyname_(L'0',				L')',				L'\0',	KEY_0  );
+			_set_keyname_(UNITEXT('1'),				UNITEXT('!'),				UNITEXT('\0'),	KEY_1  );
+			_set_keyname_(UNITEXT('2'),				UNITEXT('@'),				UNITEXT('\0'),	KEY_2  );
+			_set_keyname_(UNITEXT('3'),				UNITEXT('#'),				UNITEXT('\0'),	KEY_3  );
+			_set_keyname_(UNITEXT('4'),				UNITEXT('$'),				UNITEXT('\0'),	KEY_4  );
+			_set_keyname_(UNITEXT('5'),				UNITEXT('%'),				UNITEXT('\0'),	KEY_5  );
+			_set_keyname_(UNITEXT('6'),				UNITEXT('^'),				UNITEXT('\0'),	KEY_6  );
+			_set_keyname_(UNITEXT('7'),				UNITEXT('&'),				UNITEXT('\0'),	KEY_7  );
+			_set_keyname_(UNITEXT('8'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_8  );
+			_set_keyname_(UNITEXT('9'),				UNITEXT('('),				UNITEXT('\0'),	KEY_9  );
+			_set_keyname_(UNITEXT('0'),				UNITEXT(')'),				UNITEXT('\0'),	KEY_0  );
 
-			_set_keyname_(L',',				L'<',				L'\0',	KEY_COMMA  );
-			_set_keyname_(L'.',				L'>',				L'\0',	KEY_PERIOD  );
-			_set_keyname_(L'/',				L'?',				L'\0',	KEY_SLASH  );
+			_set_keyname_(UNITEXT(','),				UNITEXT('<'),				UNITEXT('\0'),	KEY_COMMA  );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('>'),				UNITEXT('\0'),	KEY_PERIOD  );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('?'),				UNITEXT('\0'),	KEY_SLASH  );
 
-			_set_keyname_(L'[',				L'{',				L'\0',	KEY_LBRACKET  );
-			_set_keyname_(L']',				L'}',				L'\0',	KEY_RBRACKET  );
+			_set_keyname_(UNITEXT('['),				UNITEXT('{'),				UNITEXT('\0'),	KEY_LBRACKET  );
+			_set_keyname_(UNITEXT(']'),				UNITEXT('}'),				UNITEXT('\0'),	KEY_RBRACKET  );
 
-			_set_keyname_(L';',				L':',				L'\0',	KEY_SEMICOLON  );
-			_set_keyname_(L'\'',			L'\"',			L'\0',	KEY_APOSTROPHE  );
-			_set_keyname_(L'`',				L'~',				L'\0',	KEY_TICK  );
-			_set_keyname_(L'\\',			L'|',				L'\0',	KEY_BACKSLASH  );
+			_set_keyname_(UNITEXT(';'),				UNITEXT(':'),				UNITEXT('\0'),	KEY_SEMICOLON  );
+			_set_keyname_(UNITEXT('\''),			UNITEXT('\"'),			UNITEXT('\0'),	KEY_APOSTROPHE  );
+			_set_keyname_(UNITEXT('`'),				UNITEXT('~'),				UNITEXT('\0'),	KEY_TICK  );
+			_set_keyname_(UNITEXT('\\'),			UNITEXT('|'),				UNITEXT('\0'),	KEY_BACKSLASH  );
 
-			_set_keyname_(L'-',				L'_',				L'\0',	KEY_MINUS  );
-			_set_keyname_(L'=',				L'+',				L'\0',	KEY_EQUAL  );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('_'),				UNITEXT('\0'),	KEY_MINUS  );
+			_set_keyname_(UNITEXT('='),				UNITEXT('+'),				UNITEXT('\0'),	KEY_EQUAL  );
 
 			break;
 
 		case LANGUAGE_ID_UK:
-			_set_keyname_(L'-',				L'-',				L'\0',	KEY_KPMINUS );
-			_set_keyname_(L'+',				L'+',				L'\0',	KEY_KPPLUS );
-			_set_keyname_(L'\n',			L'\n',			L'\0',	KEY_KPENTER );
-			_set_keyname_(L'/',				L'/',				L'\0',	KEY_KPSLASH );
-			_set_keyname_(L'.',				L'.',				L'\0',	KEY_KPDEL );
-			_set_keyname_(L'*',				L'*',				L'\0',	KEY_KPSTAR );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('-'),				UNITEXT('\0'),	KEY_KPMINUS );
+			_set_keyname_(UNITEXT('+'),				UNITEXT('+'),				UNITEXT('\0'),	KEY_KPPLUS );
+			_set_keyname_(UNITEXT('\n'),			UNITEXT('\n'),			UNITEXT('\0'),	KEY_KPENTER );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_KPSLASH );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('.'),				UNITEXT('\0'),	KEY_KPDEL );
+			_set_keyname_(UNITEXT('*'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_KPSTAR );
 
-			_set_keyname_(L'a',				L'A',				L'\0',	KEY_A  );
-			_set_keyname_(L'b',				L'B',				L'\0',	KEY_B  );
-			_set_keyname_(L'c',				L'C',				L'\0',	KEY_C  );
-			_set_keyname_(L'd',				L'D',				L'\0',	KEY_D  );
-			_set_keyname_(L'e',				L'E',				L'\0',	KEY_E  );
-			_set_keyname_(L'f',				L'F',				L'\0',	KEY_F  );
-			_set_keyname_(L'g',				L'G',				L'\0',	KEY_G  );
-			_set_keyname_(L'h',				L'H',				L'\0',	KEY_H  );
-			_set_keyname_(L'i',				L'I',				L'\0',	KEY_I  );
-			_set_keyname_(L'j',				L'J',				L'\0',	KEY_J  );
-			_set_keyname_(L'k',				L'K',				L'\0',	KEY_K  );
-			_set_keyname_(L'l',				L'L',				L'\0',	KEY_L  );
-			_set_keyname_(L'm',				L'M',				L'\0',	KEY_M  );
-			_set_keyname_(L'n',				L'N',				L'\0',	KEY_N  );
-			_set_keyname_(L'o',				L'O',				L'\0',	KEY_O  );
-			_set_keyname_(L'p',				L'P',				L'\0',	KEY_P  );
-			_set_keyname_(L'q',				L'Q',				L'\0',	KEY_Q  );
-			_set_keyname_(L'r',				L'R',				L'\0',	KEY_R  );
-			_set_keyname_(L's',				L'S',				L'\0',	KEY_S  );
-			_set_keyname_(L't',				L'T',				L'\0',	KEY_T  );
-			_set_keyname_(L'u',				L'U',				L'\0',	KEY_U  );
-			_set_keyname_(L'v',				L'V',				L'\0',	KEY_V  );
-			_set_keyname_(L'w',				L'W',				L'\0',	KEY_W  );
-			_set_keyname_(L'x',				L'X',				L'\0',	KEY_X  );
-			_set_keyname_(L'y',				L'Y',				L'\0',	KEY_Y  );
-			_set_keyname_(L'z',				L'Z',				L'\0',	KEY_Z  );
+			_set_keyname_(UNITEXT('a'),				UNITEXT('A'),				UNITEXT('\0'),	KEY_A  );
+			_set_keyname_(UNITEXT('b'),				UNITEXT('B'),				UNITEXT('\0'),	KEY_B  );
+			_set_keyname_(UNITEXT('c'),				UNITEXT('C'),				UNITEXT('\0'),	KEY_C  );
+			_set_keyname_(UNITEXT('d'),				UNITEXT('D'),				UNITEXT('\0'),	KEY_D  );
+			_set_keyname_(UNITEXT('e'),				UNITEXT('E'),				UNITEXT('\0'),	KEY_E  );
+			_set_keyname_(UNITEXT('f'),				UNITEXT('F'),				UNITEXT('\0'),	KEY_F  );
+			_set_keyname_(UNITEXT('g'),				UNITEXT('G'),				UNITEXT('\0'),	KEY_G  );
+			_set_keyname_(UNITEXT('h'),				UNITEXT('H'),				UNITEXT('\0'),	KEY_H  );
+			_set_keyname_(UNITEXT('i'),				UNITEXT('I'),				UNITEXT('\0'),	KEY_I  );
+			_set_keyname_(UNITEXT('j'),				UNITEXT('J'),				UNITEXT('\0'),	KEY_J  );
+			_set_keyname_(UNITEXT('k'),				UNITEXT('K'),				UNITEXT('\0'),	KEY_K  );
+			_set_keyname_(UNITEXT('l'),				UNITEXT('L'),				UNITEXT('\0'),	KEY_L  );
+			_set_keyname_(UNITEXT('m'),				UNITEXT('M'),				UNITEXT('\0'),	KEY_M  );
+			_set_keyname_(UNITEXT('n'),				UNITEXT('N'),				UNITEXT('\0'),	KEY_N  );
+			_set_keyname_(UNITEXT('o'),				UNITEXT('O'),				UNITEXT('\0'),	KEY_O  );
+			_set_keyname_(UNITEXT('p'),				UNITEXT('P'),				UNITEXT('\0'),	KEY_P  );
+			_set_keyname_(UNITEXT('q'),				UNITEXT('Q'),				UNITEXT('\0'),	KEY_Q  );
+			_set_keyname_(UNITEXT('r'),				UNITEXT('R'),				UNITEXT('\0'),	KEY_R  );
+			_set_keyname_(UNITEXT('s'),				UNITEXT('S'),				UNITEXT('\0'),	KEY_S  );
+			_set_keyname_(UNITEXT('t'),				UNITEXT('T'),				UNITEXT('\0'),	KEY_T  );
+			_set_keyname_(UNITEXT('u'),				UNITEXT('U'),				UNITEXT('\0'),	KEY_U  );
+			_set_keyname_(UNITEXT('v'),				UNITEXT('V'),				UNITEXT('\0'),	KEY_V  );
+			_set_keyname_(UNITEXT('w'),				UNITEXT('W'),				UNITEXT('\0'),	KEY_W  );
+			_set_keyname_(UNITEXT('x'),				UNITEXT('X'),				UNITEXT('\0'),	KEY_X  );
+			_set_keyname_(UNITEXT('y'),				UNITEXT('Y'),				UNITEXT('\0'),	KEY_Y  );
+			_set_keyname_(UNITEXT('z'),				UNITEXT('Z'),				UNITEXT('\0'),	KEY_Z  );
 
-			_set_keyname_(L'1',				L'!',				L'\0',	KEY_1  );
-			_set_keyname_(L'2',				L'\"',			L'\0',	KEY_2  );
-			_set_keyname_(L'3',				0x00A3,			L'\0',	KEY_3  );	//£ GBP SIGN
-			_set_keyname_(L'4',				L'$',				L'\x20ac',		KEY_4  ); // € EUR SIGN
-			_set_keyname_(L'5',				L'%',				L'\0',	KEY_5  );
-			_set_keyname_(L'6',				L'^',				L'\0',	KEY_6  );
-			_set_keyname_(L'7',				L'&',				L'\0',	KEY_7  );
-			_set_keyname_(L'8',				L'*',				L'\0',	KEY_8  );
-			_set_keyname_(L'9',				L'(',				L'\0',	KEY_9  );
-			_set_keyname_(L'0',				L')',				L'\0',	KEY_0  );
+			_set_keyname_(UNITEXT('1'),				UNITEXT('!'),				UNITEXT('\0'),	KEY_1  );
+			_set_keyname_(UNITEXT('2'),				UNITEXT('\"'),			UNITEXT('\0'),	KEY_2  );
+			_set_keyname_(UNITEXT('3'),				0x00A3,			UNITEXT('\0'),	KEY_3  );	//£ GBP SIGN
+			_set_keyname_(UNITEXT('4'),				UNITEXT('$'),				UNITEXT('\x20ac'),		KEY_4  ); // € EUR SIGN
+			_set_keyname_(UNITEXT('5'),				UNITEXT('%'),				UNITEXT('\0'),	KEY_5  );
+			_set_keyname_(UNITEXT('6'),				UNITEXT('^'),				UNITEXT('\0'),	KEY_6  );
+			_set_keyname_(UNITEXT('7'),				UNITEXT('&'),				UNITEXT('\0'),	KEY_7  );
+			_set_keyname_(UNITEXT('8'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_8  );
+			_set_keyname_(UNITEXT('9'),				UNITEXT('('),				UNITEXT('\0'),	KEY_9  );
+			_set_keyname_(UNITEXT('0'),				UNITEXT(')'),				UNITEXT('\0'),	KEY_0  );
 
-			_set_keyname_(L',',				L'<',				L'\0',	KEY_COMMA  );
-			_set_keyname_(L'.',				L'>',				L'\0',	KEY_PERIOD  );
-			_set_keyname_(L'/',				L'?',				L'\0',	KEY_SLASH  );
+			_set_keyname_(UNITEXT(','),				UNITEXT('<'),				UNITEXT('\0'),	KEY_COMMA  );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('>'),				UNITEXT('\0'),	KEY_PERIOD  );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('?'),				UNITEXT('\0'),	KEY_SLASH  );
 
-			_set_keyname_(L'[',				L'{',				L'\0',	KEY_LBRACKET  );
-			_set_keyname_(L']',				L'}',				L'\0',	KEY_RBRACKET  );
+			_set_keyname_(UNITEXT('['),				UNITEXT('{'),				UNITEXT('\0'),	KEY_LBRACKET  );
+			_set_keyname_(UNITEXT(']'),				UNITEXT('}'),				UNITEXT('\0'),	KEY_RBRACKET  );
 
-			_set_keyname_(L';',				L':',				L'\0',	KEY_SEMICOLON  );
-			_set_keyname_(L'\'',			L'@',				L'\0',	KEY_APOSTROPHE  );
-			_set_keyname_(L'`',				0x00AC,			0x00A6,	KEY_TICK  );	//¬¦ (not, broken bar)
-			_set_keyname_(L'#',				L'~',				L'\0',	KEY_BACKSLASH  );
+			_set_keyname_(UNITEXT(';'),				UNITEXT(':'),				UNITEXT('\0'),	KEY_SEMICOLON  );
+			_set_keyname_(UNITEXT('\''),			UNITEXT('@'),				UNITEXT('\0'),	KEY_APOSTROPHE  );
+			_set_keyname_(UNITEXT('`'),				0x00AC,			0x00A6,	KEY_TICK  );	//¬¦ (not, broken bar)
+			_set_keyname_(UNITEXT('#'),				UNITEXT('~'),				UNITEXT('\0'),	KEY_BACKSLASH  );
 
-			_set_keyname_(L'-',				L'_',				L'\0',	KEY_MINUS  );
-			_set_keyname_(L'=',				L'+',				L'\0',	KEY_EQUAL  );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('_'),				UNITEXT('\0'),	KEY_MINUS  );
+			_set_keyname_(UNITEXT('='),				UNITEXT('+'),				UNITEXT('\0'),	KEY_EQUAL  );
 
-			_set_keyname_(L'\\',			L'|',				L'\0',	KEY_102  );
+			_set_keyname_(UNITEXT('\\'),			UNITEXT('|'),				UNITEXT('\0'),	KEY_102  );
 
 			m_shift2Key = KEY_RALT;
 			break;
 
 		case LANGUAGE_ID_GERMAN:
-			_set_keyname_(L'-',				L'-',				L'\0',	KEY_KPMINUS );
-			_set_keyname_(L'+',				L'+',				L'\0',	KEY_KPPLUS );
-			_set_keyname_(L'\n',			L'\n',			L'\0',	KEY_KPENTER );
-			_set_keyname_(L'/',				L'/',				L'\0',	KEY_KPSLASH );
-			_set_keyname_(L',',				L',',				L'\0',	KEY_KPDEL );
-			_set_keyname_(L'*',				L'*',				L'\0',	KEY_KPSTAR );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('-'),				UNITEXT('\0'),	KEY_KPMINUS );
+			_set_keyname_(UNITEXT('+'),				UNITEXT('+'),				UNITEXT('\0'),	KEY_KPPLUS );
+			_set_keyname_(UNITEXT('\n'),			UNITEXT('\n'),			UNITEXT('\0'),	KEY_KPENTER );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_KPSLASH );
+			_set_keyname_(UNITEXT(','),				UNITEXT(','),				UNITEXT('\0'),	KEY_KPDEL );
+			_set_keyname_(UNITEXT('*'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_KPSTAR );
 
-			_set_keyname_(L'a',				L'A',				L'\0',	KEY_A  );
-			_set_keyname_(L'b',				L'B',				L'\0',	KEY_B  );
-			_set_keyname_(L'c',				L'C',				L'\0',	KEY_C  );
-			_set_keyname_(L'd',				L'D',				L'\0',	KEY_D  );
-			_set_keyname_(L'e',				L'E',				L'\0',	KEY_E  );
-			_set_keyname_(L'f',				L'F',				L'\0',	KEY_F  );
-			_set_keyname_(L'g',				L'G',				L'\0',	KEY_G  );
-			_set_keyname_(L'h',				L'H',				L'\0',	KEY_H  );
-			_set_keyname_(L'i',				L'I',				L'\0',	KEY_I  );
-			_set_keyname_(L'j',				L'J',				L'\0',	KEY_J  );
-			_set_keyname_(L'k',				L'K',				L'\0',	KEY_K  );
-			_set_keyname_(L'l',				L'L',				L'\0',	KEY_L  );
-			_set_keyname_(L'm',				L'M',				0x00B5,	KEY_M  );	//µ (micro)
-			_set_keyname_(L'n',				L'N',				L'\0',	KEY_N  );
-			_set_keyname_(L'o',				L'O',				L'\0',	KEY_O  );
-			_set_keyname_(L'p',				L'P',				L'\0',	KEY_P  );
-			_set_keyname_(L'q',				L'Q',				L'@',		KEY_Q  );
-			_set_keyname_(L'r',				L'R',				L'\0',	KEY_R  );
-			_set_keyname_(L's',				L'S',				L'\0',	KEY_S  );
-			_set_keyname_(L't',				L'T',				L'\0',	KEY_T  );
-			_set_keyname_(L'u',				L'U',				L'\0',	KEY_U  );
-			_set_keyname_(L'v',				L'V',				L'\0',	KEY_V  );
-			_set_keyname_(L'w',				L'W',				L'\0',	KEY_W  );
-			_set_keyname_(L'x',				L'X',				L'\0',	KEY_X  );
-			_set_keyname_(L'z',				L'Z',				L'\0',	KEY_Y  );
-			_set_keyname_(L'y',				L'Y',				L'\0',	KEY_Z  );
+			_set_keyname_(UNITEXT('a'),				UNITEXT('A'),				UNITEXT('\0'),	KEY_A  );
+			_set_keyname_(UNITEXT('b'),				UNITEXT('B'),				UNITEXT('\0'),	KEY_B  );
+			_set_keyname_(UNITEXT('c'),				UNITEXT('C'),				UNITEXT('\0'),	KEY_C  );
+			_set_keyname_(UNITEXT('d'),				UNITEXT('D'),				UNITEXT('\0'),	KEY_D  );
+			_set_keyname_(UNITEXT('e'),				UNITEXT('E'),				UNITEXT('\0'),	KEY_E  );
+			_set_keyname_(UNITEXT('f'),				UNITEXT('F'),				UNITEXT('\0'),	KEY_F  );
+			_set_keyname_(UNITEXT('g'),				UNITEXT('G'),				UNITEXT('\0'),	KEY_G  );
+			_set_keyname_(UNITEXT('h'),				UNITEXT('H'),				UNITEXT('\0'),	KEY_H  );
+			_set_keyname_(UNITEXT('i'),				UNITEXT('I'),				UNITEXT('\0'),	KEY_I  );
+			_set_keyname_(UNITEXT('j'),				UNITEXT('J'),				UNITEXT('\0'),	KEY_J  );
+			_set_keyname_(UNITEXT('k'),				UNITEXT('K'),				UNITEXT('\0'),	KEY_K  );
+			_set_keyname_(UNITEXT('l'),				UNITEXT('L'),				UNITEXT('\0'),	KEY_L  );
+			_set_keyname_(UNITEXT('m'),				UNITEXT('M'),				0x00B5,	KEY_M  );	//µ (micro)
+			_set_keyname_(UNITEXT('n'),				UNITEXT('N'),				UNITEXT('\0'),	KEY_N  );
+			_set_keyname_(UNITEXT('o'),				UNITEXT('O'),				UNITEXT('\0'),	KEY_O  );
+			_set_keyname_(UNITEXT('p'),				UNITEXT('P'),				UNITEXT('\0'),	KEY_P  );
+			_set_keyname_(UNITEXT('q'),				UNITEXT('Q'),				UNITEXT('@'),		KEY_Q  );
+			_set_keyname_(UNITEXT('r'),				UNITEXT('R'),				UNITEXT('\0'),	KEY_R  );
+			_set_keyname_(UNITEXT('s'),				UNITEXT('S'),				UNITEXT('\0'),	KEY_S  );
+			_set_keyname_(UNITEXT('t'),				UNITEXT('T'),				UNITEXT('\0'),	KEY_T  );
+			_set_keyname_(UNITEXT('u'),				UNITEXT('U'),				UNITEXT('\0'),	KEY_U  );
+			_set_keyname_(UNITEXT('v'),				UNITEXT('V'),				UNITEXT('\0'),	KEY_V  );
+			_set_keyname_(UNITEXT('w'),				UNITEXT('W'),				UNITEXT('\0'),	KEY_W  );
+			_set_keyname_(UNITEXT('x'),				UNITEXT('X'),				UNITEXT('\0'),	KEY_X  );
+			_set_keyname_(UNITEXT('z'),				UNITEXT('Z'),				UNITEXT('\0'),	KEY_Y  );
+			_set_keyname_(UNITEXT('y'),				UNITEXT('Y'),				UNITEXT('\0'),	KEY_Z  );
 
-			_set_keyname_(L'1',				L'!',				L'\0',	KEY_1  );
-			_set_keyname_(L'2',				L'"',				0x00B2,	KEY_2  );	//² (superscript 2)
-			_set_keyname_(L'3',				0x00A7,			0x00B3,	KEY_3  );	//§³ (section cubed)
-			_set_keyname_(L'4',				L'$',				L'\0',	KEY_4  );
-			_set_keyname_(L'5',				L'%',				L'\0',	KEY_5  );
-			_set_keyname_(L'6',				L'&',				L'\0',	KEY_6  );
-			_set_keyname_(L'7',				L'/',				L'{',		KEY_7  );
-			_set_keyname_(L'8',				L'(',				L'[',		KEY_8  );
-			_set_keyname_(L'9',				L')',				L']',		KEY_9  );
-			_set_keyname_(L'0',				L'=',				L'}',		KEY_0  );
+			_set_keyname_(UNITEXT('1'),				UNITEXT('!'),				UNITEXT('\0'),	KEY_1  );
+			_set_keyname_(UNITEXT('2'),				UNITEXT('"'),				0x00B2,	KEY_2  );	//² (superscript 2)
+			_set_keyname_(UNITEXT('3'),				0x00A7,			0x00B3,	KEY_3  );	//§³ (section cubed)
+			_set_keyname_(UNITEXT('4'),				UNITEXT('$'),				UNITEXT('\0'),	KEY_4  );
+			_set_keyname_(UNITEXT('5'),				UNITEXT('%'),				UNITEXT('\0'),	KEY_5  );
+			_set_keyname_(UNITEXT('6'),				UNITEXT('&'),				UNITEXT('\0'),	KEY_6  );
+			_set_keyname_(UNITEXT('7'),				UNITEXT('/'),				UNITEXT('{'),		KEY_7  );
+			_set_keyname_(UNITEXT('8'),				UNITEXT('('),				UNITEXT('['),		KEY_8  );
+			_set_keyname_(UNITEXT('9'),				UNITEXT(')'),				UNITEXT(']'),		KEY_9  );
+			_set_keyname_(UNITEXT('0'),				UNITEXT('='),				UNITEXT('}'),		KEY_0  );
 
-			_set_keyname_(L',',				L';',				L'\0',	KEY_COMMA  );
-			_set_keyname_(L'.',				L':',				L'\0',	KEY_PERIOD  );
-			_set_keyname_(L'-',				L'_',				L'\0',	KEY_SLASH  );
+			_set_keyname_(UNITEXT(','),				UNITEXT(';'),				UNITEXT('\0'),	KEY_COMMA  );
+			_set_keyname_(UNITEXT('.'),				UNITEXT(':'),				UNITEXT('\0'),	KEY_PERIOD  );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('_'),				UNITEXT('\0'),	KEY_SLASH  );
 
-			_set_keyname_(0x00FC,			0x00DC,			L'\0',	KEY_LBRACKET  );		//üÜ (umlaut)
-			_set_keyname_(L'+',				L'*',				L'~',		KEY_RBRACKET  );
+			_set_keyname_(0x00FC,			0x00DC,			UNITEXT('\0'),	KEY_LBRACKET  );		//üÜ (umlaut)
+			_set_keyname_(UNITEXT('+'),				UNITEXT('*'),				UNITEXT('~'),		KEY_RBRACKET  );
 
-			_set_keyname_(0x00F6,			0x00D6,			L'\0',	KEY_SEMICOLON  );		//öÖ (umlaut)
-			_set_keyname_(0x00E4,			0x00C4,			L'\0',	KEY_APOSTROPHE  );	//äÄ (umlaut)
-			_set_keyname_(L'^',				0x00B0,			L'\0',	KEY_TICK  );				//° (degree)
-			_set_keyname_(L'#',				L'\'',			L'\0',	KEY_BACKSLASH  );
+			_set_keyname_(0x00F6,			0x00D6,			UNITEXT('\0'),	KEY_SEMICOLON  );		//öÖ (umlaut)
+			_set_keyname_(0x00E4,			0x00C4,			UNITEXT('\0'),	KEY_APOSTROPHE  );	//äÄ (umlaut)
+			_set_keyname_(UNITEXT('^'),				0x00B0,			UNITEXT('\0'),	KEY_TICK  );				//° (degree)
+			_set_keyname_(UNITEXT('#'),				UNITEXT('\''),			UNITEXT('\0'),	KEY_BACKSLASH  );
 
-			_set_keyname_(0x00DF,			L'?',				L'\\',	KEY_MINUS  );				//ß (sharp s)
-			_set_keyname_(0x00B4,			L'`',				L'\0',	KEY_EQUAL  );				//´ (acute)
+			_set_keyname_(0x00DF,			UNITEXT('?'),				UNITEXT('\\'),	KEY_MINUS  );				//ß (sharp s)
+			_set_keyname_(0x00B4,			UNITEXT('`'),				UNITEXT('\0'),	KEY_EQUAL  );				//´ (acute)
 
-			_set_keyname_(L'<',				L'>',				L'|',		KEY_102  );
+			_set_keyname_(UNITEXT('<'),				UNITEXT('>'),				UNITEXT('|'),		KEY_102  );
 
 			m_shift2Key = KEY_RALT;
 			break;
 
 		case LANGUAGE_ID_FRENCH:
-			_set_keyname_(L'-',				L'-',				L'\0',	KEY_KPMINUS );
-			_set_keyname_(L'+',				L'+',				L'\0',	KEY_KPPLUS );
-			_set_keyname_(L'\n',			L'\n',			L'\0',	KEY_KPENTER );
-			_set_keyname_(L'/',				L'/',				L'\0',	KEY_KPSLASH );
-			_set_keyname_(L'.',				L'.',				L'\0',	KEY_KPDEL );
-			_set_keyname_(L'*',				L'*',				L'\0',	KEY_KPSTAR );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('-'),				UNITEXT('\0'),	KEY_KPMINUS );
+			_set_keyname_(UNITEXT('+'),				UNITEXT('+'),				UNITEXT('\0'),	KEY_KPPLUS );
+			_set_keyname_(UNITEXT('\n'),			UNITEXT('\n'),			UNITEXT('\0'),	KEY_KPENTER );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_KPSLASH );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('.'),				UNITEXT('\0'),	KEY_KPDEL );
+			_set_keyname_(UNITEXT('*'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_KPSTAR );
 
-			_set_keyname_(L'q',				L'Q',				L'\0',	KEY_A  );
-			_set_keyname_(L'b',				L'B',				L'\0',	KEY_B  );
-			_set_keyname_(L'c',				L'C',				L'\0',	KEY_C  );
-			_set_keyname_(L'd',				L'D',				L'\0',	KEY_D  );
-			_set_keyname_(L'e',				L'E',				L'\0',	KEY_E  );
-			_set_keyname_(L'f',				L'F',				L'\0',	KEY_F  );
-			_set_keyname_(L'g',				L'G',				L'\0',	KEY_G  );
-			_set_keyname_(L'h',				L'H',				L'\0',	KEY_H  );
-			_set_keyname_(L'i',				L'I',				L'\0',	KEY_I  );
-			_set_keyname_(L'j',				L'J',				L'\0',	KEY_J  );
-			_set_keyname_(L'k',				L'K',				L'\0',	KEY_K  );
-			_set_keyname_(L'l',				L'L',				L'\0',	KEY_L  );
-			_set_keyname_(L',',				L'?',				L'\0',	KEY_M  );
-			_set_keyname_(L'n',				L'N',				L'\0',	KEY_N  );
-			_set_keyname_(L'o',				L'O',				L'\0',	KEY_O  );
-			_set_keyname_(L'p',				L'P',				L'\0',	KEY_P  );
-			_set_keyname_(L'a',				L'A',				L'\0',	KEY_Q  );
-			_set_keyname_(L'r',				L'R',				L'\0',	KEY_R  );
-			_set_keyname_(L's',				L'S',				L'\0',	KEY_S  );
-			_set_keyname_(L't',				L'T',				L'\0',	KEY_T  );
-			_set_keyname_(L'u',				L'U',				L'\0',	KEY_U  );
-			_set_keyname_(L'v',				L'V',				L'\0',	KEY_V  );
-			_set_keyname_(L'z',				L'Z',				L'\0',	KEY_W  );
-			_set_keyname_(L'x',				L'X',				L'\0',	KEY_X  );
-			_set_keyname_(L'y',				L'Y',				L'\0',	KEY_Y  );
-			_set_keyname_(L'w',				L'W',				L'\0',	KEY_Z  );
+			_set_keyname_(UNITEXT('q'),				UNITEXT('Q'),				UNITEXT('\0'),	KEY_A  );
+			_set_keyname_(UNITEXT('b'),				UNITEXT('B'),				UNITEXT('\0'),	KEY_B  );
+			_set_keyname_(UNITEXT('c'),				UNITEXT('C'),				UNITEXT('\0'),	KEY_C  );
+			_set_keyname_(UNITEXT('d'),				UNITEXT('D'),				UNITEXT('\0'),	KEY_D  );
+			_set_keyname_(UNITEXT('e'),				UNITEXT('E'),				UNITEXT('\0'),	KEY_E  );
+			_set_keyname_(UNITEXT('f'),				UNITEXT('F'),				UNITEXT('\0'),	KEY_F  );
+			_set_keyname_(UNITEXT('g'),				UNITEXT('G'),				UNITEXT('\0'),	KEY_G  );
+			_set_keyname_(UNITEXT('h'),				UNITEXT('H'),				UNITEXT('\0'),	KEY_H  );
+			_set_keyname_(UNITEXT('i'),				UNITEXT('I'),				UNITEXT('\0'),	KEY_I  );
+			_set_keyname_(UNITEXT('j'),				UNITEXT('J'),				UNITEXT('\0'),	KEY_J  );
+			_set_keyname_(UNITEXT('k'),				UNITEXT('K'),				UNITEXT('\0'),	KEY_K  );
+			_set_keyname_(UNITEXT('l'),				UNITEXT('L'),				UNITEXT('\0'),	KEY_L  );
+			_set_keyname_(UNITEXT(','),				UNITEXT('?'),				UNITEXT('\0'),	KEY_M  );
+			_set_keyname_(UNITEXT('n'),				UNITEXT('N'),				UNITEXT('\0'),	KEY_N  );
+			_set_keyname_(UNITEXT('o'),				UNITEXT('O'),				UNITEXT('\0'),	KEY_O  );
+			_set_keyname_(UNITEXT('p'),				UNITEXT('P'),				UNITEXT('\0'),	KEY_P  );
+			_set_keyname_(UNITEXT('a'),				UNITEXT('A'),				UNITEXT('\0'),	KEY_Q  );
+			_set_keyname_(UNITEXT('r'),				UNITEXT('R'),				UNITEXT('\0'),	KEY_R  );
+			_set_keyname_(UNITEXT('s'),				UNITEXT('S'),				UNITEXT('\0'),	KEY_S  );
+			_set_keyname_(UNITEXT('t'),				UNITEXT('T'),				UNITEXT('\0'),	KEY_T  );
+			_set_keyname_(UNITEXT('u'),				UNITEXT('U'),				UNITEXT('\0'),	KEY_U  );
+			_set_keyname_(UNITEXT('v'),				UNITEXT('V'),				UNITEXT('\0'),	KEY_V  );
+			_set_keyname_(UNITEXT('z'),				UNITEXT('Z'),				UNITEXT('\0'),	KEY_W  );
+			_set_keyname_(UNITEXT('x'),				UNITEXT('X'),				UNITEXT('\0'),	KEY_X  );
+			_set_keyname_(UNITEXT('y'),				UNITEXT('Y'),				UNITEXT('\0'),	KEY_Y  );
+			_set_keyname_(UNITEXT('w'),				UNITEXT('W'),				UNITEXT('\0'),	KEY_Z  );
 
-			_set_keyname_(L'&',				L'1',				L'\0',	KEY_1  );
-			_set_keyname_(0x00E9,			L'2',				L'~',		KEY_2  );	//é (acute)
-			_set_keyname_(L'"',				L'3',				L'#',		KEY_3  );
-			_set_keyname_(L'\'',			L'4',				L'{',		KEY_4  );
-			_set_keyname_(L'(',				L'5',				L'[',		KEY_5  );
-			_set_keyname_(L'-',				L'6',				L'|',		KEY_6  );
-			_set_keyname_(0x00E8,			L'7',				L'`',		KEY_7  );	//è (grave)
-			_set_keyname_(L'_',				L'8',				L'\\',	KEY_8  );
-			_set_keyname_(0x00E7,			L'9',				L'\0',	KEY_9  );	//ç (cedilla)
-			_set_keyname_(0x00E0,			L'0',				L'@',		KEY_0  );	//à (grave)
+			_set_keyname_(UNITEXT('&'),				UNITEXT('1'),				UNITEXT('\0'),	KEY_1  );
+			_set_keyname_(0x00E9,			UNITEXT('2'),				UNITEXT('~'),		KEY_2  );	//é (acute)
+			_set_keyname_(UNITEXT('"'),				UNITEXT('3'),				UNITEXT('#'),		KEY_3  );
+			_set_keyname_(UNITEXT('\''),			UNITEXT('4'),				UNITEXT('{'),		KEY_4  );
+			_set_keyname_(UNITEXT('('),				UNITEXT('5'),				UNITEXT('['),		KEY_5  );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('6'),				UNITEXT('|'),		KEY_6  );
+			_set_keyname_(0x00E8,			UNITEXT('7'),				UNITEXT('`'),		KEY_7  );	//è (grave)
+			_set_keyname_(UNITEXT('_'),				UNITEXT('8'),				UNITEXT('\\'),	KEY_8  );
+			_set_keyname_(0x00E7,			UNITEXT('9'),				UNITEXT('\0'),	KEY_9  );	//ç (cedilla)
+			_set_keyname_(0x00E0,			UNITEXT('0'),				UNITEXT('@'),		KEY_0  );	//à (grave)
 
-			_set_keyname_(L';',				L'.',				L'\0',	KEY_COMMA  );
-			_set_keyname_(L':',				L'/',				L'\0',	KEY_PERIOD  );
-			_set_keyname_(L'!',				0x00A7,			L'\0',	KEY_SLASH  );				//§ (section)
+			_set_keyname_(UNITEXT(';'),				UNITEXT('.'),				UNITEXT('\0'),	KEY_COMMA  );
+			_set_keyname_(UNITEXT(':'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_PERIOD  );
+			_set_keyname_(UNITEXT('!'),				0x00A7,			UNITEXT('\0'),	KEY_SLASH  );				//§ (section)
 
-			_set_keyname_(L'^',				0x00A8,			L'\0',	KEY_LBRACKET  );		//¨ (diaeresis)
-			_set_keyname_(L'$',				0x00A3,			0x00A4,	KEY_RBRACKET  );		//£¤ (pound currency)
+			_set_keyname_(UNITEXT('^'),				0x00A8,			UNITEXT('\0'),	KEY_LBRACKET  );		//¨ (diaeresis)
+			_set_keyname_(UNITEXT('$'),				0x00A3,			0x00A4,	KEY_RBRACKET  );		//£¤ (pound currency)
 
-			_set_keyname_(L'm',				L'M',				L'\0',	KEY_SEMICOLON  );
-			_set_keyname_(0x00F9,			L'%',				L'\0',	KEY_APOSTROPHE  );	//ù (grave)
-			_set_keyname_(0x00B2,			L'\0',			L'\0',	KEY_TICK  );				//² (superscript 2)
-			_set_keyname_(L'*',				0x00B5,			L'\0',	KEY_BACKSLASH  );		//µ (micro)
+			_set_keyname_(UNITEXT('m'),				UNITEXT('M'),				UNITEXT('\0'),	KEY_SEMICOLON  );
+			_set_keyname_(0x00F9,			UNITEXT('%'),				UNITEXT('\0'),	KEY_APOSTROPHE  );	//ù (grave)
+			_set_keyname_(0x00B2,			UNITEXT('\0'),			UNITEXT('\0'),	KEY_TICK  );				//² (superscript 2)
+			_set_keyname_(UNITEXT('*'),				0x00B5,			UNITEXT('\0'),	KEY_BACKSLASH  );		//µ (micro)
 
-			_set_keyname_(L')',				0x00B0,			L']',		KEY_MINUS  );				//° (degree)
-			_set_keyname_(L'=',				L'+',				L'}',		KEY_EQUAL  );
+			_set_keyname_(UNITEXT(')'),				0x00B0,			UNITEXT(']'),		KEY_MINUS  );				//° (degree)
+			_set_keyname_(UNITEXT('='),				UNITEXT('+'),				UNITEXT('}'),		KEY_EQUAL  );
 
-			_set_keyname_(L'<',				L'>',				L'\0',	KEY_102  );
+			_set_keyname_(UNITEXT('<'),				UNITEXT('>'),				UNITEXT('\0'),	KEY_102  );
 
 			m_shift2Key = KEY_RALT;
 			break;
 
 		case LANGUAGE_ID_ITALIAN:
-			_set_keyname_(L'-',				L'-',				L'\0',	KEY_KPMINUS );
-			_set_keyname_(L'+',				L'+',				L'\0',	KEY_KPPLUS );
-			_set_keyname_(L'\n',			L'\n',			L'\0',	KEY_KPENTER );
-			_set_keyname_(L'/',				L'/',				L'\0',	KEY_KPSLASH );
-			_set_keyname_(L'.',				L'.',				L'\0',	KEY_KPDEL );
-			_set_keyname_(L'*',				L'*',				L'\0',	KEY_KPSTAR );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('-'),				UNITEXT('\0'),	KEY_KPMINUS );
+			_set_keyname_(UNITEXT('+'),				UNITEXT('+'),				UNITEXT('\0'),	KEY_KPPLUS );
+			_set_keyname_(UNITEXT('\n'),			UNITEXT('\n'),			UNITEXT('\0'),	KEY_KPENTER );
+			_set_keyname_(UNITEXT('/'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_KPSLASH );
+			_set_keyname_(UNITEXT('.'),				UNITEXT('.'),				UNITEXT('\0'),	KEY_KPDEL );
+			_set_keyname_(UNITEXT('*'),				UNITEXT('*'),				UNITEXT('\0'),	KEY_KPSTAR );
 
-			_set_keyname_(L'a',				L'A',				L'\0',	KEY_A  );
-			_set_keyname_(L'b',				L'B',				L'\0',	KEY_B  );
-			_set_keyname_(L'c',				L'C',				L'\0',	KEY_C  );
-			_set_keyname_(L'd',				L'D',				L'\0',	KEY_D  );
-			_set_keyname_(L'e',				L'E',				L'\0',	KEY_E  );
-			_set_keyname_(L'f',				L'F',				L'\0',	KEY_F  );
-			_set_keyname_(L'g',				L'G',				L'\0',	KEY_G  );
-			_set_keyname_(L'h',				L'H',				L'\0',	KEY_H  );
-			_set_keyname_(L'i',				L'I',				L'\0',	KEY_I  );
-			_set_keyname_(L'j',				L'J',				L'\0',	KEY_J  );
-			_set_keyname_(L'k',				L'K',				L'\0',	KEY_K  );
-			_set_keyname_(L'l',				L'L',				L'\0',	KEY_L  );
-			_set_keyname_(L'm',				L'M',				L'\0',	KEY_M  );
-			_set_keyname_(L'n',				L'N',				L'\0',	KEY_N  );
-			_set_keyname_(L'o',				L'O',				L'\0',	KEY_O  );
-			_set_keyname_(L'p',				L'P',				L'\0',	KEY_P  );
-			_set_keyname_(L'q',				L'Q',				L'\0',	KEY_Q  );
-			_set_keyname_(L'r',				L'R',				L'\0',	KEY_R  );
-			_set_keyname_(L's',				L'S',				L'\0',	KEY_S  );
-			_set_keyname_(L't',				L'T',				L'\0',	KEY_T  );
-			_set_keyname_(L'u',				L'U',				L'\0',	KEY_U  );
-			_set_keyname_(L'v',				L'V',				L'\0',	KEY_V  );
-			_set_keyname_(L'w',				L'W',				L'\0',	KEY_W  );
-			_set_keyname_(L'x',				L'X',				L'\0',	KEY_X  );
-			_set_keyname_(L'y',				L'Y',				L'\0',	KEY_Y  );
-			_set_keyname_(L'z',				L'Z',				L'\0',	KEY_Z  );
+			_set_keyname_(UNITEXT('a'),				UNITEXT('A'),				UNITEXT('\0'),	KEY_A  );
+			_set_keyname_(UNITEXT('b'),				UNITEXT('B'),				UNITEXT('\0'),	KEY_B  );
+			_set_keyname_(UNITEXT('c'),				UNITEXT('C'),				UNITEXT('\0'),	KEY_C  );
+			_set_keyname_(UNITEXT('d'),				UNITEXT('D'),				UNITEXT('\0'),	KEY_D  );
+			_set_keyname_(UNITEXT('e'),				UNITEXT('E'),				UNITEXT('\0'),	KEY_E  );
+			_set_keyname_(UNITEXT('f'),				UNITEXT('F'),				UNITEXT('\0'),	KEY_F  );
+			_set_keyname_(UNITEXT('g'),				UNITEXT('G'),				UNITEXT('\0'),	KEY_G  );
+			_set_keyname_(UNITEXT('h'),				UNITEXT('H'),				UNITEXT('\0'),	KEY_H  );
+			_set_keyname_(UNITEXT('i'),				UNITEXT('I'),				UNITEXT('\0'),	KEY_I  );
+			_set_keyname_(UNITEXT('j'),				UNITEXT('J'),				UNITEXT('\0'),	KEY_J  );
+			_set_keyname_(UNITEXT('k'),				UNITEXT('K'),				UNITEXT('\0'),	KEY_K  );
+			_set_keyname_(UNITEXT('l'),				UNITEXT('L'),				UNITEXT('\0'),	KEY_L  );
+			_set_keyname_(UNITEXT('m'),				UNITEXT('M'),				UNITEXT('\0'),	KEY_M  );
+			_set_keyname_(UNITEXT('n'),				UNITEXT('N'),				UNITEXT('\0'),	KEY_N  );
+			_set_keyname_(UNITEXT('o'),				UNITEXT('O'),				UNITEXT('\0'),	KEY_O  );
+			_set_keyname_(UNITEXT('p'),				UNITEXT('P'),				UNITEXT('\0'),	KEY_P  );
+			_set_keyname_(UNITEXT('q'),				UNITEXT('Q'),				UNITEXT('\0'),	KEY_Q  );
+			_set_keyname_(UNITEXT('r'),				UNITEXT('R'),				UNITEXT('\0'),	KEY_R  );
+			_set_keyname_(UNITEXT('s'),				UNITEXT('S'),				UNITEXT('\0'),	KEY_S  );
+			_set_keyname_(UNITEXT('t'),				UNITEXT('T'),				UNITEXT('\0'),	KEY_T  );
+			_set_keyname_(UNITEXT('u'),				UNITEXT('U'),				UNITEXT('\0'),	KEY_U  );
+			_set_keyname_(UNITEXT('v'),				UNITEXT('V'),				UNITEXT('\0'),	KEY_V  );
+			_set_keyname_(UNITEXT('w'),				UNITEXT('W'),				UNITEXT('\0'),	KEY_W  );
+			_set_keyname_(UNITEXT('x'),				UNITEXT('X'),				UNITEXT('\0'),	KEY_X  );
+			_set_keyname_(UNITEXT('y'),				UNITEXT('Y'),				UNITEXT('\0'),	KEY_Y  );
+			_set_keyname_(UNITEXT('z'),				UNITEXT('Z'),				UNITEXT('\0'),	KEY_Z  );
 
-			_set_keyname_(L'1',				L'!',				L'\0',	KEY_1  );
-			_set_keyname_(L'2',				L'"',				L'\0',	KEY_2  );
-			_set_keyname_(L'3',				0x00A3,			L'\0',	KEY_3  );		//£ GBP SIGN
-			_set_keyname_(L'4',				L'$',				L'\0',	KEY_4  );
-			_set_keyname_(L'5',				L'%',				L'\0',	KEY_5  );
-			_set_keyname_(L'6',				L'&',				L'\0',	KEY_6  );
-			_set_keyname_(L'7',				L'/',				L'\0',	KEY_7  );
-			_set_keyname_(L'8',				L'(',				L'\0',	KEY_8  );
-			_set_keyname_(L'9',				L')',				L'\0',	KEY_9  );
-			_set_keyname_(L'0',				L'=',				L'\0',	KEY_0  );
+			_set_keyname_(UNITEXT('1'),				UNITEXT('!'),				UNITEXT('\0'),	KEY_1  );
+			_set_keyname_(UNITEXT('2'),				UNITEXT('"'),				UNITEXT('\0'),	KEY_2  );
+			_set_keyname_(UNITEXT('3'),				0x00A3,			UNITEXT('\0'),	KEY_3  );		//£ GBP SIGN
+			_set_keyname_(UNITEXT('4'),				UNITEXT('$'),				UNITEXT('\0'),	KEY_4  );
+			_set_keyname_(UNITEXT('5'),				UNITEXT('%'),				UNITEXT('\0'),	KEY_5  );
+			_set_keyname_(UNITEXT('6'),				UNITEXT('&'),				UNITEXT('\0'),	KEY_6  );
+			_set_keyname_(UNITEXT('7'),				UNITEXT('/'),				UNITEXT('\0'),	KEY_7  );
+			_set_keyname_(UNITEXT('8'),				UNITEXT('('),				UNITEXT('\0'),	KEY_8  );
+			_set_keyname_(UNITEXT('9'),				UNITEXT(')'),				UNITEXT('\0'),	KEY_9  );
+			_set_keyname_(UNITEXT('0'),				UNITEXT('='),				UNITEXT('\0'),	KEY_0  );
 
-			_set_keyname_(L',',				L';',				L'\0',	KEY_COMMA  );
-			_set_keyname_(L'.',				L':',				L'\0',	KEY_PERIOD  );
-			_set_keyname_(L'-',				L'_',				L'\0',	KEY_SLASH  );
+			_set_keyname_(UNITEXT(','),				UNITEXT(';'),				UNITEXT('\0'),	KEY_COMMA  );
+			_set_keyname_(UNITEXT('.'),				UNITEXT(':'),				UNITEXT('\0'),	KEY_PERIOD  );
+			_set_keyname_(UNITEXT('-'),				UNITEXT('_'),				UNITEXT('\0'),	KEY_SLASH  );
 
-			_set_keyname_(0x00E8,			0x00E9,			L'[',		KEY_LBRACKET  );		//èé (grave acute)
-			_set_keyname_(L'+',				L'*',				L']',		KEY_RBRACKET  );
+			_set_keyname_(0x00E8,			0x00E9,			UNITEXT('['),		KEY_LBRACKET  );		//èé (grave acute)
+			_set_keyname_(UNITEXT('+'),				UNITEXT('*'),				UNITEXT(']'),		KEY_RBRACKET  );
 
-			_set_keyname_(0x00F2,			0x00E7,			L'@',		KEY_SEMICOLON  );		//òç (grave cedilla)
-			_set_keyname_(0x00E0,			0x00B0,			L'#',		KEY_APOSTROPHE  );	//à° (grave degree)
-			_set_keyname_(L'\\',			L'|',				L'\0',	KEY_TICK  );
-			_set_keyname_(0x00F9,			0x00A7,			L'\0',	KEY_BACKSLASH  );		//ù§ (grave section)
+			_set_keyname_(0x00F2,			0x00E7,			UNITEXT('@'),		KEY_SEMICOLON  );		//òç (grave cedilla)
+			_set_keyname_(0x00E0,			0x00B0,			UNITEXT('#'),		KEY_APOSTROPHE  );	//à° (grave degree)
+			_set_keyname_(UNITEXT('\\'),			UNITEXT('|'),				UNITEXT('\0'),	KEY_TICK  );
+			_set_keyname_(0x00F9,			0x00A7,			UNITEXT('\0'),	KEY_BACKSLASH  );		//ù§ (grave section)
 
-			_set_keyname_(L'\'',			L'?',				L'\0',	KEY_MINUS  );
-			_set_keyname_(0x00EC,			L'^',				L'\0',	KEY_EQUAL  );				//ì (grave)
+			_set_keyname_(UNITEXT('\''),			UNITEXT('?'),				UNITEXT('\0'),	KEY_MINUS  );
+			_set_keyname_(0x00EC,			UNITEXT('^'),				UNITEXT('\0'),	KEY_EQUAL  );				//ì (grave)
 
-			_set_keyname_(L'<',				L'>',				L'\0',	KEY_102  );
+			_set_keyname_(UNITEXT('<'),				UNITEXT('>'),				UNITEXT('\0'),	KEY_102  );
 
 			m_shift2Key = KEY_RALT;
 			break;
@@ -1026,7 +1020,7 @@ Bool Keyboard::isAlt()
 WideChar Keyboard::getPrintableKey( KeyDefType key, Int state )
 {
 	if((key < 0 || key >= ARRAY_SIZE(m_keyNames)) || ( state < 0 || state >= MAX_KEY_STATES))
-		return L'\0';
+		return UNITEXT('\0');
 	if(state == 0)
 		return m_keyNames[key].stdKey;
 	else if(state == 1)

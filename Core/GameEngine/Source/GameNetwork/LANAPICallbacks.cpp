@@ -96,7 +96,7 @@ UnicodeString LANAPIInterface::getErrorStringFromReturnType( ReturnType ret )
 // TheSuperHackers @feature arcticdolphin 08/08/2026 Adds /me emotes to LAN player chat, consistent with WOL
 void LANAPI::RequestPlayerChat( UnicodeString message )
 {
-	if (message.startsWithNoCase(L"/me "))
+	if (message.startsWithNoCase(UNITEXT("/me ")))
 	{
 		RequestChat(UnicodeString(message.str() + 4), LANCHAT_EMOTE);
 		return;
@@ -136,7 +136,7 @@ void LANAPI::OnAccept( UnsignedInt playerIP, Bool status )
 		{
 			UnicodeString text;
 			text = TheGameText->fetch("GUI:HostWantsToStart");
-			OnChat(L"SYSTEM", m_localIP, text, LANCHAT_SYSTEM);
+			OnChat(UNITEXT("SYSTEM"), m_localIP, text, LANCHAT_SYSTEM);
 		}
 	}
 }
@@ -161,13 +161,13 @@ void LANAPI::OnHasMap( UnsignedInt playerIP, Bool status )
 			Bool willTransfer = TRUE;
 			if (mapData)
 			{
-				mapDisplayName.format(L"%ls", mapData->m_displayName.str());
+				mapDisplayName.format(UNITEXT("%ls"), mapData->m_displayName.str());
 				if (mapData->m_isOfficial)
 					willTransfer = FALSE;
 			}
 			else
 			{
-				mapDisplayName.format(L"%hs", m_currentGame->getMap().str());
+				mapDisplayName.format(UNITEXT("%hs"), m_currentGame->getMap().str());
 				willTransfer = WouldMapTransfer(m_currentGame->getMap());
 			}
 			if (!status)
@@ -177,7 +177,7 @@ void LANAPI::OnHasMap( UnsignedInt playerIP, Bool status )
 					text.format(TheGameText->fetch("GUI:PlayerNoMapWillTransfer"), m_currentGame->getLANSlot(i)->getName().str(), mapDisplayName.str());
 				else
 					text.format(TheGameText->fetch("GUI:PlayerNoMap"), m_currentGame->getLANSlot(i)->getName().str(), mapDisplayName.str());
-				OnChat(L"SYSTEM", m_localIP, text, LANCHAT_SYSTEM);
+				OnChat(UNITEXT("SYSTEM"), m_localIP, text, LANCHAT_SYSTEM);
 			}
 			lanUpdateSlotList();
 		}
@@ -191,7 +191,7 @@ void LANAPI::OnGameStartTimer( Int seconds )
 		text.format(TheGameText->fetch("LAN:GameStartTimerSingular"), seconds);
 	else
 		text.format(TheGameText->fetch("LAN:GameStartTimerPlural"), seconds);
-	OnChat(L"SYSTEM", m_localIP, text, LANCHAT_SYSTEM);
+	OnChat(UNITEXT("SYSTEM"), m_localIP, text, LANCHAT_SYSTEM);
 }
 
 void LANAPI::OnGameStart()
@@ -704,7 +704,7 @@ void LANAPI::OnChat( UnicodeString player, UnsignedInt ip, UnicodeString message
 			break;
 		case LANAPIInterface::LANCHAT_EMOTE:
 			unicodeChat = player;
-			unicodeChat.concat(L' ');
+			unicodeChat.concat(UNITEXT(' '));
 			unicodeChat.concat(message);
 			if (ip == m_localIP)
 				index =GadgetListBoxAddEntryText(chatWindow, unicodeChat, chatLocalActionColor, -1, -1);
@@ -733,9 +733,9 @@ void LANAPI::OnChat( UnicodeString player, UnsignedInt ip, UnicodeString message
 				}
 			}
 
-			unicodeChat = L"[";
+			unicodeChat = UNITEXT("[");
 			unicodeChat.concat(player);
-			unicodeChat.concat(L"] ");
+			unicodeChat.concat(UNITEXT("] "));
 			unicodeChat.concat(message);
 			if (ip == m_localIP)
 				index =GadgetListBoxAddEntryText(chatWindow, unicodeChat, chatColor, -1, -1);

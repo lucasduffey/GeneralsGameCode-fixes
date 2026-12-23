@@ -38,6 +38,7 @@
 #include "Common/INI.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Image.h"
+#include "Common/LocalFileSystem.h"
 #include "Common/NameKeyGenerator.h"
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
@@ -247,15 +248,14 @@ void ImageCollection::load( Int textureSize )
 	char buffer[ _MAX_PATH ];
 	INI ini;
 	// first load in the user created mapped image files if we have them.
-	WIN32_FIND_DATA findData;
 	AsciiString userDataPath;
 	if(TheGlobalData)
 	{
-		userDataPath.format("%sINI\\MappedImages\\*.ini",TheGlobalData->getPath_UserData().str());
-		HANDLE findHandle = FindFirstFile(userDataPath.str(), &findData);
-		if(findHandle != INVALID_HANDLE_VALUE)
+		userDataPath.format("%sINI\\MappedImages\\",TheGlobalData->getPath_UserData().str());
+		FilenameList filenames;
+		TheLocalFileSystem->getFileListInDirectory("", userDataPath, "*.ini", filenames, FALSE);
+		if(!filenames.empty())
 		{
-			FindClose(findHandle);
 			userDataPath.format("%sINI\\MappedImages",TheGlobalData->getPath_UserData().str());
 			ini.loadDirectory(userDataPath, INI_LOAD_OVERWRITE, nullptr );
 		}

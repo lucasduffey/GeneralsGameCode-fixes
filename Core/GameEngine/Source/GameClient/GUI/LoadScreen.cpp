@@ -390,7 +390,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 
 	m_percent = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( "SinglePlayerLoadScreen.wnd:Percent" ));
 	DEBUG_ASSERTCRASH(m_percent, ("Can't initialize the m_percent for the single player loadscreen"));
-	GadgetStaticTextSetText(m_percent,L"0%");
+	GadgetStaticTextSetText(m_percent,UNITEXT("0%"));
 	m_percent->winHide(TRUE);
 
 	m_objectiveWin = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( "SinglePlayerLoadScreen.wnd:ObjectivesWin" ));
@@ -570,7 +570,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 					shiftedPercent = 0;
 				Int percent = (shiftedPercent + FRAME_FUDGE_ADD)/1.3;
 				UnicodeString per;
-				per.format(L"%d%%",percent);
+				per.format(UNITEXT("%d%%"),percent);
 				TheMouse->setCursorTooltip(UnicodeString::TheEmptyString);
 				GadgetProgressBarSetProgress(m_progressBar, percent);
 				GadgetStaticTextSetText(m_percent, per);
@@ -659,7 +659,7 @@ void SinglePlayerLoadScreen::update( Int percent )
 {
 	percent = (percent + FRAME_FUDGE_ADD)/1.3;
 	UnicodeString per;
-	per.format(L"%d%%",percent);
+	per.format(UNITEXT("%d%%"),percent);
 	TheMouse->setCursorTooltip(UnicodeString::TheEmptyString);
 	GadgetProgressBarSetProgress(m_progressBar, percent);
 	GadgetStaticTextSetText(m_percent, per);
@@ -1078,7 +1078,7 @@ void ChallengeLoadScreen::init( GameInfo *game )
 					shiftedPercent = 0;
 				Int percent = (shiftedPercent + FRAME_FUDGE_ADD)/1.3;
 				UnicodeString per;
-				per.format(L"%d%%",percent);
+				per.format(UNITEXT("%d%%"),percent);
 				TheMouse->setCursorTooltip(UnicodeString::TheEmptyString);
 				GadgetProgressBarSetProgress(m_progressBar, percent);
 			}
@@ -1156,7 +1156,7 @@ void ChallengeLoadScreen::update( Int percent )
 {
 	percent = (percent + FRAME_FUDGE_ADD)/1.3;
 	UnicodeString per;
-	per.format(L"%d%%",percent);
+	per.format(UNITEXT("%d%%"),percent);
 	TheMouse->setCursorTooltip(UnicodeString::TheEmptyString);
 	GadgetProgressBarSetProgress(m_progressBar, percent);
 
@@ -1688,7 +1688,7 @@ GameSlot *lSlot = game->getSlot(game->getLocalSlotNum());
 		{
 			numWins += it->second;
 		}
-		formatString.format(L"%d/%d", numWins, numLosses);
+		formatString.format(UNITEXT("%d/%d"), numWins, numLosses);
 		GadgetStaticTextSetText(m_playerWinLosses[netSlot], formatString);
 		m_playerWinLosses[netSlot]->winSetEnabledTextColors(houseColor, m_playerWinLosses[netSlot]->winGetEnabledTextBorderColor());
 		// favoriteFaction
@@ -1730,7 +1730,7 @@ GameSlot *lSlot = game->getSlot(game->getLocalSlotNum());
 		}
 		numGames += GetAdditionalDisconnectsFromUserFile(stats.id);
 
-		formatString.format(L"%d", numGames);
+		formatString.format(UNITEXT("%d"), numGames);
 		GadgetStaticTextSetText(m_playerTotalDisconnects[netSlot], formatString);
 		m_playerTotalDisconnects[netSlot]->winSetEnabledTextColors(houseColor, m_playerTotalDisconnects[netSlot]->winGetEnabledTextBorderColor());
 		GadgetStaticTextSetText(m_playerSide[netSlot], slot->getApparentPlayerTemplateDisplayName() );

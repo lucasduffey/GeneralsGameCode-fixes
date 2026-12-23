@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include "Common/SystemFiles.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
@@ -201,76 +202,6 @@ GameState::SnapshotBlock *GameState::findBlockInfoByToken( AsciiString token, Sn
 	return nullptr;
 
 }
-
-// TheSuperHackers @tweak Use the user's default locale instead of the system default to match Windows regional settings.
-// This allows regional formats such as Europe (English) to use 24-hour and DD/MM/YYYY formats in-game.
-UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal)
-{
-	// setup date buffer for local region date format
-	#define DATE_BUFFER_SIZE 256
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
-	UnicodeString displayDateBuffer;
-	if (GetVersionEx(&osvi))
-	{
-		//check if we're running Win9x variant since they may need different characters
-		if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS)
-		{
-			char dateBuffer[ DATE_BUFFER_SIZE ];
-			GetDateFormat( LOCALE_USER_DEFAULT,
-										 DATE_SHORTDATE,
-										 &timeVal,
-										 nullptr,
-										 dateBuffer, sizeof(dateBuffer) );
-			displayDateBuffer.translate(dateBuffer);
-			return displayDateBuffer;
-		}
-	}
-	WideChar dateBuffer[ DATE_BUFFER_SIZE ];
-	GetDateFormatW( LOCALE_USER_DEFAULT,
-								 DATE_SHORTDATE,
-								 &timeVal,
-								 nullptr,
-								 dateBuffer, ARRAY_SIZE(dateBuffer) );
-	displayDateBuffer.set(dateBuffer);
-	return displayDateBuffer;
-	//displayDateBuffer.format( L"%ls", dateBuffer );
-}
-
-UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal)
-{
-	// setup time buffer for local region time format
-	UnicodeString displayTimeBuffer;
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
-	if (GetVersionEx(&osvi))
-	{
-		//check if we're running Win9x variant since they may need different characters
-		if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS)
-		{
-			char timeBuffer[ DATE_BUFFER_SIZE ];
-			GetTimeFormat( LOCALE_USER_DEFAULT,
-										 TIME_NOSECONDS|TIME_FORCE24HOURFORMAT|TIME_NOTIMEMARKER,
-										 &timeVal,
-										 nullptr,
-										 timeBuffer, sizeof(timeBuffer) );
-			displayTimeBuffer.translate(timeBuffer);
-			return displayTimeBuffer;
-		}
-	}
-	// setup time buffer for local region time format
-	#define TIME_BUFFER_SIZE 256
-	WideChar timeBuffer[ TIME_BUFFER_SIZE ];
-	GetTimeFormatW( LOCALE_USER_DEFAULT,
-								 TIME_NOSECONDS,
-								 &timeVal,
-								 nullptr,
-								 timeBuffer,
-								 ARRAY_SIZE(timeBuffer) );
-	displayTimeBuffer.set(timeBuffer);
-	return displayTimeBuffer;
-}
-
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -463,7 +394,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 		leaf.format("%s_%04d%s", adesc.str(), i, SAVE_GAME_EXTENSION);
 
 		AsciiString path = getFilePathInSaveDirectory(leaf);
-		if( _access( path.str(), 0 ) == -1 )
+		if( !SystemFiles::exists( path.str() ) )
 			return leaf;	// note that this returns the leaf, not the full path
 	}
 #else
@@ -510,7 +441,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 			fullPath = getFilePathInSaveDirectory(filename);
 
 			// if file does not exist we're all good
-			if( _access( fullPath.str(), 0 ) == -1 )
+			if( !SystemFiles::exists( fullPath.str() ) )
 				return filename;
 
 			// test the text filename
@@ -557,7 +488,7 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	}
 
 	// make absolutely sure the save directory exists
-	CreateDirectory( getSaveDirectory().str(), nullptr );
+	SystemFiles::createDirectory( getSaveDirectory().str() );
 
 	// construct path to file
 	AsciiString filepath = getFilePathInSaveDirectory(filename);
@@ -745,8 +676,8 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 //-------------------------------------------------------------------------------------------------
 static void showQueuedSaveGameLoadFailure( void )
 {
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", L"CANNOT LOAD SAVE");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed", L"The saved game file could not be opened or is invalid.");
+	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", UNITEXT("CANNOT LOAD SAVE"));
+	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed", UNITEXT("The saved game file could not be opened or is invalid."));
 
 	MessageBoxOk(title, body, nullptr);
 }
@@ -1228,7 +1159,7 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 	// add all games found to the list box
 	AvailableGameInfo *info;
 	SaveGameInfo *saveGameInfo;
-	SYSTEMTIME systemTime;
+	LocalTime localTime;
 	UnsignedInt count = 0;
 	for( info = m_availableGames; info; info = info->next, count++ )
 	{
@@ -1237,20 +1168,20 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 		saveGameInfo = &info->saveGameInfo;
 
 		// setup a system time structure given the data we saved in the file
-		systemTime.wYear = saveGameInfo->date.year;
-		systemTime.wMonth = saveGameInfo->date.month;
-		systemTime.wDayOfWeek = saveGameInfo->date.dayOfWeek;
-		systemTime.wDay = saveGameInfo->date.day;
-		systemTime.wHour = saveGameInfo->date.hour;
-		systemTime.wMinute = saveGameInfo->date.minute;
-		systemTime.wSecond = saveGameInfo->date.second;
-		systemTime.wMilliseconds = saveGameInfo->date.milliseconds;
+		localTime.year = saveGameInfo->date.year;
+		localTime.month = saveGameInfo->date.month;
+		localTime.dayOfWeek = saveGameInfo->date.dayOfWeek;
+		localTime.day = saveGameInfo->date.day;
+		localTime.hour = saveGameInfo->date.hour;
+		localTime.minute = saveGameInfo->date.minute;
+		localTime.second = saveGameInfo->date.second;
+		localTime.milliseconds = saveGameInfo->date.milliseconds;
 
 		// setup date buffer for local region date format
-		UnicodeString displayDateBuffer = getUnicodeDateBuffer(systemTime);
+		UnicodeString displayDateBuffer = getUnicodeDateBuffer(localTime);
 
 		// setup time buffer for local region time format
-		UnicodeString displayTimeBuffer = getUnicodeTimeBuffer(systemTime);
+		UnicodeString displayTimeBuffer = getUnicodeTimeBuffer(localTime);
 
 		// description string
 		UnicodeString displayLabel = saveGameInfo->description;
@@ -1260,7 +1191,7 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 
 			displayLabel = TheGameText->fetch( saveGameInfo->mapLabel, &exists );
 			if( exists == FALSE )
-				displayLabel.format( L"%S", saveGameInfo->mapLabel.str() );
+				displayLabel.format( UNITEXT("%S"), saveGameInfo->mapLabel.str() );
 
 		}
 
@@ -1316,64 +1247,28 @@ void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userDa
 
 	// save the current directory
 	char currentDirectory[ _MAX_PATH ];
-	GetCurrentDirectory( _MAX_PATH, currentDirectory );
+	const Bool hasCurrentDirectory = SystemFiles::getCurrentDirectory( currentDirectory, ARRAY_SIZE(currentDirectory) );
 
 	// switch into the save directory
-	SetCurrentDirectory( getSaveDirectory().str() );
+	SystemFiles::setCurrentDirectory( getSaveDirectory().str() );
 
-	// iterate all items in the directory
-	WIN32_FIND_DATA item;  // search item
-	HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
-	Bool done = FALSE;
-	Bool first = TRUE;
-	while( done == FALSE )
+	// iterate all files in the directory
+	std::vector<AsciiString> filenames;
+	SystemFiles::getFileNamesInDirectory( "", filenames );
+	for( size_t i = 0; i < filenames.size(); ++i )
 	{
-
-		// if our first time through we need to start the search
-		if( first )
+		// see if there is a ".sav" at end of this filename
+		const Char *c = strrchr( filenames[i].str(), '.' );
+		if( c && stricmp( c, ".sav" ) == 0 )
 		{
-
-			// start search
-			hFile = FindFirstFile( "*", &item );
-			if( hFile == INVALID_HANDLE_VALUE )
-				return;
-
-			// we are no longer on our first item
-			first = FALSE;
-
+			// call the callback
+			callback( filenames[i], userData );
 		}
-
-		// see if this is a file, and therefore a possible save file
-		if( !(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) )
-		{
-
-			// see if there is a ".sav" at end of this filename
-			Char *c = strrchr( item.cFileName, '.' );
-			if( c && stricmp( c, ".sav" ) == 0 )
-			{
-
-				// construction asciistring filename
-				AsciiString filename;
-				filename.set( item.cFileName );
-
-				// call the callback
-				callback( filename, userData );
-
-			}
-
-		}
-
-		// on to the next file
-		if( FindNextFile( hFile, &item ) == 0 )
-			done = TRUE;
-
 	}
 
-	// close search resources
-	FindClose( hFile );
-
 	// restore the current directory
-	SetCurrentDirectory( currentDirectory );
+	if( hasCurrentDirectory )
+		SystemFiles::setCurrentDirectory( currentDirectory );
 
 }
 
@@ -1645,25 +1540,24 @@ void GameState::xfer( Xfer *xfer )
 	}
 
 	// current system time
-	SYSTEMTIME systemTime;
-	GetLocalTime( &systemTime );
+	const LocalTime localTime = getCurrentLocalTime();
 
 	// date and time
-	saveGameInfo->date.year = systemTime.wYear;
+	saveGameInfo->date.year = localTime.year;
 	xfer->xferUnsignedShort( &saveGameInfo->date.year );
-	saveGameInfo->date.month = systemTime.wMonth;
+	saveGameInfo->date.month = localTime.month;
 	xfer->xferUnsignedShort( &saveGameInfo->date.month );
-	saveGameInfo->date.day = systemTime.wDay;
+	saveGameInfo->date.day = localTime.day;
 	xfer->xferUnsignedShort( &saveGameInfo->date.day );
-	saveGameInfo->date.dayOfWeek = systemTime.wDayOfWeek;
+	saveGameInfo->date.dayOfWeek = localTime.dayOfWeek;
 	xfer->xferUnsignedShort( &saveGameInfo->date.dayOfWeek );
-	saveGameInfo->date.hour = systemTime.wHour;
+	saveGameInfo->date.hour = localTime.hour;
 	xfer->xferUnsignedShort( &saveGameInfo->date.hour );
-	saveGameInfo->date.minute = systemTime.wMinute;
+	saveGameInfo->date.minute = localTime.minute;
 	xfer->xferUnsignedShort( &saveGameInfo->date.minute );
-	saveGameInfo->date.second = systemTime.wSecond;
+	saveGameInfo->date.second = localTime.second;
 	xfer->xferUnsignedShort( &saveGameInfo->date.second );
-	saveGameInfo->date.milliseconds = systemTime.wMilliseconds;
+	saveGameInfo->date.milliseconds = localTime.milliseconds;
 	xfer->xferUnsignedShort( &saveGameInfo->date.milliseconds );
 
 	// user description

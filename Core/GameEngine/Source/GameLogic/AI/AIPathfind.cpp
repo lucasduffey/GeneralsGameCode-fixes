@@ -35,6 +35,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/GlobalData.h"
 #include "Common/LatchRestore.h"
+#include "Common/PrecisionClock.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
 
@@ -115,7 +116,7 @@ static Int frameToShowObstacles;
 
 void Pathfinder::forceCleanCells()
 {
-	UnicodeString pathfinderFailoverMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PathfindingCrashPrevented", L"A pathfinding crash was prevented at frame %u, now switching to the crash fixed pathfinding.", TheGameLogic->getFrame());
+	UnicodeString pathfinderFailoverMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PathfindingCrashPrevented", UNITEXT("A pathfinding crash was prevented at frame %u, now switching to the crash fixed pathfinding."), TheGameLogic->getFrame());
 	TheInGameUI->message(pathfinderFailoverMessage);
 
 	printf("%ls\n", pathfinderFailoverMessage.str());
@@ -2184,8 +2185,8 @@ void Pathfinder::processPathfindQueue()
 	__int64 startTime64;
 	double timeToUpdate=0.0f;
 	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
+	freq64 = PrecisionClock::getTicksPerSecond();
+	startTime64 = PrecisionClock::getTicks();
 #endif
 #endif
 
@@ -2231,7 +2232,7 @@ void Pathfinder::processPathfindQueue()
 #ifdef DEBUG_QPF
 	if (pathsFound>0) {
 #ifdef DEBUG_LOGGING
-		QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+		endTime64 = PrecisionClock::getTicks();
 		timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 		if (timeToUpdate>0.01f)
 		{

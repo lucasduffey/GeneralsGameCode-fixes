@@ -49,6 +49,8 @@
 
 // USER INCLUDES
 #include "Common/GameMemory.h"
+#include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 
 struct PoolSizeRec
 {
@@ -112,13 +114,14 @@ void userMemoryManagerInitPools()
 
 	// since we're called prior to main, the cur dir might not be what
 	// we expect. so do it the hard way.
-	char buf[_MAX_PATH];
-	::GetModuleFileName(nullptr, buf, sizeof(buf));
+	char buf[_MAX_PATH] = { 0 };
+	SystemProcess::getExecutablePath(buf, ARRAY_SIZE(buf));
 	if (char* pEnd = getLastPathSeparator(buf))
 	{
 		*pEnd = 0;
 	}
 	strlcat(buf, "\\Data\\INI\\MemoryPools.ini", ARRAY_SIZE(buf));
+	SystemFiles::makeNativePath(buf);
 
 	FILE* fp = fopen(buf, "r");
 	if (fp)

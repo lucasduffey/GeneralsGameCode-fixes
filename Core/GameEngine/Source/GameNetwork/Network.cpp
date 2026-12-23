@@ -44,6 +44,7 @@
 #include "Common/CRCDebug.h"
 #include "GameLogic/GameLogic.h"
 
+#include "Common/PrecisionClock.h"
 #include "Common/RandomValue.h"
 
 
@@ -340,7 +341,7 @@ void Network::init()
 
 	m_localStatus = NETLOCALSTATUS_PREGAME;
 
-	QueryPerformanceFrequency((LARGE_INTEGER *)&m_perfCountFreq);
+	m_perfCountFreq = PrecisionClock::getTicksPerSecond();
 	m_nextFrameTime = 0;
 	m_sawCRCMismatch = FALSE;
 	m_checkCRCsThisFrame = FALSE;
@@ -741,7 +742,7 @@ void Network::update()
 	}
 	else {
 		__int64 curTime;
-		QueryPerformanceCounter((LARGE_INTEGER *)&curTime);
+		curTime = PrecisionClock::getTicks();
 		m_isStalling = curTime >= m_nextFrameTime;
 	}
 }
@@ -782,7 +783,7 @@ void Network::endOfGameCheck() {
 
 Bool Network::timeForNewFrame() {
 	__int64 curTime;
-	QueryPerformanceCounter((LARGE_INTEGER *)&curTime);
+	curTime = PrecisionClock::getTicks();
 	__int64 frameDelay = m_perfCountFreq / m_frameRate;
 
 	/*

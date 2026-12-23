@@ -71,6 +71,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/List.h
     Include/Common/LocalFile.h
     Include/Common/LocalFileSystem.h
+    Include/Common/LocalTime.h
     Include/Common/MapObject.h
     Include/Common/MapReaderWriterInfo.h
     Include/Common/MessageStream.h
@@ -97,6 +98,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/ProductionPrerequisite.h
 #    Include/Common/QuickmatchPreferences.h
 #    Include/Common/QuotedPrintable.h
+    Include/Common/PrecisionClock.h
     Include/Common/Radar.h
     Include/Common/RAMFile.h
     Include/Common/RandomValue.h
@@ -121,6 +123,9 @@ set(GAMEENGINE_SRC
     Include/Common/STLTypedefs.h
     Include/Common/StreamingArchiveFile.h
     Include/Common/SubsystemInterface.h
+    Include/Common/SystemFiles.h
+    Include/Common/SystemLibrary.h
+    Include/Common/SystemProcess.h
 #    Include/Common/Team.h
 #    Include/Common/Terrain.h
     Include/Common/TerrainTypes.h
@@ -229,6 +234,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/Statistics.h
+    Include/GameClient/SystemDesktop.h
     Include/GameClient/TerrainRoads.h
     Include/GameClient/TerrainVisual.h
     Include/GameClient/VideoPlayer.h
@@ -539,6 +545,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/GameSpy/PeerThread.h
     Include/GameNetwork/GameSpy/PersistentStorageDefs.h
     Include/GameNetwork/GameSpy/PersistentStorageThread.h
+    Include/GameNetwork/GameSpy/Ping.h
     Include/GameNetwork/GameSpy/PingThread.h
     Include/GameNetwork/GameSpy/StagingRoomGameInfo.h
     Include/GameNetwork/GameSpy/ThreadUtils.h
@@ -705,7 +712,6 @@ set(GAMEENGINE_SRC
     Source/Common/Thing/ThingTemplate.cpp
     Source/Common/UserPreferences.cpp
     Source/Common/version.cpp
-    Source/Common/WorkerProcess.cpp
     Source/Common/WorkingDirectory.cpp
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
@@ -813,7 +819,6 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/ReplayControls.cpp
     Source/GameClient/GUI/GUICallbacks/SaveLoadFeedback.cpp
     Source/GameClient/GUI/HeaderTemplate.cpp
-    Source/GameClient/GUI/IMEManager.cpp
     Source/GameClient/GUI/LoadScreen.cpp
     Source/GameClient/GUI/ProcessAnimateWindow.cpp
     Source/GameClient/GUI/Shell/Shell.cpp
@@ -1173,6 +1178,37 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/User.cpp
     Source/Precompiled/PreRTS.cpp
 )
+
+if(WIN32)
+    list(APPEND GAMEENGINE_SRC
+        Source/Common/System/LocalTimeWin32.cpp
+        Source/Common/System/SystemFilesWin32.cpp
+        Source/Common/System/SystemLibraryWin32.cpp
+        Source/Common/System/SystemProcessWin32.cpp
+        Source/Common/WorkerProcessWin32.cpp
+        Source/GameClient/ClientInstanceWin32.cpp
+        Source/GameClient/GUI/IMEManager.cpp
+        Source/GameClient/SystemDesktopWin32.cpp
+        Source/GameNetwork/GameSpy/LocalChatAddressWin32.cpp
+        Source/GameNetwork/GameSpy/Thread/PingWin32.cpp
+        Source/GameNetwork/IPEnumerationWin32.cpp
+    )
+else()
+    list(APPEND GAMEENGINE_SRC
+        Source/Common/System/LocalTimeUnix.cpp
+        Source/Common/System/SystemFilesUnix.cpp
+        Source/Common/System/StackDumpUnix.cpp
+        Source/Common/System/SystemLibraryUnix.cpp
+        Source/Common/System/SystemProcessUnix.cpp
+        Source/Common/WorkerProcessUnix.cpp
+        Source/GameClient/ClientInstanceUnix.cpp
+        Source/GameClient/GUI/IMEManagerUnix.cpp
+        Source/GameClient/SystemDesktopUnix.cpp
+        Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
+        Source/GameNetwork/GameSpy/Thread/PingUnix.cpp
+        Source/GameNetwork/IPEnumerationUnix.cpp
+    )
+endif()
 
 
 add_library(corei_gameengine_private INTERFACE)

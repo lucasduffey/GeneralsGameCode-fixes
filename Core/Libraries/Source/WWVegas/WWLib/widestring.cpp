@@ -231,7 +231,6 @@ WideStringClass::Free_String ()
 }
 
 
-#ifdef _WIN32
 ///////////////////////////////////////////////////////////////////
 //
 //	Format
@@ -296,7 +295,6 @@ WideStringClass::Format (const unichar *format, ...)
 	va_end (arg_list);
 	return retval;
 }
-#endif // _WIN32
 
 
 ///////////////////////////////////////////////////////////////////

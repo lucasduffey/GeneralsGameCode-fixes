@@ -44,6 +44,8 @@
 #define DEFINE_PANNING_NAMES
 
 #include "Common/AddonCompat.h"
+#include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/crc.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -60,6 +62,7 @@
 #include "GameClient/Color.h"
 #include "GameClient/Display.h"
 #include "GameClient/TerrainVisual.h"
+#include "GameClient/SystemDesktop.h"
 
 #include "GameNetwork/FirewallHelper.h"
 
@@ -1036,7 +1039,7 @@ GlobalData::GlobalData()
 	m_shouldUpdateTGAToDDS = FALSE;
 
 	// Default DoubleClickTime to System double click time.
-	m_doubleClickTimeMS = GetDoubleClickTime(); // Note: This is actual MS, not frames.
+	m_doubleClickTimeMS = SystemDesktop::getDoubleClickTime(); // Note: This is actual MS, not frames.
 
 #ifdef DUMP_PERF_STATS
 	m_dumpPerformanceStatistics = FALSE;
@@ -1051,7 +1054,7 @@ GlobalData::GlobalData()
 	// Set user data directory based on registry settings instead of INI parameters.
 	// This allows us to localize the leaf name.
 	m_userDataDir = BuildUserDataPathFromRegistry();
-	CreateDirectory(m_userDataDir.str(), nullptr);
+	SystemFiles::createDirectory(m_userDataDir.str());
 
 	//-allAdvice feature
 	//m_allAdvice = FALSE;
@@ -1285,7 +1288,7 @@ UnsignedInt GlobalData::generateExeCRC()
 #else
 	{
 		Char buffer[ _MAX_PATH ];
-		GetModuleFileName( nullptr, buffer, sizeof( buffer ) );
+		SystemProcess::getExecutablePath( buffer, ARRAY_SIZE( buffer ) );
 		fp = TheFileSystem->openFile(buffer, File::READ | File::BINARY);
 		if (fp != nullptr) {
 			unsigned char crcBlock[blockSize];
@@ -1341,40 +1344,7 @@ UnsignedInt GlobalData::generateExeCRC()
 
 AsciiString GlobalData::BuildUserDataPathFromRegistry()
 {
-#if defined(_MSC_VER) && (_MSC_VER < 1300)
-	// VC6 lacks FOLDERID_Documents and KF_FLAG_DEFAULT
-	const GUID FOLDERID_Documents = { 0xFDD39AD0, 0x238F, 0x46AF, 0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7 };
-	const DWORD KF_FLAG_DEFAULT = 0;
-#endif
-
-	typedef HRESULT(WINAPI* PFN_SHGetKnownFolderPath)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
-
-	AsciiString myDocumentsDirectory;
-	HMODULE shell32module = GetModuleHandleA("shell32.dll");
-	PFN_SHGetKnownFolderPath pSHGetKnownFolderPath = nullptr;
-
-	// TheSuperHackers @bugfix Mauller 20/03/2026 Fix the handling of folder redirection
-	// OneDrive and Group Policy folder redirection is better supported by SHGetKnownFolderPath()
-	// SHGetKnownFolderPath() is only supported in windows Vista onwards so we check for it being available
-	if (shell32module) {
-		pSHGetKnownFolderPath = (PFN_SHGetKnownFolderPath)GetProcAddress(shell32module, "SHGetKnownFolderPath");
-	}
-
-	if (pSHGetKnownFolderPath) {
-		PWSTR pszPath = nullptr;
-		HRESULT hr = pSHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &pszPath);
-
-		if (SUCCEEDED(hr) && pszPath) {
-			myDocumentsDirectory.translate(pszPath);
-			CoTaskMemFree(pszPath);
-		}
-	}
-	else {
-		char temp[_MAX_PATH + 1];
-		if (SHGetSpecialFolderPath(nullptr, temp, CSIDL_PERSONAL, true)) {
-			myDocumentsDirectory = temp;
-		}
-	}
+	AsciiString myDocumentsDirectory = SystemFiles::getUserDataParentDirectory();
 
 	if (!myDocumentsDirectory.isEmpty()) {
 		// Now build the full path string

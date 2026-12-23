@@ -612,7 +612,6 @@ set(GAMEENGINE_SRC
     Source/Common/System/SaveGame/GameState.cpp
     Source/Common/System/SaveGame/GameStateMap.cpp
 #    Source/Common/System/Snapshot.cpp
-    Source/Common/System/StackDump.cpp
 #    Source/Common/System/StreamingArchiveFile.cpp
 #    Source/Common/System/SubsystemInterface.cpp
 #    Source/Common/System/UnicodeString.cpp
@@ -1050,6 +1049,12 @@ set(GAMEENGINE_SRC
 #    Source/Precompiled/PreRTS.cpp
 )
 
+
+if(WIN32)
+    list(APPEND GAMEENGINE_SRC
+        Source/Common/System/StackDump.cpp
+    )
+endif()
 
 add_library(g_gameengine STATIC)
 

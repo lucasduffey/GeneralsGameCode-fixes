@@ -24,6 +24,8 @@
 #include <cstddef>
 // For isdigit
 #include <cctype>
+// For fesetenv
+#include <cfenv>
 
 // __forceinline
 #ifndef __forceinline
@@ -41,6 +43,20 @@
 #ifndef __cdecl
 #define __cdecl
 #endif
+
+// __int64
+#ifndef __int64
+#define __int64 long long
+#endif
+#ifndef _int64
+#define _int64 long long
+#endif
+
+// _fpreset
+inline void _fpreset()
+{
+  fesetenv(FE_DFL_ENV);
+}
 
 // OutputDebugString
 #ifndef OutputDebugString

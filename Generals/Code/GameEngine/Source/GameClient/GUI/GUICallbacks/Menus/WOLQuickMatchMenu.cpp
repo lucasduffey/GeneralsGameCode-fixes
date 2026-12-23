@@ -885,7 +885,7 @@ void WOLQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	GadgetComboBoxAddEntry( comboBoxMaxDisconnects, TheGameText->fetch("GUI:Any"), c);
 	for( i = 1; i < MAX_DISCONNECTS_COUNT; ++i )
 	{
-		s.format(L"%d", MAX_DISCONNECTS[i]);
+		s.format(UNITEXT("%d"), MAX_DISCONNECTS[i]);
 		GadgetComboBoxAddEntry( comboBoxMaxDisconnects, s, c );
 	}
 	Int maxDisconIndex = std::max(pref.getMaxDisconnects(), 0);
@@ -1387,7 +1387,7 @@ void WOLQuickMatchMenuUpdate( WindowLayout * layout, void *userData)
 		if (frameTime > 100 || responses.size() > 20)
 		{
 			UnicodeString munkee;
-			munkee.format(L"inQM:%d %d ms, %d messages", s_inQM, frameTime, responses.size());
+			munkee.format(UNITEXT("inQM:%d %d ms, %d messages"), s_inQM, frameTime, responses.size());
 			TheGameSpyInfo->addText(munkee, GameSpyColor[GSCOLOR_DEFAULT], quickmatchTextWindow);
 			PERF_LOG(("%ls", munkee.str()));
 

@@ -17,6 +17,7 @@
 */
 
 #include "PreRTS.h"
+#include "Common/PrecisionClock.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 #include "GameLogic/Pathfinder/PathfindLayer.h"
@@ -158,8 +159,8 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
 	static double averageTimeToUpdate = 0.0f;
 	static Int updateSamples = 0;
 	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
+	freq64 = PrecisionClock::getTicksPerSecond();
+	startTime64 = PrecisionClock::getTicks();
 #endif
 #endif
 
@@ -437,7 +438,7 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
 
 #ifdef DEBUG_QPF
 #if defined(DEBUG_LOGGING)
-	QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+	endTime64 = PrecisionClock::getTicks();
 	timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 	if ( updateSamples < 400 ) {
@@ -494,8 +495,8 @@ void PathfindZoneManager::updateZonesForModify(PathfindCell **map, PathfindLayer
 	__int64 startTime64;
 	double timeToUpdate=0.0f;
 	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
+	freq64 = PrecisionClock::getTicksPerSecond();
+	startTime64 = PrecisionClock::getTicks();
 #endif
 #endif
 	IRegion2D bounds = structureBounds;
@@ -572,7 +573,7 @@ void PathfindZoneManager::updateZonesForModify(PathfindCell **map, PathfindLayer
 	}
 #ifdef DEBUG_QPF
 #if defined(DEBUG_LOGGING)
-	QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+	endTime64 = PrecisionClock::getTicks();
 	timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 #endif
 #endif

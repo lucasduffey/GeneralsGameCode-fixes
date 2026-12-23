@@ -1148,16 +1148,16 @@ void TestWaterUpdate()
 			if (trackEditMode)
 			{
 				UnicodeString string;
-				string.format(L"Leaving Water Track Edit Mode");
+				string.format(UNITEXT("Leaving Water Track Edit Mode"));
 				TheInGameUI->message(string);
 			}
 			else
 			{
 				UnicodeString string;
-				string.format(L"Entering Water Track Edit Mode");
+				string.format(UNITEXT("Entering Water Track Edit Mode"));
 				TheInGameUI->message(string);
 
-				string.format(L"Wave Type: %hs",waveTypeInfo[currentWaveType].m_waveTypeName);
+				string.format(UNITEXT("Wave Type: %hs"),waveTypeInfo[currentWaveType].m_waveTypeName);
 				TheInGameUI->message(string);
 			}
 
@@ -1193,7 +1193,7 @@ void TestWaterUpdate()
 						{
 							haveStart=1;
 							UnicodeString string;
-							string.format(L"Added Start");
+							string.format(UNITEXT("Added Start"));
 							TheInGameUI->message(string);
 						}
 					}
@@ -1231,7 +1231,7 @@ void TestWaterUpdate()
 								}
 
 								UnicodeString string;
-								string.format(L"Added End");
+								string.format(UNITEXT("Added End"));
 								TheInGameUI->message(string);
 							}
 							haveStart=0;	//reset for next segment
@@ -1271,7 +1271,7 @@ void TestWaterUpdate()
 						currentWaveType = WaveTypeFirst;
 
 					UnicodeString string;
-					string.format(L"Wave Type: %hs",waveTypeInfo[currentWaveType].m_waveTypeName);
+					string.format(UNITEXT("Wave Type: %hs"),waveTypeInfo[currentWaveType].m_waveTypeName);
 					TheInGameUI->message(string);
 				}
 			}
@@ -1289,7 +1289,7 @@ void TestWaterUpdate()
 					track=nullptr;
 					track2=nullptr;
 					UnicodeString string;
-					string.format(L"Saved Tracks");
+					string.format(UNITEXT("Saved Tracks"));
 					TheInGameUI->message(string);
 				}
 			}
@@ -1308,7 +1308,7 @@ void TestWaterUpdate()
 					track=nullptr;
 					track2=nullptr;
 					UnicodeString string;
-					string.format(L"Loaded Tracks");
+					string.format(UNITEXT("Loaded Tracks"));
 					TheInGameUI->message(string);
 				}
 			}
