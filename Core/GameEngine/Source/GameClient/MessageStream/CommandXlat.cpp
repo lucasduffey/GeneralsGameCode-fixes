@@ -45,6 +45,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/PrecisionClock.h"
 #include "Common/Radar.h"
 #include "Common/Recorder.h"
 #include "Common/SpecialPower.h"
@@ -5493,8 +5494,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		{
 			static __int64 startTime64;
 			static __int64 endTime64,freq64;
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			Int numberLookups = 10000;
 			Int testindex = 1;
 			for( ; testindex < numberLookups; testindex++ )
@@ -5502,37 +5503,37 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				Object *objPtr = TheGameLogic->findObjectByID((ObjectID)testindex);
 				objPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			double timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugObjectIdPerformance",
 				UNITEXT("Time to run %d ObjectID lookups is %f. Next index is %d"), numberLookups, timeToUpdate, (Int)TheGameLogic->getObjectIDCounter() ) );
 
 
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			numberLookups = 100000;
 			for( testindex = 1; testindex < numberLookups; testindex++ )
 			{
 				Object *objPtr = TheGameLogic->findObjectByID((ObjectID)testindex);
 				objPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugObjectIdPerformance",
 				UNITEXT("Time to run %d ObjectID lookups is %f. Next index is %d"), numberLookups, timeToUpdate, (Int)TheGameLogic->getObjectIDCounter() ) );
 
 
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			numberLookups = 1000000;
 			for( testindex = 1; testindex < numberLookups; testindex++ )
 			{
 				Object *objPtr = TheGameLogic->findObjectByID((ObjectID)testindex);
 				objPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugObjectIdPerformance",
@@ -5547,8 +5548,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		{
 			static __int64 startTime64;
 			static __int64 endTime64,freq64;
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			Int numberLookups = 10000;
 			Int testindex = 1;
 			for( ; testindex < numberLookups; testindex++ )
@@ -5556,37 +5557,37 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				Drawable *drawPtr = TheGameClient->findDrawableByID((DrawableID)testindex);
 				drawPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			double timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugDrawableIdPerformance",
 				UNITEXT("Time to run %d DrawableID lookups is %f. Next index is %d"), numberLookups, timeToUpdate, (Int)TheGameClient->getDrawableIDCounter() ) );
 
 
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			numberLookups = 100000;
 			for( testindex = 1; testindex < numberLookups; testindex++ )
 			{
 				Drawable *drawPtr = TheGameClient->findDrawableByID((DrawableID)testindex);
 				drawPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugDrawableIdPerformance",
 				UNITEXT("Time to run %d DrawableID lookups is %f. Next index is %d"), numberLookups, timeToUpdate, (Int)TheGameClient->getDrawableIDCounter() ) );
 
 
-			QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-			QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+			startTime64 = PrecisionClock::getTicks();
+			freq64 = PrecisionClock::getTicksPerSecond();
 			numberLookups = 1000000;
 			for( testindex = 1; testindex < numberLookups; testindex++ )
 			{
 				Drawable *drawPtr = TheGameClient->findDrawableByID((DrawableID)testindex);
 				drawPtr++;
 			}
-			QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+			endTime64 = PrecisionClock::getTicks();
 			timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 
 			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugDrawableIdPerformance",

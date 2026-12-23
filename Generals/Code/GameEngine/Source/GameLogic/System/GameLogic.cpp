@@ -46,6 +46,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/PrecisionClock.h"
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
@@ -2897,8 +2898,8 @@ static void unitTimings()
 		settleFrames--;
 		if (settleFrames>0) return;
 
-		QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-		QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
+		startTime64 = PrecisionClock::getTicks();
+		freq64 = PrecisionClock::getTicksPerSecond();
 		timeFrames = TIME_FRAMES/FACTOR;
 
 		// reset the draw counter
@@ -2910,7 +2911,7 @@ static void unitTimings()
 		timeFrames--;
 		if (timeFrames>0) return;
 
-		QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
+		endTime64 = PrecisionClock::getTicks();
 		double timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));
 		timeToUpdate *= FACTOR;
 
