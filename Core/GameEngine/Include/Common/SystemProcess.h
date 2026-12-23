@@ -32,6 +32,7 @@ struct FreeMemory
 
 /// Returns FALSE when the path is unknown or does not fit the buffer.
 Bool getExecutablePath(Char* path, size_t pathSize);
+Bool getExecutablePath(WideChar* path, size_t pathSize);
 
 /// Gives the command line arguments. The first one is the executable.
 void getArguments(int& count, char**& arguments);

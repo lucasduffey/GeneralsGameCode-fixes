@@ -24,6 +24,7 @@
 #include "Common/GameEngine.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Recorder.h"
+#include "Common/SystemProcess.h"
 #include "Common/WorkerProcess.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameClient.h"
@@ -133,24 +134,31 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 	DWORD totalStartTimeMillis = GetTickCount();
 
 	WideChar exePath[1024];
-	GetModuleFileNameW(nullptr, exePath, ARRAY_SIZE(exePath));
+	if (!SystemProcess::getExecutablePath(exePath, ARRAY_SIZE(exePath)))
+	{
+		printf("Cannot find the path of the game\n");
+		return 1;
+	}
+
+	std::vector<UnicodeString> commonArguments;
+	commonArguments.push_back(UnicodeString(exePath));
+	if (TheGlobalData->m_windowed)
+		commonArguments.push_back(UnicodeString(UNITEXT("-win")));
+	if (TheGlobalData->m_headless)
+		commonArguments.push_back(UnicodeString(UNITEXT("-headless")));
+	if (TheDebugIgnoreReplaySyncErrors)
+		commonArguments.push_back(UnicodeString(UNITEXT("-ignoreReplaySyncErrors")));
+	// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
+	commonArguments.push_back(UnicodeString(UNITEXT("-useCwd")));
 
 	// Pass the -dataDir folders, so that the workers load the same archives.
-	UnicodeString dataDirArgs;
 	const std::vector<AsciiString>& dataDirs = TheGlobalData->m_dataDirs;
 	for (std::vector<AsciiString>::const_iterator it = dataDirs.begin(); it != dataDirs.end(); ++it)
 	{
 		UnicodeString dataDir;
 		dataDir.translate(*it);
-		dataDirArgs.concat(UNITEXT(" -dataDir \""));
-		dataDirArgs.concat(dataDir);
-		// The folder ends with a separator. Backslashes before the closing quote must be doubled, or they escape it.
-		for (int i = dataDir.getLength() - 1; i >= 0 && dataDir.getCharAt(i) == UNITEXT('\\'); --i)
-		{
-			dataDirArgs.concat(UNITEXT('\\'));
-		}
-
-		dataDirArgs.concat(UNITEXT('"'));
+		commonArguments.push_back(UnicodeString(UNITEXT("-dataDir")));
+		commonArguments.push_back(dataDir);
 	}
 
 	std::vector<WorkerProcess> processes;
@@ -187,18 +195,12 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 		{
 			UnicodeString filenameWide;
 			filenameWide.translate(filenames[filenamePositionStarted]);
-			UnicodeString command;
-			// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
-			command.format(UNITEXT("\"%s\"%s%s%s -useCwd -replay \"%s\""),
-				exePath,
-				TheGlobalData->m_windowed ? UNITEXT(" -win") : UNITEXT(""),
-				TheGlobalData->m_headless ? UNITEXT(" -headless") : UNITEXT(""),
-				TheDebugIgnoreReplaySyncErrors ? UNITEXT(" -ignoreReplaySyncErrors") : UNITEXT(""),
-				filenameWide.str());
-			command.concat(dataDirArgs);
+			std::vector<UnicodeString> arguments = commonArguments;
+			arguments.push_back(UnicodeString(UNITEXT("-replay")));
+			arguments.push_back(filenameWide);
 
 			processes.push_back(WorkerProcess());
-			processes.back().startProcess(command);
+			processes.back().startProcess(arguments);
 
 			filenamePositionStarted++;
 			numProcessesRunning++;

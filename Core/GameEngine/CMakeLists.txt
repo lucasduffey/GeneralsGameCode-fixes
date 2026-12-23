@@ -124,6 +124,7 @@ set(GAMEENGINE_SRC
     Include/Common/StreamingArchiveFile.h
     Include/Common/SubsystemInterface.h
     Include/Common/SystemFiles.h
+    Include/Common/SystemLibrary.h
     Include/Common/SystemProcess.h
 #    Include/Common/Team.h
 #    Include/Common/Terrain.h
@@ -711,7 +712,6 @@ set(GAMEENGINE_SRC
     Source/Common/Thing/ThingTemplate.cpp
     Source/Common/UserPreferences.cpp
     Source/Common/version.cpp
-    Source/Common/WorkerProcess.cpp
     Source/Common/WorkingDirectory.cpp
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
@@ -819,7 +819,6 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/ReplayControls.cpp
     Source/GameClient/GUI/GUICallbacks/SaveLoadFeedback.cpp
     Source/GameClient/GUI/HeaderTemplate.cpp
-    Source/GameClient/GUI/IMEManager.cpp
     Source/GameClient/GUI/LoadScreen.cpp
     Source/GameClient/GUI/ProcessAnimateWindow.cpp
     Source/GameClient/GUI/Shell/Shell.cpp
@@ -1184,8 +1183,11 @@ if(WIN32)
     list(APPEND GAMEENGINE_SRC
         Source/Common/System/LocalTimeWin32.cpp
         Source/Common/System/SystemFilesWin32.cpp
+        Source/Common/System/SystemLibraryWin32.cpp
         Source/Common/System/SystemProcessWin32.cpp
+        Source/Common/WorkerProcessWin32.cpp
         Source/GameClient/ClientInstanceWin32.cpp
+        Source/GameClient/GUI/IMEManager.cpp
         Source/GameClient/SystemDesktopWin32.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressWin32.cpp
         Source/GameNetwork/GameSpy/Thread/PingWin32.cpp
@@ -1195,8 +1197,12 @@ else()
     list(APPEND GAMEENGINE_SRC
         Source/Common/System/LocalTimeUnix.cpp
         Source/Common/System/SystemFilesUnix.cpp
+        Source/Common/System/StackDumpUnix.cpp
+        Source/Common/System/SystemLibraryUnix.cpp
         Source/Common/System/SystemProcessUnix.cpp
+        Source/Common/WorkerProcessUnix.cpp
         Source/GameClient/ClientInstanceUnix.cpp
+        Source/GameClient/GUI/IMEManagerUnix.cpp
         Source/GameClient/SystemDesktopUnix.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
         Source/GameNetwork/GameSpy/Thread/PingUnix.cpp

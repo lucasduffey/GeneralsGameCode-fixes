@@ -29,6 +29,12 @@ Bool getExecutablePath(Char* path, size_t pathSize)
 	return length > 0 && length < pathSize;
 }
 
+Bool getExecutablePath(WideChar* path, size_t pathSize)
+{
+	const DWORD length = ::GetModuleFileNameW(nullptr, path, (DWORD)pathSize);
+	return length > 0 && length < pathSize;
+}
+
 void getArguments(int& count, char**& arguments)
 {
 	count = __argc;

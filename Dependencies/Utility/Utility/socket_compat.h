@@ -35,6 +35,7 @@ typedef int socket_length_t;
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <string.h>
 #include <unistd.h>
 
 typedef int SOCKET;
@@ -64,6 +65,53 @@ inline int WSAGetLastError()
 {
   return errno;
 }
+
+// Like Winsock, this gives each thread its own result. The function of these platforms shares one between all threads.
+// It only finds IPv4 addresses.
+inline hostent* gethostbyname_per_thread(const char* name)
+{
+  enum { MAX_ADDRESSES = 32 };
+  struct Result
+  {
+    hostent host;
+    char name[256];
+    char* aliases[1];
+    char* addressList[MAX_ADDRESSES + 1];
+    in_addr addresses[MAX_ADDRESSES];
+  };
+  static thread_local Result result;
+
+  addrinfo hints;
+  memset(&hints, 0, sizeof(hints));
+  hints.ai_family = AF_INET;
+  hints.ai_socktype = SOCK_STREAM; // Without this, every address comes once for each socket type.
+  addrinfo* found = nullptr;
+  if (getaddrinfo(name, nullptr, &hints, &found) != 0)
+    return nullptr;
+
+  int count = 0;
+  for (const addrinfo* it = found; it != nullptr && count < MAX_ADDRESSES; it = it->ai_next)
+  {
+    result.addresses[count] = ((const sockaddr_in*)it->ai_addr)->sin_addr;
+    result.addressList[count] = (char*)&result.addresses[count];
+    ++count;
+  }
+  freeaddrinfo(found);
+  if (count == 0)
+    return nullptr;
+  result.addressList[count] = nullptr;
+
+  strncpy(result.name, name, sizeof(result.name) - 1);
+  result.name[sizeof(result.name) - 1] = 0;
+  result.aliases[0] = nullptr;
+  result.host.h_name = result.name;
+  result.host.h_aliases = result.aliases;
+  result.host.h_addrtype = AF_INET;
+  result.host.h_length = sizeof(in_addr);
+  result.host.h_addr_list = result.addressList;
+  return &result.host;
+}
+#define gethostbyname gethostbyname_per_thread
 
 // Sockets need no startup on these platforms.
 struct WSADATA

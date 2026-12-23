@@ -71,4 +71,25 @@ void setWindowTitle(const UnicodeString& title)
 	}
 }
 
+void hideWindow()
+{
+	if (ApplicationHWnd)
+		::ShowWindow(ApplicationHWnd, SW_HIDE);
+}
+
+void* getWindow()
+{
+	return ApplicationHWnd;
+}
+
+void showErrorMessage(const Char* title, const Char* text)
+{
+	::MessageBox(nullptr, text, title, MB_OK | MB_SYSTEMMODAL | MB_ICONERROR);
+}
+
+void showErrorMessage(const UnicodeString& title, const UnicodeString& text)
+{
+	::MessageBoxW(nullptr, text.str(), title.str(), MB_OK | MB_SYSTEMMODAL | MB_ICONERROR);
+}
+
 } // namespace SystemDesktop

@@ -37,7 +37,15 @@ void removeFontFile(const Char* path);
 /// Returns TRUE on systems that can only show text in the language of the system.
 Bool isLimitedToSystemLanguageText();
 
-/// Does nothing when there is no window.
+/// These do nothing when there is no window.
 void setWindowTitle(const UnicodeString& title);
+void hideWindow();
+
+/// The native window or null.
+void* getWindow();
+
+/// Shows an error on top of everything and waits until the user closes it.
+void showErrorMessage(const Char* title, const Char* text);
+void showErrorMessage(const UnicodeString& title, const UnicodeString& text);
 
 } // namespace SystemDesktop

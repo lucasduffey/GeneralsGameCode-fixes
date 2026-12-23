@@ -70,6 +70,7 @@ set(WWLIB_SRC
     ref_ptr.h
     refcount.cpp
     refcount.h
+    settingsstore.h
     sharebuf.h
     Signaler.h
     simplevec.h
@@ -121,6 +122,7 @@ if(WIN32)
         rcfile.h
         registry.cpp
         registry.h
+        settingsstorewin32.cpp
         verchk.cpp
         verchk.h
         WWCOMUtil.cpp
@@ -128,6 +130,7 @@ if(WIN32)
     )
 else()
     list(APPEND WWLIB_SRC
+        settingsstoreunix.cpp
         wideformat.cpp
     )
 endif()

@@ -42,6 +42,7 @@
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "Common/SystemLibrary.h"
 #include "Common/Xfer.h"
 
 #include "GameClient/MessageBox.h"
@@ -66,7 +67,7 @@ static Bool st_AppIsFast = false;
 static void _appendMessage(const AsciiString& str, Bool isTrueMessage = true, Bool shouldPause = false);
 static void _adjustVariable(const AsciiString& str, Int value, Bool shouldPause = false);
 static void _updateFrameNumber();
-static HMODULE st_DebugDLL;
+static SystemLibrary::Handle st_DebugDLL;
 // That's it for debugger window
 
 // These are for particle editor
@@ -92,7 +93,7 @@ static void _writeOutINI();
 extern void _writeSingleParticleSystem( File *out, ParticleSystemTemplate *particleTemplate );
 static void _reloadTextures();
 
-static HMODULE st_ParticleDLL;
+static SystemLibrary::Handle st_ParticleDLL;
 ParticleSystem *st_particleSystem;
 Bool st_particleSystemNeedsStopping = FALSE; ///< Set along with st_particleSystem if the particle system has infinite life
 #define ARBITRARY_BUFF_SIZE	128
@@ -110,7 +111,7 @@ Bool st_particleSystemNeedsStopping = FALSE; ///< Set along with st_particleSyst
 	typedef void (*VTProc)();
 
 	static Bool						st_EnableVTune = false;
-	static HMODULE				st_vTuneDLL = nullptr;
+	static SystemLibrary::Handle				st_vTuneDLL = nullptr;
 	static VTProc VTPause = nullptr;
 	static VTProc VTResume = nullptr;
 
@@ -411,22 +412,22 @@ m_ChooseVictimAlwaysUsesNormal(false)
 ScriptEngine::~ScriptEngine()
 {
 	if (st_DebugDLL) {
-		FARPROC proc = GetProcAddress(st_DebugDLL, "DestroyDebugDialog");
+		SystemLibrary::Function proc = SystemLibrary::getFunction(st_DebugDLL, "DestroyDebugDialog");
 		if (proc) {
 			proc();
 		}
 
-		FreeLibrary(st_DebugDLL);
+		SystemLibrary::unload(st_DebugDLL);
 		st_DebugDLL = nullptr;
 	}
 
 	if (st_ParticleDLL) {
-		FARPROC proc = GetProcAddress(st_ParticleDLL, "DestroyParticleSystemDialog");
+		SystemLibrary::Function proc = SystemLibrary::getFunction(st_ParticleDLL, "DestroyParticleSystemDialog");
 		if (proc) {
 			proc();
 		}
 
-		FreeLibrary(st_ParticleDLL);
+		SystemLibrary::unload(st_ParticleDLL);
 		st_ParticleDLL = nullptr;
 	}
 
@@ -444,26 +445,26 @@ void ScriptEngine::init()
 {
 	if (TheGlobalData->m_windowed)
 		if (TheGlobalData->m_scriptDebug) {
-			st_DebugDLL = LoadLibrary("DebugWindow.dll");
+			st_DebugDLL = SystemLibrary::load("DebugWindow.dll");
 		} else {
 			st_DebugDLL = nullptr;
 		}
 
 		if (TheGlobalData->m_particleEdit) {
-			st_ParticleDLL = LoadLibrary("ParticleEditor.dll");
+			st_ParticleDLL = SystemLibrary::load("ParticleEditor.dll");
 		} else {
 			st_ParticleDLL = nullptr;
 		}
 
 		if (st_DebugDLL) {
-			FARPROC proc = GetProcAddress(st_DebugDLL, "CreateDebugDialog");
+			SystemLibrary::Function proc = SystemLibrary::getFunction(st_DebugDLL, "CreateDebugDialog");
 			if (proc) {
 				proc();
 			}
 		}
 
 	if (st_ParticleDLL) {
-		FARPROC proc = GetProcAddress(st_ParticleDLL, "CreateParticleSystemDialog");
+		SystemLibrary::Function proc = SystemLibrary::getFunction(st_ParticleDLL, "CreateParticleSystemDialog");
 		if (proc) {
 			proc();
 		}
@@ -7580,7 +7581,7 @@ Bool ScriptEngine::isTimeFrozenDebug()
 		if (st_LastCurrentFrame != st_CurrentFrame) {
 			st_LastCurrentFrame = st_CurrentFrame;
 
-			FARPROC proc = GetProcAddress(st_DebugDLL, "CanAppContinue");
+			SystemLibrary::Function proc = SystemLibrary::getFunction(st_DebugDLL, "CanAppContinue");
 			if (proc) {
 				st_CanAppCont = ((funcptr)proc)();
 
@@ -7601,8 +7602,8 @@ Bool ScriptEngine::isTimeFast()
 	typedef Bool (*funcptr)();
 
 	if (st_DebugDLL) {
-		FARPROC proc = GetProcAddress(st_DebugDLL, "CanAppContinue");
- 		proc = GetProcAddress(st_DebugDLL, "RunAppFast");
+		SystemLibrary::Function proc = SystemLibrary::getFunction(st_DebugDLL, "CanAppContinue");
+ 		proc = SystemLibrary::getFunction(st_DebugDLL, "RunAppFast");
 		if (proc && ((funcptr)proc)()) {
 			st_AppIsFast = true;
 		} else {
@@ -7627,7 +7628,7 @@ void ScriptEngine::forceUnfreezeTime()
 	typedef void (*funcptr)();
 
 	if (st_DebugDLL) {
-		FARPROC proc = GetProcAddress(st_DebugDLL, "ForceAppContinue");
+		SystemLibrary::Function proc = SystemLibrary::getFunction(st_DebugDLL, "ForceAppContinue");
 		if (proc) {
 			((funcptr)proc)();
 		}
@@ -7644,11 +7645,11 @@ void ScriptEngine::AppendDebugMessage(const AsciiString& strToAdd, Bool forcePau
 		return;
 	}
 
-	FARPROC proc;
+	SystemLibrary::Function proc;
 	if (forcePause) {
-		proc = GetProcAddress(st_DebugDLL, "AppendMessageAndPause");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AppendMessageAndPause");
 	} else {
-		proc = GetProcAddress(st_DebugDLL, "AppendMessage");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AppendMessage");
 	}
 
 	if (!proc) {
@@ -8538,11 +8539,11 @@ void _appendMessage(const AsciiString& str, Bool isTrueMessage, Bool shouldPause
 		return;
 	}
 
-	FARPROC proc;
+	SystemLibrary::Function proc;
 	if (shouldPause) {
-		proc = GetProcAddress(st_DebugDLL, "AppendMessageAndPause");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AppendMessageAndPause");
 	} else {
-		proc = GetProcAddress(st_DebugDLL, "AppendMessage");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AppendMessage");
 	}
 	if (!proc) {
 		return;
@@ -8558,11 +8559,11 @@ void _adjustVariable(const AsciiString& str, Int value, Bool shouldPause)
 		return;
 	}
 
-	FARPROC proc;
+	SystemLibrary::Function proc;
 	if (shouldPause) {
-		proc = GetProcAddress(st_DebugDLL, "AdjustVariableAndPause");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AdjustVariableAndPause");
 	} else {
-		proc = GetProcAddress(st_DebugDLL, "AdjustVariable");
+		proc = SystemLibrary::getFunction(st_DebugDLL, "AdjustVariable");
 	}
 
 	if (!proc) {
@@ -8583,8 +8584,8 @@ void _updateFrameNumber()
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_DebugDLL, "SetFrameNumber");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_DebugDLL, "SetFrameNumber");
 	if (!proc) {
 		return;
 	}
@@ -8600,16 +8601,16 @@ void _appendAllParticleSystems()
 	if (!st_ParticleDLL) {
 		return;
 	}
-	FARPROC proc;
+	SystemLibrary::Function proc;
 
-	proc = GetProcAddress(st_ParticleDLL, "RemoveAllParticleSystems");
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "RemoveAllParticleSystems");
 	if (proc) {
 		proc();
 	} else {
 		return;
 	}
 
-	proc = GetProcAddress(st_ParticleDLL, "AppendParticleSystem");
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "AppendParticleSystem");
 	if (!proc) {
 		return;
 	}
@@ -8629,16 +8630,16 @@ void _appendAllThingTemplates()
 	if (!st_ParticleDLL) {
 		return;
 	}
-	FARPROC proc;
+	SystemLibrary::Function proc;
 
-	proc = GetProcAddress(st_ParticleDLL, "RemoveAllThingTemplates");
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "RemoveAllThingTemplates");
 	if (proc) {
 		proc();
 	} else {
 		return;
 	}
 
-	proc = GetProcAddress(st_ParticleDLL, "AppendThingTemplate");
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "AppendThingTemplate");
 	if (!proc) {
 		return;
 	}
@@ -8664,13 +8665,13 @@ void _addUpdatedParticleSystem( AsciiString particleSystemName )
 		return;
 	}
 
-	FARPROC proc, proc2;
-	proc = GetProcAddress(st_ParticleDLL, "AppendParticleSystem");
+	SystemLibrary::Function proc, proc2;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "AppendParticleSystem");
 	if (!proc) {
 		return;
 	}
 
-	proc2 = GetProcAddress(st_ParticleDLL, "UpdateSystemUseParameters");
+	proc2 = SystemLibrary::getFunction(st_ParticleDLL, "UpdateSystemUseParameters");
 	if (!proc2) {
 		return;
 	}
@@ -8693,8 +8694,8 @@ AsciiString _getParticleSystemName()
 		return AsciiString::TheEmptyString;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "GetSelectedParticleSystemName");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "GetSelectedParticleSystemName");
 	if (!proc) {
 		return AsciiString::TheEmptyString;
 	}
@@ -8714,8 +8715,8 @@ void _updatePanelParameters( ParticleSystemTemplate *particleTemplate )
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "UpdateCurrentParticleSystem");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "UpdateCurrentParticleSystem");
 	if (!proc) {
 		return;
 	}
@@ -8731,8 +8732,8 @@ void _updateAsciiStringParmsToSystem( ParticleSystemTemplate *particleTemplate )
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "GetSelectedParticleAsciiStringParm");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "GetSelectedParticleAsciiStringParm");
 
 	if (!proc) {
 		return;
@@ -8766,8 +8767,8 @@ extern void _updateAsciiStringParmsFromSystem( ParticleSystemTemplate *particleT
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "UpdateParticleAsciiStringParm");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "UpdateParticleAsciiStringParm");
 
 	if (!proc) {
 		return;
@@ -9281,8 +9282,8 @@ static int _getEditorBehavior()
 		return 0x00;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "NextParticleEditorBehavior");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "NextParticleEditorBehavior");
 
 	if (!proc) {
 		return 0x00;
@@ -9427,8 +9428,8 @@ static int _getNewCurrentParticleCap()
 		return -1;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "GetNewParticleCap");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "GetNewParticleCap");
 
 	if (!proc) {
 		return -1;
@@ -9445,8 +9446,8 @@ static void _updateCurrentParticleCap()
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "UpdateCurrentParticleCap");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "UpdateCurrentParticleCap");
 
 	if (!proc) {
 		return;
@@ -9463,8 +9464,8 @@ static void _updateCurrentParticleCount()
 		return;
 	}
 
-	FARPROC proc;
-	proc = GetProcAddress(st_ParticleDLL, "UpdateCurrentNumParticles");
+	SystemLibrary::Function proc;
+	proc = SystemLibrary::getFunction(st_ParticleDLL, "UpdateCurrentNumParticles");
 
 	if (!proc) {
 		return;
@@ -9483,14 +9484,14 @@ static void _reloadTextures()
 static void _initVTune()
 {
 	// always try loading it, even if -vtune wasn't specified.
-	st_vTuneDLL = ::LoadLibrary("vtuneapi.dll");
+	st_vTuneDLL = SystemLibrary::load("vtuneapi.dll");
 // nope, not here...
 //DEBUG_ASSERTCRASH(st_vTuneDLL != nullptr, "VTuneAPI DLL not found!"));
 
 	if (st_vTuneDLL)
 	{
-		VTPause = (VTProc)::GetProcAddress(st_vTuneDLL, "VTPause");
-		VTResume = (VTProc)::GetProcAddress(st_vTuneDLL, "VTResume");
+		VTPause = (VTProc)SystemLibrary::getFunction(st_vTuneDLL, "VTPause");
+		VTResume = (VTProc)SystemLibrary::getFunction(st_vTuneDLL, "VTResume");
 		DEBUG_ASSERTCRASH(VTPause != nullptr && VTResume != nullptr, ("VTuneAPI procs not found!"));
 	}
 	else
@@ -9538,7 +9539,7 @@ static void _cleanUpVTune()
 {
 	if (st_vTuneDLL)
 	{
-		FreeLibrary(st_vTuneDLL);
+		SystemLibrary::unload(st_vTuneDLL);
 	}
 	st_vTuneDLL = nullptr;
 	VTPause = nullptr;

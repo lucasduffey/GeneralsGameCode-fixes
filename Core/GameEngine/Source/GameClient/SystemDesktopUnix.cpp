@@ -53,4 +53,27 @@ void setWindowTitle(const UnicodeString& title)
 {
 }
 
+void hideWindow()
+{
+}
+
+void* getWindow()
+{
+	return nullptr;
+}
+
+void showErrorMessage(const Char* title, const Char* text)
+{
+	fprintf(stderr, "%s\n%s\n", title, text);
+}
+
+void showErrorMessage(const UnicodeString& title, const UnicodeString& text)
+{
+	AsciiString titleA;
+	AsciiString textA;
+	titleA.translate(title);
+	textA.translate(text);
+	showErrorMessage(titleA.str(), textA.str());
+}
+
 } // namespace SystemDesktop

@@ -20,6 +20,8 @@
 
 #include "Common/SystemProcess.h"
 
+#include <ICU/utf8.h>
+
 #include <spawn.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -45,6 +47,16 @@ Bool getExecutablePath(Char* path, size_t pathSize)
 	path[length] = '\0';
 	return TRUE;
 #endif
+}
+
+Bool getExecutablePath(WideChar* path, size_t pathSize)
+{
+	Char utf8Path[4096];
+	if (!getExecutablePath(utf8Path, ARRAY_SIZE(utf8Path)))
+		return FALSE;
+	// This is larger than any buffer when the path is not valid UTF-8.
+	const size_t length = Utf8_To_Wide(path, pathSize, utf8Path, strlen(utf8Path));
+	return length > 0 && length < pathSize;
 }
 
 #ifdef __APPLE__
