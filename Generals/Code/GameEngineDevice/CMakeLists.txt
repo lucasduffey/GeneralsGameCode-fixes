@@ -164,11 +164,16 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/Win32Device/GameClient/Win32Mouse.cpp
 )
 
-# Other platforms use the stand-ins of Core/GameEngineDevice.
 if(WIN32)
     list(APPEND GAMEENGINEDEVICE_SRC
         Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
         Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
+        Source/W3DDevice/GameClient/W3DGameClientWin32.cpp
+    )
+else()
+    # The stand-ins for the shadows are in Core/GameEngineDevice.
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/W3DGameClientUnix.cpp
     )
 endif()
 
@@ -187,8 +192,13 @@ target_precompile_headers(g_gameenginedevice PRIVATE
     [["Common/SubsystemInterface.h"]]
     [["WWLib/INI.h"]]
     [["WWLib/WWCommon.h"]]
-    <windows.h>
 )
+
+if(WIN32)
+    target_precompile_headers(g_gameenginedevice PRIVATE
+        <windows.h>
+    )
+endif()
 
 target_link_libraries(g_gameenginedevice PRIVATE
     corei_gameenginedevice_private

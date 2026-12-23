@@ -38,6 +38,8 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "GameClient/GameClient.h"
+#include "GameClient/Keyboard.h"
+#include "GameClient/Mouse.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DInGameUI.h"
@@ -45,15 +47,8 @@
 #include "W3DDevice/GameClient/W3DGameWindowManager.h"
 #include "W3DDevice/GameClient/W3DGameFont.h"
 #include "W3DDevice/GameClient/W3DDisplayStringManager.h"
-#include "VideoDevice/Bink/BinkVideoPlayer.h"
-#include "Win32Device/GameClient/Win32DIKeyboard.h"
-#include "Win32Device/GameClient/Win32DIMouse.h"
-#include "Win32Device/GameClient/Win32Mouse.h"
-#include "W3DDevice/GameClient/W3DMouse.h"
 
 class ThingTemplate;
-
-extern Win32Mouse *TheWin32Mouse;
 
 ///////////////////////////////////////////////////////////////////////////////
 // PROTOTYPES /////////////////////////////////////////////////////////////////
@@ -89,6 +84,7 @@ public:
 
 protected:
 
+	// W3DGameClientWin32.cpp and W3DGameClientUnix.cpp implement the keyboard, mouse and video player factories.
 	virtual Keyboard *createKeyboard() override;								///< factory for the keyboard
 	virtual Mouse *createMouse() override;											///< factory for the mouse
 
@@ -107,19 +103,10 @@ protected:
   /// Manager for display strings
 	virtual DisplayStringManager *createDisplayStringManager() override { return NEW W3DDisplayStringManager; }
 
-	virtual VideoPlayerInterface *createVideoPlayer() override { return NEW BinkVideoPlayer; }
+	virtual VideoPlayerInterface *createVideoPlayer() override;	///< factory for the video player
 	/// factory for creating the TerrainVisual
 	virtual TerrainVisual *createTerrainVisual() override { return NEW W3DTerrainVisual; }
 
 	virtual void setFrameRate(Real msecsPerFrame) override { TheW3DFrameLengthInMsec = msecsPerFrame; }
 
 };
-
-inline Keyboard *W3DGameClient::createKeyboard() { return NEW DirectInputKeyboard; }
-inline Mouse *W3DGameClient::createMouse()
-{
-	//return new DirectInputMouse;
-	Win32Mouse * mouse = NEW W3DMouse;
-	TheWin32Mouse = mouse;   ///< global cheat for the WndProc()
-	return mouse;
-}
