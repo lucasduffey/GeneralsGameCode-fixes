@@ -2219,7 +2219,8 @@ void DX8Wrapper::Apply_Render_State_Changes()
 				if (render_state.LightEnable[index]) {
 #if defined(DEBUG_CRASHING) || defined(DEBUG_LOGGING)
 					if ( WW3D::Is_Snapshot_Activated() ) {
-						D3DLIGHT8 * light = &(render_state.Lights[index]);
+						const D3DLIGHT8 dx_light = To_D3DLIGHT8(render_state.Lights[index]);
+						const D3DLIGHT8 * light = &dx_light;
 						static const char * _light_types[] = { "Unknown", "Point","Spot", "Directional" };
 						WWASSERT((light->Type >= 0) && (light->Type <= 3));
 
@@ -2234,7 +2235,8 @@ void DX8Wrapper::Apply_Render_State_Changes()
 					}
 #endif
 
-					Set_DX8_Light(index,&render_state.Lights[index]);
+					D3DLIGHT8 dx_light = To_D3DLIGHT8(render_state.Lights[index]);
+					Set_DX8_Light(index,&dx_light);
 				}
 				else {
 					Set_DX8_Light(index,nullptr);
@@ -2246,11 +2248,11 @@ void DX8Wrapper::Apply_Render_State_Changes()
 
 	if (render_state_changed&WORLD_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply world matrix"));
-		_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
+		_Set_DX8_Transform(D3DTS_WORLD,To_D3DMATRIX(render_state.world));
 	}
 	if (render_state_changed&VIEW_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply view matrix"));
-		_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
+		_Set_DX8_Transform(D3DTS_VIEW,To_D3DMATRIX(render_state.view));
 	}
 	if (render_state_changed&VERTEX_BUFFER_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply vb change"));
@@ -2904,7 +2906,7 @@ void DX8Wrapper::Compute_Caps(WW3DFormat display_format)
 void DX8Wrapper::Set_Light(unsigned index, const D3DLIGHT8* light)
 {
 	if (light) {
-		render_state.Lights[index]=*light;
+		render_state.Lights[index]=To_RenderLightState(*light);
 		render_state.LightEnable[index]=true;
 	}
 	else {
@@ -3625,23 +3627,11 @@ void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrat
 	}
 }
 
-namespace wrapper
-{
-void D3DMatrixIdentity(D3DMATRIX* dxm)
-{
-	memset(dxm, 0, sizeof(*dxm));
-	dxm->_11 = 1.0f;
-	dxm->_22 = 1.0f;
-	dxm->_33 = 1.0f;
-	dxm->_44 = 1.0f;
-}
-} // namespace wrapper
-
 void DX8Wrapper::Set_World_Identity()
 {
 	if (render_state_changed&(unsigned)WORLD_IDENTITY)
 		return;
-	wrapper::D3DMatrixIdentity(&render_state.world);
+	render_state.world.Make_Identity();
 	render_state_changed|=(unsigned)WORLD_CHANGED|(unsigned)WORLD_IDENTITY;
 }
 
@@ -3649,7 +3639,7 @@ void DX8Wrapper::Set_View_Identity()
 {
 	if (render_state_changed&(unsigned)VIEW_IDENTITY)
 		return;
-	wrapper::D3DMatrixIdentity(&render_state.view);
+	render_state.view.Make_Identity();
 	render_state_changed|=(unsigned)VIEW_CHANGED|(unsigned)VIEW_IDENTITY;
 }
 

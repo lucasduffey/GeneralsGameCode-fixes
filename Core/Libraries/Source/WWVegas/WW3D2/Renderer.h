@@ -45,6 +45,9 @@ class VertexBufferClass;
 class VertexMaterialClass;
 class ZTextureClass;
 
+struct RenderLightState;
+struct RenderStateStruct;
+
 struct RenderViewport
 {
     unsigned int x;
@@ -78,11 +81,12 @@ struct RenderMaterialState
     float power;
 };
 
+// The values are part of the checksum of a vertex material.
 enum RenderMaterialColorSource
 {
-    RenderMaterialColorSource_Material,
-    RenderMaterialColorSource_Color1,
-    RenderMaterialColorSource_Color2
+    RenderMaterialColorSource_Material = 0,
+    RenderMaterialColorSource_Color1 = 1,
+    RenderMaterialColorSource_Color2 = 2
 };
 
 enum RenderFillMode
@@ -164,6 +168,12 @@ enum RenderTextureFilter
     RenderTextureFilter_Anisotropic
 };
 
+enum RenderTextureAddress
+{
+    RenderTextureAddress_Wrap,
+    RenderTextureAddress_Clamp
+};
+
 enum RenderStencilOp
 {
     RenderStencilOp_Keep,
@@ -212,6 +222,7 @@ public:
     // Initialized in WW3D::Init and shut down in WW3D::Shutdown.
     static bool Init(void * window, bool lite);
     static void Shutdown();
+    static bool Is_Initialized();
 
     static RenderDeviceStatus Get_Device_Status();
     // The hook is told to release its resources before a device reset and to create them again after it.
@@ -245,6 +256,10 @@ public:
     static int Get_Max_Textures_Per_Pass();
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
 
+    // The counters of the backend for one frame.
+    static void Begin_Statistics();
+    static void End_Statistics();
+
     static void Set_Gamma(float gamma, float bright, float contrast, bool calibrate = true, bool uselimit = true);
 
     static void Begin_Scene();
@@ -267,8 +282,15 @@ public:
     static void Set_Texture(unsigned stage, TextureBaseClass * texture);
     static void Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture);
     static void Apply_Render_State_Changes();
+    // Copy the complete draw state, to draw with it later. The copy holds references to its resources.
+    static void Get_Render_State(RenderStateStruct & state);
+    static void Set_Render_State(const RenderStateStruct & state);
+    // Drops the references that the current draw state holds.
+    static void Release_Render_State();
     static void Set_Lighting_Enable(bool enable);
     static void Set_Specular_Enable(bool enable);
+    // Scales normals to length 1 after the world transform. Necessary for scaled objects.
+    static void Set_Normalize_Normals_Enable(bool enable);
 
     // Set_Depth_Compare, Set_Depth_Test_Enable and Set_Depth_Write_Enable override the depth state
     // of the applied shader. The shader state cache does not track the override, so the caller
@@ -300,6 +322,10 @@ public:
     static void Set_Alpha_Test_Compare(RenderCompare compare);
     static void Set_Alpha_Test_Reference(unsigned ref);
 
+    // While disabled, draw calls apply their state but draw no triangles.
+    static void Set_Triangle_Draw_Enable(bool enable);
+    static bool Is_Triangle_Draw_Enabled();
+
     // Returns null when the buffer cannot be locked. Every successful lock needs an unlock.
     static void * Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex, unsigned vertex_count, RenderLockFlags flags);
     static void Unlock_Vertices(DX8VertexBufferClass * vb);
@@ -322,14 +348,19 @@ public:
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
+    // Changes the transforms on the device at once. The current draw state does not track them.
+    static void Apply_World_And_View_Transform(const Matrix4x4 & world, const Matrix4x4 & view);
     static void Get_Transform(RenderTransform transform, Matrix4x4 & m);
     static void Set_Texture_Transform(unsigned stage, const Matrix4x4 & m);
     static void Set_Texture_Coord_Source(unsigned stage, RenderTexcoordSource source, unsigned uv_array_index = 0);
     // A coord_count of 0 disables the texture transform of the stage.
     static void Set_Texture_Transform_Count(unsigned stage, unsigned coord_count);
+    // As above, and divides the coordinates by the last one.
+    static void Set_Texture_Transform_Count_Projected(unsigned stage, unsigned coord_count);
     static void Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter);
     static void Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter);
     static void Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy);
+    static void Set_Texture_Address(unsigned stage, RenderTextureAddress u_address, RenderTextureAddress v_address);
     // Texture coordinates outside the texture read the given color.
     static void Set_Texture_Border_Address(unsigned stage, unsigned argb);
     // Multiplies the texture of the stage with the result of the previous stage.
@@ -337,6 +368,11 @@ public:
     // Makes the constant color the second color argument of the stage.
     static void Set_Texture_Color_Arg2_Constant(unsigned stage);
     static void Set_Constant_Color(unsigned argb);
+    // The 2x2 matrix that a bump map in this stage applies to its offsets.
+    static void Set_Texture_Bump_Matrix(unsigned stage, float m00, float m01, float m10, float m11);
+    // Draws the texture of stage 0 in shades of gray. Overrides the texture stages of the applied shader,
+    // so the caller invalidates the shader after drawing.
+    static void Set_Texture_Stages_Grayscale();
     static void Set_World_Identity();
     static void Set_View_Identity();
     static void Set_Projection_Transform_With_Z_Bias(const Matrix4x4 & matrix, float znear, float zfar);
@@ -345,6 +381,8 @@ public:
     static void Set_Light_Environment(LightEnvironmentClass * light_env);
     static void Set_Light(unsigned index, const LightClass & light);
     static void Clear_Light(unsigned index);
+    // Changes a light on the device at once. The current draw state does not track it. Null turns the light off.
+    static void Apply_Light(unsigned index, const RenderLightState * light);
     static void Set_Fog(bool enable, const Vector3 & color, float start, float end);
     static void Set_Fog_Enable(bool enable);
     static void Set_Fog_Color(unsigned argb);
