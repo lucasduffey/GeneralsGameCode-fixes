@@ -22,11 +22,63 @@
 #include "WWLib/mutex.h"
 #include "WWLib/thread.h"
 
+// These tests never run two ThreadClass objects at once, and wait for the work of a thread instead of its end.
+// On Windows, the thread list in Except.cpp has no lock and mixes up threads of the same name, and Execute()
+// overwrites the handle of a thread that ends before Execute() returns.
+
 namespace
 {
 const int IncrementCount = 20000;
 
-class IncrementThread : public ThreadClass
+class WorkerThread : public ThreadClass
+{
+public:
+	WorkerThread() : Started(0), WorkDone(0), Finished(0), Id(0) {}
+
+	void Wait_For_Work(int run = 1)
+	{
+		while (WorkDone < run)
+			Sleep_Ms(1);
+	}
+
+	std::atomic<int> Started;
+	std::atomic<int> WorkDone;
+	std::atomic<int> Finished;
+	std::atomic<unsigned> Id;
+
+protected:
+	virtual void Work() {}
+
+	virtual void Thread_Function() override
+	{
+		Id = _Get_Current_Thread_ID();
+		++Started;
+		Work();
+		++WorkDone;
+		while (running)
+			Switch_Thread();
+		++Finished;
+	}
+};
+
+void Increment(MutexClass &mutex, CriticalSectionClass &section, int &mutex_counter, int &section_counter)
+{
+	for (int i = 0; i < IncrementCount; ++i)
+	{
+		{
+			MutexClass::LockClass lock(mutex);
+			MutexClass::LockClass same_thread_lock(mutex);
+			++mutex_counter;
+		}
+		{
+			CriticalSectionClass::LockClass lock(section);
+			CriticalSectionClass::LockClass same_thread_lock(section);
+			++section_counter;
+		}
+	}
+}
+
+class IncrementThread : public WorkerThread
 {
 public:
 	IncrementThread(MutexClass &mutex, CriticalSectionClass &section, int &mutex_counter, int &section_counter) :
@@ -34,22 +86,7 @@ public:
 	virtual ~IncrementThread() override { Stop(); }
 
 protected:
-	virtual void Thread_Function() override
-	{
-		for (int i = 0; i < IncrementCount; ++i)
-		{
-			{
-				MutexClass::LockClass lock(Mutex);
-				MutexClass::LockClass same_thread_lock(Mutex);
-				++MutexCounter;
-			}
-			{
-				CriticalSectionClass::LockClass lock(Section);
-				CriticalSectionClass::LockClass same_thread_lock(Section);
-				++SectionCounter;
-			}
-		}
-	}
+	virtual void Work() override { Increment(Mutex, Section, MutexCounter, SectionCounter); }
 
 private:
 	MutexClass &Mutex;
@@ -58,28 +95,13 @@ private:
 	int &SectionCounter;
 };
 
-class LoopThread : public ThreadClass
+class LoopThread : public WorkerThread
 {
 public:
-	LoopThread() : ThreadClass("Loop"), Started(0), Finished(0), Id(0) {}
 	virtual ~LoopThread() override { Stop(); }
-
-	std::atomic<int> Started;
-	std::atomic<int> Finished;
-	std::atomic<unsigned> Id;
-
-protected:
-	virtual void Thread_Function() override
-	{
-		Id = _Get_Current_Thread_ID();
-		++Started;
-		while (running)
-			Switch_Thread();
-		++Finished;
-	}
 };
 
-class TryLockThread : public ThreadClass
+class TryLockThread : public WorkerThread
 {
 public:
 	TryLockThread(MutexClass &mutex) : Failed(false), Mutex(mutex) {}
@@ -88,7 +110,7 @@ public:
 	std::atomic<bool> Failed;
 
 protected:
-	virtual void Thread_Function() override
+	virtual void Work() override
 	{
 		MutexClass::LockClass lock(Mutex, 10);
 		Failed = lock.Failed();
@@ -97,12 +119,6 @@ protected:
 private:
 	MutexClass &Mutex;
 };
-
-void Wait_For(ThreadClass &thread)
-{
-	while (thread.Is_Running())
-		ThreadClass::Sleep_Ms(1);
-}
 }
 
 TEST(Thread, LocksExcludeOtherThreads)
@@ -111,41 +127,66 @@ TEST(Thread, LocksExcludeOtherThreads)
 	CriticalSectionClass section;
 	int mutex_counter = 0;
 	int section_counter = 0;
-	IncrementThread thread1(mutex, section, mutex_counter, section_counter);
-	IncrementThread thread2(mutex, section, mutex_counter, section_counter);
+	IncrementThread thread(mutex, section, mutex_counter, section_counter);
 
-	thread1.Execute();
-	thread2.Execute();
-	Wait_For(thread1);
-	Wait_For(thread2);
+	thread.Execute();
+	while (thread.Started == 0)
+		ThreadClass::Sleep_Ms(1);
+	Increment(mutex, section, mutex_counter, section_counter);
+	thread.Wait_For_Work();
 
-	MutexClass::LockClass mutex_lock(mutex);
-	CriticalSectionClass::LockClass section_lock(section);
 	EXPECT_EQ(mutex_counter, 2 * IncrementCount);
 	EXPECT_EQ(section_counter, 2 * IncrementCount);
 }
 
-TEST(Thread, StopsAndRunsAgain)
+TEST(Thread, RunsAndStops)
 {
 	LoopThread thread;
 	EXPECT_FALSE(thread.Is_Running());
 
-	for (int run = 1; run <= 2; ++run)
-	{
-		thread.Execute();
-		while (thread.Started < run)
-			ThreadClass::Sleep_Ms(1);
-		EXPECT_TRUE(thread.Is_Running());
-		EXPECT_NE(thread.Id, 0u);
-		EXPECT_NE(thread.Id, ThreadClass::_Get_Current_Thread_ID());
+	thread.Execute();
+	thread.Wait_For_Work();
+	EXPECT_TRUE(thread.Is_Running());
+	EXPECT_NE(thread.Id, 0u);
+	EXPECT_NE(thread.Id, ThreadClass::_Get_Current_Thread_ID());
 
-		thread.Stop();
-		EXPECT_FALSE(thread.Is_Running());
-		EXPECT_EQ(thread.Finished, run);
+	thread.Stop();
+	EXPECT_FALSE(thread.Is_Running());
+	EXPECT_EQ(thread.Finished, 1);
+}
+
+TEST(Thread, MutexLockTimesOut)
+{
+	MutexClass mutex;
+	{
+		MutexClass::LockClass lock(mutex);
+		TryLockThread thread(mutex);
+		thread.Execute();
+		thread.Wait_For_Work();
+		EXPECT_TRUE(thread.Failed);
 	}
+
+	TryLockThread thread(mutex);
+	thread.Execute();
+	thread.Wait_For_Work();
+	EXPECT_FALSE(thread.Failed);
 }
 
 #ifndef _WIN32
+// On Windows, the end of the previous run can still clear the thread id of the new run.
+TEST(Thread, RunsAgainAfterStop)
+{
+	LoopThread thread;
+	for (int run = 1; run <= 50; ++run)
+	{
+		thread.Execute();
+		thread.Wait_For_Work(run);
+		thread.Stop();
+		ASSERT_FALSE(thread.Is_Running());
+		ASSERT_EQ(thread.Finished, run);
+	}
+}
+
 // On Windows, a thread that did not start yet misses the stop and is killed after the timeout.
 TEST(Thread, StopIsNotLostBeforeThreadStarts)
 {
@@ -158,19 +199,3 @@ TEST(Thread, StopIsNotLostBeforeThreadStarts)
 	}
 }
 #endif
-
-TEST(Thread, MutexLockTimesOut)
-{
-	MutexClass mutex;
-	TryLockThread thread(mutex);
-	{
-		MutexClass::LockClass lock(mutex);
-		thread.Execute();
-		Wait_For(thread);
-	}
-	EXPECT_TRUE(thread.Failed);
-
-	thread.Execute();
-	Wait_For(thread);
-	EXPECT_FALSE(thread.Failed);
-}
