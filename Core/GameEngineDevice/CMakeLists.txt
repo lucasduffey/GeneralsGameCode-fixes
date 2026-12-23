@@ -77,6 +77,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Include/W3DDevice/GameClient/W3DVolumetricShadow.h
     Include/W3DDevice/GameClient/W3DWater.h
     Include/W3DDevice/GameClient/W3DWaterTracks.h
+    Include/W3DDevice/GameClient/W3DWaterTracksInput.h
 #    Include/W3DDevice/GameClient/W3DWaypointBuffer.h
     Include/W3DDevice/GameClient/WorldHeightMap.h
 #    Include/W3DDevice/GameLogic/W3DGameLogic.h
@@ -188,6 +189,16 @@ set(GAMEENGINEDEVICE_SRC
     #Source/Win32Device/GameClient/Win32DIMouse.cpp
     Source/Win32Device/GameClient/Win32Mouse.cpp
 )
+
+if(WIN32)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/Water/W3DWaterTracksInputWin32.cpp
+    )
+else()
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
+    )
+endif()
 
 # Add C++ 17 FileSystem implementation for non-VS6 builds
 if(NOT IS_VS6_BUILD)

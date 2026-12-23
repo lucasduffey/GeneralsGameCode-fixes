@@ -34,6 +34,8 @@
 #pragma once
 
 #include "WW3D2/texture.h"
+#include <Utility/hresult_compat.h>
+
 enum FilterTypes CPP_11(: Int);
 enum FilterModes CPP_11(: Int);
 enum CustomScenePassModes CPP_11(: Int);
@@ -43,6 +45,8 @@ enum CpuType CPP_11(: Int);
 enum GraphicsVenderID CPP_11(: Int);
 
 class TextureClass;	///forward reference
+struct IDirect3DSurface8;
+struct IDirect3DTexture8;
 /** System for managing complex rendering settings which are either not handled by
 	WW3D2 or need custom paths depending on the video card.  This system will determine
 	the proper shader given video card limitations and also allow the app to query the

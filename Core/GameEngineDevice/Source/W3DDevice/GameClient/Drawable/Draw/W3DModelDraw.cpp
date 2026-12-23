@@ -34,7 +34,6 @@
 
 #define NO_DEBUG_CRC
 
-#include <windows.h>
 
 #include "Common/crc.h"
 #include "Common/CRCDebug.h"

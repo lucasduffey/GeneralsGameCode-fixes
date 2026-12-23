@@ -22,9 +22,9 @@
 
 #include "Lib/BaseType.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "WW3D2/colorconvert.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
-#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/statistics.h"
 #include "WW3D2/texture.h"
@@ -330,9 +330,7 @@ void W3DTerrainParticles::updateSettings()
 	if (m_texture)
 	{
 		Renderer::Apply_Render_State_Changes();
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_BORDERCOLOR, 0x00000000);
+		Renderer::Set_Texture_Border_Address(0, 0x00000000);
 	}
 }
 

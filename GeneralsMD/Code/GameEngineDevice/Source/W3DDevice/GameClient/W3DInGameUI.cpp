@@ -47,7 +47,10 @@
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/Common/W3DConvert.h"
+#include "WW3D2/rendererdefs.h"
+#ifdef EXTENDED_STATS
 #include "WW3D2/dx8wrapper.h"
+#endif
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/hanim.h"
