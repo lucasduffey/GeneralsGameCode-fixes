@@ -131,9 +131,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/GUI/W3DGameWindowManager.cpp
 #    Source/W3DDevice/GameClient/HeightMap.cpp
     Source/W3DDevice/GameClient/Shadow/W3DBufferManager.cpp
-    Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
     Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp
-    Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
 #    Source/W3DDevice/GameClient/TerrainTex.cpp
 #    Source/W3DDevice/GameClient/TileData.cpp
     Source/W3DDevice/GameClient/W3DAssetManager.cpp
@@ -179,6 +177,14 @@ set(GAMEENGINEDEVICE_SRC
 #    #Source/Win32Device/GameClient/Win32DIMouse.cpp
 #    Source/Win32Device/GameClient/Win32Mouse.cpp
 )
+
+# Other platforms use the stand-ins of Core/GameEngineDevice.
+if(WIN32)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
+        Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
+    )
+endif()
 
 add_library(z_gameenginedevice STATIC)
 

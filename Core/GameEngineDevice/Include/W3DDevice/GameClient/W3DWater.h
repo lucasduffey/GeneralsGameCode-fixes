@@ -239,6 +239,9 @@ protected:
 	};
 
 	Setting m_settings[ TIME_OF_DAY_COUNT ];	///< settings for each time of day
+	void releaseBumpTextures();
+	void allocateGridBuffers();	///<(re)allocate the buffers used to draw the water grid
+	void fillWhiteTexture();
 	void drawRiverWater(PolygonTrigger *pTrig);
 	void drawTrapezoidWater(Vector3 points[4]);
 	void loadSetting ( Setting *skySetting, TimeOfDay timeOfDay );	///<init sky/water settings from GDF

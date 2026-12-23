@@ -139,7 +139,6 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
 #    Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp
 #    Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
-    Source/W3DDevice/GameClient/TerrainTex.cpp
     Source/W3DDevice/GameClient/TileData.cpp
 #    Source/W3DDevice/GameClient/W3DAssetManager.cpp
 #    Source/W3DDevice/GameClient/W3DBibBuffer.cpp
@@ -150,21 +149,18 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DDisplayString.cpp
     Source/W3DDevice/GameClient/W3DDisplayStringManager.cpp
 #    Source/W3DDevice/GameClient/W3DDynamicLight.cpp
+    Source/W3DDevice/GameClient/W3DHardwareRequirements.cpp
 #    Source/W3DDevice/GameClient/W3DFileSystem.cpp
 #    Source/W3DDevice/GameClient/W3DGameClient.cpp
 #    Source/W3DDevice/GameClient/W3DInGameUI.cpp
     Source/W3DDevice/GameClient/W3DMouse.cpp
     Source/W3DDevice/GameClient/W3DParticleSys.cpp
 #    Source/W3DDevice/GameClient/W3DPoly.cpp
-    Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
     Source/W3DDevice/GameClient/W3DPropBuffer.cpp
     Source/W3DDevice/GameClient/W3DScorch.cpp
     Source/W3DDevice/GameClient/W3DRoadBuffer.cpp
 #    Source/W3DDevice/GameClient/W3DScene.cpp
-    Source/W3DDevice/GameClient/W3DShaderManager.cpp
 #    Source/W3DDevice/GameClient/W3DShroud.cpp
-    Source/W3DDevice/GameClient/W3DSmudge.cpp
-    Source/W3DDevice/GameClient/W3DSnow.cpp
 #    Source/W3DDevice/GameClient/W3DStatusCircle.cpp
     Source/W3DDevice/GameClient/W3DTerrainBackground.cpp
     Source/W3DDevice/GameClient/W3DTerrainParticles.cpp
@@ -173,10 +169,9 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DTreeBuffer.cpp
     Source/W3DDevice/GameClient/W3DVideoBuffer.cpp
     Source/W3DDevice/GameClient/W3DView.cpp
-    Source/W3DDevice/GameClient/W3DScreenshot.cpp
     Source/W3DDevice/GameClient/stb_image_write_impl.cpp
 #    Source/W3DDevice/GameClient/W3dWaypointBuffer.cpp
-    Source/W3DDevice/GameClient/Water/W3DWater.cpp
+    Source/W3DDevice/GameClient/Water/W3DWaterData.cpp
     Source/W3DDevice/GameClient/Water/W3DWaterTracks.cpp
     Source/W3DDevice/GameClient/WorldHeightMap.cpp
 #    Source/W3DDevice/GameLogic/W3DGameLogic.cpp
@@ -192,10 +187,29 @@ set(GAMEENGINEDEVICE_SRC
 
 if(WIN32)
     list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/TerrainTex.cpp
+        Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
+        Source/W3DDevice/GameClient/W3DScreenshot.cpp
+        Source/W3DDevice/GameClient/W3DShaderManager.cpp
+        Source/W3DDevice/GameClient/W3DSmudge.cpp
+        Source/W3DDevice/GameClient/W3DSnow.cpp
+        Source/W3DDevice/GameClient/W3DTreeBufferDX8.cpp
+        Source/W3DDevice/GameClient/Water/W3DWater.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputWin32.cpp
     )
 else()
+    # Stand-ins that draw nothing, because there is no Direct3D.
     list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/Shadow/W3DProjectedShadowNull.cpp
+        Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadowNull.cpp
+        Source/W3DDevice/GameClient/TerrainTexNull.cpp
+        Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
+        Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
+        Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
+        Source/W3DDevice/GameClient/W3DSmudgeNull.cpp
+        Source/W3DDevice/GameClient/W3DSnowNull.cpp
+        Source/W3DDevice/GameClient/W3DTreeBufferNull.cpp
+        Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )
 endif()

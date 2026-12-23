@@ -3382,3 +3382,10 @@ static void drawFramerateBar()
 	TheDisplay->drawFillRect(1, 1, width, 15, colorToUse);
 	prevTime = now;
 }
+
+/**Hack to give gameengine access to this function. It is here, because this file is always linked and
+the game engine library cannot pull in a file of the device library that nothing else uses.*/
+Bool testMinimumRequirements(ChipsetType *videoChipType, CpuType *cpuType, Int *cpuFreq, MemValueType *numRAM, Real *intBenchIndex, Real *floatBenchIndex, Real *memBenchIndex)
+{
+	return W3DShaderManager::testMinimumRequirements(videoChipType,cpuType,cpuFreq,numRAM,intBenchIndex,floatBenchIndex,memBenchIndex);
+}

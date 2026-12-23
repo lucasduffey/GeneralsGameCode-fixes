@@ -275,6 +275,9 @@ protected:
 	void sort( Int iterations );								 ///< Performs partial bubble sort.
 #endif
 	void updateTexture();
+	void loadTreeShaders();
+	void freeTreeShaders();
+	void drawTreeBuffers(const Vector3 *swayFactor); ///< Draws the index and vertex buffers.
 
 	Int  getPartitionBucket(const Coord3D &pos) const;
 

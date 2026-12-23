@@ -120,9 +120,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/Shaders/terrainnoise.nvp
     Source/W3DDevice/GameClient/Shaders/terrainnoise2.nvp
     Source/W3DDevice/GameClient/Shadow/W3DBufferManager.cpp
-    Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
     Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp
-    Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
 #    Source/W3DDevice/GameClient/TerrainTex.cpp
 #    Source/W3DDevice/GameClient/TileData.cpp
     Source/W3DDevice/GameClient/W3DAssetManager.cpp
@@ -165,6 +163,14 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/Win32Device/GameClient/Win32DIKeyboard.cpp
 #    Source/Win32Device/GameClient/Win32Mouse.cpp
 )
+
+# Other platforms use the stand-ins of Core/GameEngineDevice.
+if(WIN32)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
+        Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
+    )
+endif()
 
 add_library(g_gameenginedevice STATIC)
 set_target_properties(g_gameenginedevice PROPERTIES OUTPUT_NAME gameenginedevice)
