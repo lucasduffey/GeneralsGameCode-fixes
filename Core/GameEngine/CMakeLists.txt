@@ -71,6 +71,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/List.h
     Include/Common/LocalFile.h
     Include/Common/LocalFileSystem.h
+    Include/Common/LocalTime.h
     Include/Common/MapObject.h
     Include/Common/MapReaderWriterInfo.h
     Include/Common/MessageStream.h
@@ -97,6 +98,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/ProductionPrerequisite.h
 #    Include/Common/QuickmatchPreferences.h
 #    Include/Common/QuotedPrintable.h
+    Include/Common/PrecisionClock.h
     Include/Common/Radar.h
     Include/Common/RAMFile.h
     Include/Common/RandomValue.h
@@ -1173,6 +1175,18 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/User.cpp
     Source/Precompiled/PreRTS.cpp
 )
+
+if(WIN32)
+    list(APPEND GAMEENGINE_SRC
+        Source/Common/System/LocalTimeWin32.cpp
+        Source/GameClient/ClientInstanceWin32.cpp
+    )
+else()
+    list(APPEND GAMEENGINE_SRC
+        Source/Common/System/LocalTimeUnix.cpp
+        Source/GameClient/ClientInstanceUnix.cpp
+    )
+endif()
 
 
 add_library(corei_gameengine_private INTERFACE)
