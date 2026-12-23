@@ -180,6 +180,16 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/Win32Device/GameClient/Win32Mouse.cpp
 )
 
+if(WIN32)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/W3DGameClientWin32.cpp
+    )
+else()
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/W3DDevice/GameClient/W3DGameClientUnix.cpp
+    )
+endif()
+
 add_library(z_gameenginedevice STATIC)
 
 target_sources(z_gameenginedevice PRIVATE ${GAMEENGINEDEVICE_SRC})
@@ -194,8 +204,13 @@ target_precompile_headers(z_gameenginedevice PRIVATE
     [["Common/SubsystemInterface.h"]]
     [["WWLib/INI.h"]]
     [["WWLib/WWCommon.h"]]
-    <windows.h>
 )
+
+if(WIN32)
+    target_precompile_headers(z_gameenginedevice PRIVATE
+        <windows.h>
+    )
+endif()
 
 target_link_libraries(z_gameenginedevice PRIVATE
     corei_gameenginedevice_private
