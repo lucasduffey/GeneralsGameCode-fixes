@@ -94,6 +94,11 @@ static inline uint64_t _rdtsc()
 {
 #ifdef _WIN32
     return __rdtsc();
+#elif defined(__aarch64__)
+    // User code may not read the cycle counter, which __builtin_readcyclecounter would do. Read the virtual timer.
+    uint64_t ticks;
+    __asm__ __volatile__("mrs %0, cntvct_el0" : "=r"(ticks));
+    return ticks;
 #elif defined(__has_builtin) && __has_builtin(__builtin_readcyclecounter)
     return __builtin_readcyclecounter();
 #elif defined(__has_builtin) && __has_builtin(__builtin_ia32_rdtsc)

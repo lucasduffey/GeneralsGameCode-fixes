@@ -46,6 +46,7 @@
 #include <windows.h>
 #else
 #include <errno.h>
+#include <string.h>
 #endif
 
 static PrintFunc			_CurMessageHandler = nullptr;
@@ -68,6 +69,8 @@ void Convert_System_Error_To_String(int id, char* buffer, int buf_len)
 		buffer,
 		buf_len,
 		nullptr);
+#else
+	strlcpy(buffer, strerror(id), buf_len);
 #endif
 }
 
@@ -189,6 +192,7 @@ void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
 
 	} else {
 
+#ifdef _WIN32
 		/*
 		// If the exception handler is try to quit the game then don't show an assert.
 		*/
@@ -210,6 +214,10 @@ void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
 			WWDEBUG_BREAK
       	return;
 		}
+#else
+		fprintf(stderr, "%s (%d) Assert: %s\n", file, line, expr);
+		abort();
+#endif
    }
 }
 #endif
@@ -265,7 +273,7 @@ void WWDebug_Profile_Stop( const char * title)
 
 
 
-#ifdef WWDEBUG
+#if defined(WWDEBUG) && defined(_WIN32)
 void WWDebug_DBWin32_Message_Handler( const char * str )
 {
 
@@ -324,4 +332,4 @@ void WWDebug_DBWin32_Message_Handler( const char * str )
     CloseHandle(heventData);
     CloseHandle(heventDBWIN);
 }
-#endif // WWDEBUG
+#endif // defined(WWDEBUG) && defined(_WIN32)

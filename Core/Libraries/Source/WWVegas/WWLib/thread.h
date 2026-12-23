@@ -21,6 +21,11 @@
 #include "always.h"
 #include "Vector.h"
 
+#ifndef _WIN32
+#include <atomic>
+#include <thread>
+#endif
+
 struct _EXCEPTION_POINTERS;
 
 
@@ -50,9 +55,11 @@ public:
 	void Execute();
 
 	// Thread priority 0 is normal, positive numbers are higher and normal and negative are lower.
+	// Has an effect on Windows only, because the other platforms do not let a normal user raise the priority.
 	void Set_Priority(int priority);
 
 	// Stop thread execution. Kill after ms milliseconds if not responding.
+	// Only Windows can kill a thread. The other platforms always wait until the thread function returns.
 	void Stop(unsigned ms=3000);
 
 	// Put current thread sleep for ms milliseconds (can be called from any thread, ThreadClass or other)
@@ -78,7 +85,11 @@ protected:
 	// User defined thread function. The thread function should check for "running" flag every now and then
 	// and exit the thread if running is false.
 	virtual void Thread_Function() = 0;
+#ifdef _WIN32
 	volatile bool running;
+#else
+	std::atomic<bool> running;
+#endif
 
 	// Name of thread.
 	char ThreadName[64];
@@ -91,6 +102,11 @@ protected:
 
 private:
 	static void __cdecl Internal_Thread_Function(void*);
+#ifdef _WIN32
 	volatile unsigned long handle;
+#else
+	std::thread native_thread;
+	std::atomic<bool> handle; // True until the thread function has returned.
+#endif
 	int thread_priority;
 };

@@ -21,8 +21,11 @@
 
 // Shared project wide-character type, a UTF-16 code unit on every platform. It matches ICU's UChar.
 // Windows keeps wchar_t, which is 16-bit there, so wide literals and Win32 APIs work unchanged.
+// UNITEXT gives a character or string literal this type.
 #ifdef _WIN32
 typedef wchar_t unichar;
+#define UNITEXT(literal) L##literal
 #else
 typedef char16_t unichar;
+#define UNITEXT(literal) u##literal
 #endif

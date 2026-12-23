@@ -39,8 +39,10 @@
 #include <assert.h>
 
 #include "WWLib/win.h"
+#ifdef _WIN32
 #include <d3d8types.h>
 #include <d3dx8math.h>
+#endif
 
 // The result must not point to a or b.
 void Matrix4x4::Multiply(const Matrix4x4 &a,const Matrix4x4 &b,Matrix4x4 * res)
@@ -151,6 +153,8 @@ int operator != (const Matrix4x4 & a, const Matrix4x4 & b)
 }
 
 
+#ifdef _WIN32
+
 void To_D3DMATRIX(_D3DMATRIX& dxm, const Matrix4x4& m)
 {
 	dxm.m[0][0] = m[0][0];
@@ -217,3 +221,5 @@ Matrix4x4 To_Matrix4x4(const _D3DMATRIX& dxm)
 	To_Matrix4x4(m, dxm);
 	return m;
 }
+
+#endif // _WIN32

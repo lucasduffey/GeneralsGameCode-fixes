@@ -1,5 +1,6 @@
 set(CORE_LIBRARIES_SRC
     Debug.cpp
+    DebugPlatform.h
     Include/Lib/BaseDefines.h
     Include/Lib/BaseFunctions.h
     Include/Lib/BaseType.h
@@ -24,6 +25,12 @@ set(CORE_LIBRARIES_SRC
     Include/Precompiled/BaseTypes.h
     Trig.cpp
 )
+
+if(WIN32)
+    list(APPEND CORE_LIBRARIES_SRC DebugPlatformWin32.cpp)
+else()
+    list(APPEND CORE_LIBRARIES_SRC DebugPlatformUnix.cpp)
+endif()
 
 add_library(core_libraries STATIC)
 
