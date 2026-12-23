@@ -77,6 +77,11 @@ void hideWindow()
 		::ShowWindow(ApplicationHWnd, SW_HIDE);
 }
 
+Bool isWindowMinimized()
+{
+	return ApplicationHWnd && ::IsIconic(ApplicationHWnd);
+}
+
 void* getWindow()
 {
 	return ApplicationHWnd;

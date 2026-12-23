@@ -28,6 +28,8 @@
 
 #pragma once
 
+#include <Utility/compat.h>
+
 #ifdef RTS_DEBUG
 
 class CRC
