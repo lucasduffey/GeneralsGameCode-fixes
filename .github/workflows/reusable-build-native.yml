@@ -54,7 +54,8 @@ jobs:
       - name: Build Base Libraries and Tests
         run: |
           cmake --build "$BUILD_DIR" --target \
-            core_libraries core_wwdebug core_wwstub core_wwmath core_compression core_wwlib core_googletest
+            core_libraries core_wwdebug core_wwstub core_wwmath core_compression core_wwlib core_googletest \
+            -- -k 0
 
       - name: Run Tests
         run: |
