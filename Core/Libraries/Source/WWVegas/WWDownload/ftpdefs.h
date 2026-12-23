@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <Utility/hresult_compat.h>
+
 // CFtp return codes.
 
 #define FTP_SUCCEEDED		S_OK

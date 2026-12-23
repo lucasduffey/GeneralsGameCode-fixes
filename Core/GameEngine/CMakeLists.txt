@@ -543,6 +543,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/GameSpy/PeerThread.h
     Include/GameNetwork/GameSpy/PersistentStorageDefs.h
     Include/GameNetwork/GameSpy/PersistentStorageThread.h
+    Include/GameNetwork/GameSpy/Ping.h
     Include/GameNetwork/GameSpy/PingThread.h
     Include/GameNetwork/GameSpy/StagingRoomGameInfo.h
     Include/GameNetwork/GameSpy/ThreadUtils.h
@@ -1184,6 +1185,9 @@ if(WIN32)
         Source/Common/System/SystemFilesWin32.cpp
         Source/Common/System/SystemProcessWin32.cpp
         Source/GameClient/ClientInstanceWin32.cpp
+        Source/GameNetwork/GameSpy/LocalChatAddressWin32.cpp
+        Source/GameNetwork/GameSpy/Thread/PingWin32.cpp
+        Source/GameNetwork/IPEnumerationWin32.cpp
     )
 else()
     list(APPEND GAMEENGINE_SRC
@@ -1191,6 +1195,9 @@ else()
         Source/Common/System/SystemFilesUnix.cpp
         Source/Common/System/SystemProcessUnix.cpp
         Source/GameClient/ClientInstanceUnix.cpp
+        Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
+        Source/GameNetwork/GameSpy/Thread/PingUnix.cpp
+        Source/GameNetwork/IPEnumerationUnix.cpp
     )
 endif()
 

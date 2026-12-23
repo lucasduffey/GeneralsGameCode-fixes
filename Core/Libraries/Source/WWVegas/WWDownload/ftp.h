@@ -23,7 +23,7 @@
 //#include "../resource.h"       // main symbols
 
 #include <cstddef>
-#include <winsock.h>
+#include <Utility/socket_compat.h>
 #include <Utility/stdio_adapter.h>
 
 #include "ftpdefs.h"
