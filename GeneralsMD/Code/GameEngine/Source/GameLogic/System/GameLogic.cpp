@@ -209,6 +209,7 @@ void setFPMode()
 	//
 	_fpreset();
 
+#ifdef _WIN32
 	UnsignedInt curVal = _statusfp();
 	UnsignedInt newVal = curVal;
 	newVal = (newVal & ~_MCW_RC) | (_RC_NEAR & _MCW_RC);
@@ -216,6 +217,10 @@ void setFPMode()
 	newVal = (newVal & ~_MCW_PC) | (_PC_24   & _MCW_PC);
 
 	_controlfp(newVal, _MCW_PC | _MCW_RC);
+#else
+	// The precision is fixed there, because the compiler uses the float instructions of SSE2 or ARM64.
+	fesetround(FE_TONEAREST);
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
