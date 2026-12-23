@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/LocalTime.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
@@ -244,5 +245,3 @@ private:
 extern GameState *TheGameState;
 
 
-UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal);
-UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal);

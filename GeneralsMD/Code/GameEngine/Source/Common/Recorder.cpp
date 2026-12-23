@@ -557,9 +557,8 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	m_file->writeChar(UNITEXT("\0"));
 
 	// Date and Time
-	SYSTEMTIME systemTime;
-	GetLocalTime( &systemTime );
-	m_file->write(&systemTime, sizeof(systemTime));
+	const LocalTime localTime = getCurrentLocalTime();
+	m_file->write(&localTime, sizeof(localTime));
 
 	// write out version info
 	UnicodeString versionString = TheVersion->getUnicodeVersion();
@@ -706,12 +705,11 @@ void RecorderClass::stopRecording() {
  */
 void RecorderClass::archiveReplay(AsciiString fileName)
 {
-	SYSTEMTIME st;
-	GetLocalTime(&st);
+	const LocalTime st = getCurrentLocalTime();
 
 	AsciiString archiveFileName;
 	// Use a standard YYYYMMDD_HHMMSS format for simplicity and to avoid conflicts.
-	archiveFileName.format("%04d%02d%02d_%02d%02d%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+	archiveFileName.format("%04d%02d%02d_%02d%02d%02d", st.year, st.month, st.day, st.hour, st.minute, st.second);
 
 	AsciiString extension = getReplayExtention();
 	AsciiString sourcePath = getReplayDir();

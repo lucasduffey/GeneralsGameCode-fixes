@@ -6177,11 +6177,10 @@ void InGameUI::drawRenderFps(Int &x, Int &y)
 void InGameUI::drawSystemTime(Int &x, Int &y)
 {
 	// current system time
-	SYSTEMTIME systemTime;
-	GetLocalTime( &systemTime );
+	const LocalTime localTime = getCurrentLocalTime();
 
 	UnicodeString TimeString;
-	TimeString.format(UNITEXT("%2.2d:%2.2d:%2.2d"), systemTime.wHour, systemTime.wMinute, systemTime.wSecond);
+	TimeString.format(UNITEXT("%2.2d:%2.2d:%2.2d"), localTime.hour, localTime.minute, localTime.second);
 	m_systemTimeString->setText(TimeString);
 
 	// TheSuperHackers @info at the HUD anchor this draws inline and advances x otherwise uses configured position
