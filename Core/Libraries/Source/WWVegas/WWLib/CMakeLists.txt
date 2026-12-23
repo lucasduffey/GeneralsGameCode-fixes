@@ -124,6 +124,10 @@ if(WIN32)
         WWCOMUtil.cpp
         WWCOMUtil.h
     )
+else()
+    list(APPEND WWLIB_SRC
+        wideformat.cpp
+    )
 endif()
 
 add_library(core_wwlib STATIC)
