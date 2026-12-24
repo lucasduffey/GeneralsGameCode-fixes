@@ -84,6 +84,11 @@ jobs:
         timeout-minutes: 3
         run: Tests/StandInData/boot-test.sh "$BUILD_DIR/GeneralsMD/generalszh" 10
 
+      # Plays a match on this system, and the replay of the same match from another system.
+      - name: Play a Match and Its Replays on Stand-In Data
+        timeout-minutes: 6
+        run: Tests/StandInData/match-test.sh "$BUILD_DIR/GeneralsMD/generalszh"
+
       # The macOS runners have a screen. The Ubuntu runners need a virtual one, and draw with the processor.
       - name: Open the Main Menu of Zero Hour
         timeout-minutes: 3
@@ -126,4 +131,11 @@ jobs:
           GENERALS_TEST_REQUIRES_GPU: 1
         run: |
           cmake --build "$BUILD_DIR" --target z_googletest -- -k 0
-          "$BUILD_DIR/Tests/Google/z_googletest"
+          tests="$BUILD_DIR/Tests/Google/z_googletest"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # macOS asks the user before a program may send to the local network. Nobody can answer here, but root may always.
+            sudo "$tests" --gtest_filter='UDPTest.*'
+            "$tests" --gtest_filter='-UDPTest.*'
+          else
+            "$tests"
+          fi

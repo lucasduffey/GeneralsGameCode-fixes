@@ -997,6 +997,12 @@ GlobalData::GlobalData()
 	m_simulateReplays.clear();
 	m_simulateReplayJobs = SIMULATE_REPLAYS_SEQUENTIAL;
 
+	m_aiMatchMap.clear();
+	m_aiMatchPlayers.clear();
+	m_aiMatchSeed = 0;
+	m_aiMatchMaxMinutes = 60;
+	m_aiMatchReplayName.clear();
+
 	for (i = LEVEL_FIRST; i <= LEVEL_LAST; ++i)
 		m_healthBonus[i] = 1.0f;
 
@@ -1281,6 +1287,18 @@ UnsignedInt GlobalData::generateExeCRC()
 	DEBUG_LOG(("Fake EXE CRC is 0x%8.8X", exeCRC.get()));
 
 #else
+	AsciiString sourceIdentity;
+#if USE_DETERMINISTIC_MATH
+	// All programs that are built from the same source play the same then, also on different systems. So they can
+	// play together, although their files differ.
+	sourceIdentity = Version::getSourceIdentity();
+#endif
+	if (!sourceIdentity.isEmpty())
+	{
+		exeCRC.computeCRC(sourceIdentity.str(), sourceIdentity.getLength());
+		DEBUG_LOG(("Source CRC is 0x%8.8X (%s)", exeCRC.get(), sourceIdentity.str()));
+	}
+	else
 	{
 		Char buffer[ _MAX_PATH ];
 		SystemProcess::getExecutablePath( buffer, ARRAY_SIZE( buffer ) );
