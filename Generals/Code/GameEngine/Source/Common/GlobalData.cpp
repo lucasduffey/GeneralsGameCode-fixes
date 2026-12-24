@@ -997,6 +997,12 @@ GlobalData::GlobalData()
 	m_simulateReplays.clear();
 	m_simulateReplayJobs = SIMULATE_REPLAYS_SEQUENTIAL;
 
+	m_aiMatchMap.clear();
+	m_aiMatchPlayers.clear();
+	m_aiMatchSeed = 0;
+	m_aiMatchMaxMinutes = 60;
+	m_aiMatchReplayName.clear();
+
 	for (i = LEVEL_FIRST; i <= LEVEL_LAST; ++i)
 		m_healthBonus[i] = 1.0f;
 
