@@ -35,6 +35,8 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/ww3d.h"
 
+#include <cmath>
+
 namespace
 {
 
@@ -70,6 +72,7 @@ protected:
     // The same with the water as bright as SHROUD_LEVEL.
     static constexpr std::uint32_t SHADED_WATER = 0xffc1a187;
     static constexpr W3DShroudLevel SHROUD_LEVEL = 132; // The shroud has 16 bit colors, which can be this bright.
+    static constexpr float PIXEL_WIDTH = 3.414f; // 2 * 50 * tan(0.5) / 16
     static constexpr int NEAR_SIDE = 5;
     static constexpr int FAR_SIDE = 11;
 
@@ -344,6 +347,46 @@ TEST_F(W3DWaterTest, RiverSparkles)
     Create_Water();
     Draw_Water();
     Expect_Water(0xffffcf9f);
+}
+
+// The noise is black on one half and white on the other. It repeats every 16 units on the ground, whatever the shape of the water.
+// The transparency of a river halves its sparkles once more.
+TEST_F(W3DWaterTest, NoiseLiesOnGround)
+{
+    TextureClass * noise = NEW_REF(TextureClass, (64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    Fill(noise, [](std::uint32_t x, std::uint32_t) { return x < 32 ? 0xff000000 : 0xffffffff; });
+    Set_Sparkles(0xff404040, 0xffffffff, 0x80000000);
+    m_pictures->Set_Picture("Noise0000.tga", noise);
+    Create_Water();
+    for (bool is_river : {false, true})
+    {
+        PolygonTrigger::deleteTriggers();
+        Create_Area(is_river);
+        Draw_Water();
+        for (int x = NEAR_SIDE; x <= FAR_SIDE; ++x)
+        {
+            const float place = CENTER + (x - 8) * PIXEL_WIDTH;
+            const bool has_sparkles = std::fmod(place, 16.0f) >= 8.0f;
+            SCOPED_TRACE(x);
+            Expect_Color(Finish(x, 7), !has_sparkles ? WATER : is_river ? 0xffffcf9f : 0xffffdfaf);
+        }
+    }
+}
+
+// The picture of the edge goes once across the river, here from left to right. One half of it is transparent.
+TEST_F(W3DWaterTest, RiverHasTransparentEdge)
+{
+    TextureClass * edge = NEW_REF(TextureClass, (64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    Fill(edge, [](std::uint32_t x, std::uint32_t) { return x < 32 ? 0x00000000 : 0x80000000; });
+    m_pictures->Set_Picture("TWAlphaEdge.tga", edge);
+    Create_Area(true);
+    Create_Water();
+    Draw_Water();
+    for (int y : {NEAR_SIDE, 8, FAR_SIDE})
+    {
+        Expect_Color(Finish(NEAR_SIDE, y), WHITE);
+        Expect_Color(Finish(FAR_SIDE, y), WATER);
+    }
 }
 
 TEST_F(W3DWaterTest, NoiseHidesSparkles)
