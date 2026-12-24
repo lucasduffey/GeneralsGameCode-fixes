@@ -390,7 +390,8 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
     buffers[VertexSlot_Defaults].input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
 
     std::vector<SDL_GPUVertexAttribute> attributes;
-    const auto add_attribute = [&attributes](SDL_GPUVertexElementFormat format, std::uint32_t offset, std::size_t default_offset)
+    bool uses_defaults = false;
+    const auto add_attribute = [&attributes, &uses_defaults](SDL_GPUVertexElementFormat format, std::uint32_t offset, std::size_t default_offset)
     {
         const bool is_missing = offset == NO_VERTEX_ATTRIBUTE;
         SDL_GPUVertexAttribute attribute = {};
@@ -399,6 +400,7 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
         attribute.format = format;
         attribute.offset = is_missing ? Uint32(default_offset) : offset;
         attributes.push_back(attribute);
+        uses_defaults = uses_defaults || is_missing;
     };
     add_attribute(state.layout.position_has_w ? SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4 : SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, state.layout.position, 0);
     add_attribute(SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, state.layout.diffuse, offsetof(DefaultVertex, diffuse));
@@ -423,7 +425,9 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
     info.vertex_shader = vertex_shader;
     info.fragment_shader = fragment_shader;
     info.vertex_input_state.vertex_buffer_descriptions = buffers;
-    info.vertex_input_state.num_vertex_buffers = VertexSlot_Count;
+    // Metal rejects the description of a buffer that no attribute reads. The defaults are the last slot, so they can be left out.
+    static_assert(VertexSlot_Defaults == VertexSlot_Count - 1, "The default vertex must be in the last slot");
+    info.vertex_input_state.num_vertex_buffers = uses_defaults ? VertexSlot_Count : VertexSlot_Defaults;
     info.vertex_input_state.vertex_attributes = attributes.data();
     info.vertex_input_state.num_vertex_attributes = Uint32(attributes.size());
     info.primitive_type = state.is_strip ? SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;

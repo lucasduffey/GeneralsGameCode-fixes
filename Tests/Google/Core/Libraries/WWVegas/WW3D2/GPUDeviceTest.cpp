@@ -379,6 +379,37 @@ TEST_F(GPUDeviceTest, RepeatsOrClampsTexture)
     EXPECT_EQ(At(pixels, 14, 2), GREEN);
 }
 
+// No part of the vertex is missing, which some drivers treat differently.
+TEST_F(GPUDeviceTest, UsesSecondTextureCoordinates)
+{
+    struct FullVertex
+    {
+        Vertex first;
+        float u2, v2;
+    };
+    // The first coordinates only reach the red half of the texture, and the second ones only the green half.
+    const FullVertex vertices[] = {
+        {{0, 0, 0.5f, WHITE, 0.0f, 0.0f}, 1.0f, 0.0f},
+        {{0, HEIGHT, 0.5f, WHITE, 0.0f, 1.0f}, 1.0f, 1.0f},
+        {{WIDTH, 0, 0.5f, WHITE, 0.0f, 0.0f}, 1.0f, 0.0f},
+        {{WIDTH, HEIGHT, 0.5f, WHITE, 0.0f, 1.0f}, 1.0f, 1.0f},
+    };
+    GPUDraw draw = Make_Textured_Draw(Create_Texture(2, 1, {RED, GREEN}));
+    draw.samplers[0].u_address = RenderTextureAddress_Clamp;
+    draw.pipeline.layout.size = sizeof(FullVertex);
+    draw.pipeline.layout.texcoord[1] = offsetof(FullVertex, u2);
+    draw.pipeline.is_strip = 1;
+    draw.vertices = vertices;
+    draw.vertex_count = 4;
+    m_device->Draw(draw);
+    Expect_Rectangle(Finish(), 0, 0, WIDTH, HEIGHT, RED, BLACK);
+
+    Clear(BLACK);
+    draw.vertex_state.texture_coordinate[0].set = 1;
+    m_device->Draw(draw);
+    Expect_Rectangle(Finish(), 0, 0, WIDTH, HEIGHT, GREEN, BLACK);
+}
+
 TEST_F(GPUDeviceTest, StageOperations)
 {
     const std::uint32_t a = 0x80c04020;
