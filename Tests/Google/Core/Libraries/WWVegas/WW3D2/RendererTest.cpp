@@ -21,6 +21,9 @@
 #include "WW3D2/light.h"
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/matrixmapper.h"
+#include "WW3D2/RenderResources.h"
+
+#include <algorithm>
 
 TEST_F(RendererTest, SceneLightsStayUntilCleared)
 {
@@ -183,4 +186,57 @@ TEST_F(RendererTest, ProjectsTextureOnGround)
         EXPECT_NEAR(int(color >> 16 & 255), 128 + position.X * 8, 9) << position.X << ", " << position.Y;
         EXPECT_NEAR(int(color >> 8 & 255), 128 - position.Y * 8, 9) << position.X << ", " << position.Y;
     }
+}
+
+TEST_F(RendererTest, GeneratesTextureLevels)
+{
+    // The average is rounded for every channel on its own. One row is halved in only one direction.
+    TextureClass * texture = NEW_REF(TextureClass, (4, 1, WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_ALL));
+    IDirect3DBaseTexture8 * image = texture->Peek_D3D_Base_Texture();
+    ASSERT_EQ(RenderResources::Get_Texture_Level_Count(image), 3u);
+    const std::uint16_t pixels[4] = {0x8000 | 31 << 10 | 1, 0x8000 | 2, 0x8000 | 31 << 5, 10 << 5};
+    RenderLockedImage locked;
+    RenderResources::Lock_Texture(image, 0, locked);
+    std::memcpy(locked.bits, pixels, sizeof(pixels));
+    RenderResources::Unlock_Texture(image, 0);
+
+    RenderResources::Generate_Texture_Levels(image);
+
+    std::uint16_t half[2];
+    RenderResources::Lock_Texture(image, 1, locked);
+    std::memcpy(half, locked.bits, sizeof(half));
+    RenderResources::Unlock_Texture(image, 1);
+    EXPECT_EQ(half[0], 0x8000 | 16 << 10 | 2);
+    EXPECT_EQ(half[1], 0x8000 | 21 << 5);
+    std::uint16_t quarter;
+    RenderResources::Lock_Texture(image, 2, locked);
+    std::memcpy(&quarter, locked.bits, sizeof(quarter));
+    RenderResources::Unlock_Texture(image, 2);
+    EXPECT_EQ(quarter, 0x8000 | 8 << 10 | 11 << 5 | 1);
+    REF_PTR_RELEASE(texture);
+}
+
+// The option for the texture quality leaves out the largest levels.
+TEST_F(RendererTest, DrawsFromFirstLevel)
+{
+    m_texture = NEW_REF(TextureClass, (4, 4, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL));
+    IDirect3DBaseTexture8 * image = m_texture->Peek_D3D_Base_Texture();
+    const std::uint32_t colors[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
+    for (unsigned level = 0; level < 3; ++level)
+    {
+        RenderLockedImage locked;
+        RenderResources::Lock_Texture(image, level, locked);
+        std::uint32_t * pixels = static_cast<std::uint32_t *>(locked.bits);
+        std::fill(pixels, pixels + (4 >> level) * (4 >> level), colors[level]);
+        RenderResources::Unlock_Texture(image, level);
+    }
+    m_shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
+    m_material->Set_Lighting(false);
+    Expect_Color(Draw(), 0xffff0000);
+    RenderResources::Set_Texture_First_Level(image, 1);
+    Expect_Color(Draw(), 0xff00ff00);
+    RenderResources::Set_Texture_First_Level(image, 100);
+    Expect_Color(Draw(), 0xff0000ff);
+    RenderResources::Set_Texture_First_Level(image, 0);
+    Expect_Color(Draw(), 0xffff0000);
 }
