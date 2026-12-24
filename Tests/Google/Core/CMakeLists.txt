@@ -44,6 +44,7 @@ if(NOT WIN32)
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
         GameEngineDevice/W3DDevice/GameClient/TerrainTexTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DProjectedShadowTest.cpp
+        GameEngineDevice/W3DDevice/GameClient/W3DScreenFiltersTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DSmudgeTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DSnowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DTreeShaderTest.cpp
