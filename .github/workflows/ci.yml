@@ -287,3 +287,11 @@ jobs:
     with:
       os: ${{ matrix.os }}
       config: ${{ matrix.config }}
+
+  match-windows:
+    name: Play Match
+    needs: detect-changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.detect-changes.outputs.generalsmd == 'true' || needs.detect-changes.outputs.shared == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-match-windows.yml

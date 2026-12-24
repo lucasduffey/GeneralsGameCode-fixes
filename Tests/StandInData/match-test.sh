@@ -4,6 +4,7 @@
 # the whole match, so both only pass when this program calculates exactly the same as the one that recorded them.
 # Usage: match-test.sh <path to generalszh>
 # RECORD can name a file for a copy of the replay of this match.
+# On Windows, run it in Git Bash. The game keeps its replays in the Documents folder of the user there.
 
 set -u
 
@@ -20,14 +21,14 @@ fail()
 }
 
 # The game looks for its data in the folder of the program. Its own home folder keeps it away from the files of the user.
-cp "$game" "$work/generalszh" || exit 1
+cp "$game" "$work" || exit 1
 cp -R "$source/Data" "$source/Maps" "$source/Window" "$work" || exit 1
 mkdir "$work/home"
 
 # Runs the game with the given options and stops it when it hangs.
 run()
 {
-	HOME="$work/home" XDG_DATA_HOME= "$work/generalszh" "$@" > "$work/output.txt" 2>&1 &
+	HOME="$work/home" XDG_DATA_HOME= "$work/$(basename "$game")" "$@" > "$work/output.txt" 2>&1 &
 	pid=$!
 	( sleep 100; kill -KILL "$pid" ) > /dev/null 2>&1 &
 	watchdog=$!
