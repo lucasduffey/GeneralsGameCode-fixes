@@ -204,9 +204,13 @@ if(WIN32)
     )
 else()
     list(APPEND GAMEENGINEDEVICE_SRC
+        Include/StdDevice/Common/AudioFileReader.h
+        Include/StdDevice/Common/StdAudioManagerDummy.h
         Include/StdDevice/Common/StdGameEngine.h
         Include/StdDevice/GameClient/StdKeyboard.h
         Include/StdDevice/GameClient/StdMouse.h
+        Source/StdDevice/Common/AudioFileReader.cpp
+        Source/StdDevice/Common/StdAudioManagerDummy.cpp
         Source/StdDevice/Common/StdGameEngine.cpp
         Source/StdDevice/GameClient/StdKeyboard.cpp
         Source/StdDevice/GameClient/StdMouse.cpp
@@ -251,6 +255,10 @@ target_link_libraries(corei_gameenginedevice_public INTERFACE
 if(WIN32)
     target_link_libraries(corei_gameenginedevice_public INTERFACE
         deps_bink
+    )
+else()
+    target_link_libraries(corei_gameenginedevice_private INTERFACE
+        miniaudio
     )
 endif()
 

@@ -18,7 +18,6 @@
 
 #include "StdDevice/Common/StdGameEngine.h"
 
-#include "Common/AudioManagerDummy.h"
 #include "Common/AudioSettings.h"
 #include "Common/BIGFileSystem.h"
 #include "Common/Debug.h"
@@ -29,6 +28,7 @@
 #include "GameClient/IMEManager.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/LANAPICallbacks.h"
+#include "StdDevice/Common/StdAudioManagerDummy.h"
 #include "StdDevice/Common/StdLocalFileSystem.h"
 #include "StdDevice/GameClient/StdKeyboard.h"
 #include "StdDevice/GameClient/StdMouse.h"
@@ -257,7 +257,7 @@ Radar *StdGameEngine::createRadar(Bool dummy)
 AudioManager *StdGameEngine::createAudioManager(Bool)
 {
 	// There is no sound yet, so both cases get the stand-in.
-	return NEW AudioManagerDummy;
+	return NEW StdAudioManagerDummy;
 }
 
 ParticleSystemManager *StdGameEngine::createParticleSystemManager(Bool dummy)

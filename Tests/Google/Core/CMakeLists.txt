@@ -42,6 +42,8 @@ if(NOT WIN32)
     list(APPEND COREI_GOOGLETEST_SRC
         GameEngine/GameClient/AppWindowTest.cpp
         GameEngine/GameClient/CursorFileTest.cpp
+        GameEngineDevice/StdDevice/Common/AudioFileReaderTest.cpp
+        GameEngineDevice/StdDevice/Common/ToneFiles.h
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
         GameEngineDevice/W3DDevice/GameClient/TerrainTexTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DProjectedShadowTest.cpp

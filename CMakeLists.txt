@@ -77,6 +77,7 @@ include(cmake/lzhl.cmake)
 include(cmake/stb.cmake)
 
 if(NOT WIN32)
+    include(cmake/miniaudio.cmake)
     include(cmake/sdl3.cmake)
 endif()
 
