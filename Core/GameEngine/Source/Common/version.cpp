@@ -382,6 +382,18 @@ UnicodeString Version::getUnicodeProductVersionHashString() const
 	return str;
 }
 
+AsciiString Version::getSourceIdentity()
+{
+	if (!GitHaveInfo || GitUncommittedChanges)
+		return AsciiString::TheEmptyString;
+
+	AsciiString identity = GitSHA1;
+#if defined(RTS_DEBUG)
+	identity.concat("-debug");
+#endif
+	return identity;
+}
+
 AsciiString Version::buildAsciiGitCommitCount()
 {
 	AsciiString str;

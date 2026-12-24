@@ -72,6 +72,9 @@ public:
 	AsciiString getAsciiGitCommitTime() const;         ///< Returns the git head commit time in YYYY-mm-dd HH:MM:SS format
 	UnicodeString getUnicodeGitCommitTime() const;     ///< Returns the git head commit time in YYYY-mm-dd HH:MM:SS format
 
+	/// Names the source code that this program was built from. Is empty if that is not known, or if there were uncommitted changes.
+	static AsciiString getSourceIdentity();
+
 	AsciiString getAsciiGitVersion() const;            ///< Returns the git version
 	UnicodeString getUnicodeGitVersion() const;        ///< Returns the git version
 

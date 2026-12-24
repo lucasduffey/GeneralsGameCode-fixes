@@ -88,10 +88,19 @@ void PartitionSolver::solve()
 	// we want to attempt to place the largest things first. This allows us to throw
 	// out whole classes of solutions
 
+	// The order of equal sizes decides who goes where. With std::sort it depends on the compiler's library.
+#if RETAIL_COMPATIBLE_CRC
 	std::sort(m_data.begin(), m_data.end(), greater_than);
+#else
+	std::stable_sort(m_data.begin(), m_data.end(), greater_than);
+#endif
 
 	// Also make the largest partition first.
+#if RETAIL_COMPATIBLE_CRC
 	std::sort(m_spacesForData.begin(), m_spacesForData.end(), greater_than);
+#else
+	std::stable_sort(m_spacesForData.begin(), m_spacesForData.end(), greater_than);
+#endif
 
 	// work in our temporary vector.
 	SpacesVec spacesStillAvailable = m_spacesForData;
