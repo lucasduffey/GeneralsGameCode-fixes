@@ -95,6 +95,15 @@ jobs:
             Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 15
           fi
 
+      - name: Check the Screenshot
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            convert main-menu.png BMP3:main-menu.bmp
+          else
+            sips -s format bmp main-menu.png --out main-menu.bmp
+          fi
+          python3 Tests/StandInData/check-menu.py main-menu.bmp
+
       - name: Upload the Screenshot
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
