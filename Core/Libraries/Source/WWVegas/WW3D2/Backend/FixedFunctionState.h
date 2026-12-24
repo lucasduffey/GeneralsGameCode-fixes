@@ -31,6 +31,7 @@ namespace FixedFunction
 
 const unsigned STAGE_COUNT = 4;
 const unsigned TEXCOORD_COUNT = 2;
+const unsigned LIGHT_COUNT = 4;
 
 enum StageOperation : std::int32_t
 {
@@ -76,14 +77,50 @@ struct TextureCoordinate
     std::int32_t unused = 0;
 };
 
+// All positions and directions are in view space, where the camera is at 0.
+struct Light
+{
+    float diffuse[4];
+    float specular[4];
+    float ambient[4];
+    float position[3];
+    float range;
+    float direction[3]; // The way that the light goes, with a length of 1.
+    float falloff;
+    float attenuation[3]; // Constant, linear and quadratic.
+    std::int32_t type; // RenderLightType, or 0 when the light is off.
+    float cos_inner_angle; // A spot light has its full strength within this angle,
+    float cos_outer_angle; // and none outside of this one.
+    float unused[2];
+};
+
+struct Material
+{
+    RenderMaterialState color;
+    std::int32_t ambient_source; // RenderMaterialColorSource. The vertices must have the color.
+    std::int32_t diffuse_source;
+    std::int32_t emissive_source;
+};
+
 struct VertexState
 {
     float world_view_projection[4][4];
+    float world_view[4][4];
+    float normal_transform[3][4]; // From the model to view space.
     float texture_transform[STAGE_COUNT][4][4];
     TextureCoordinate texture_coordinate[STAGE_COUNT];
     float pixel_size[2]; // In clip space. The device sets it.
     float position_in_pixels;
-    float unused;
+    std::int32_t lighting_enable;
+    Light light[LIGHT_COUNT];
+    Material material;
+    float ambient[4];
+    std::int32_t specular_enable;
+    std::int32_t normalize_normals;
+    std::int32_t fog_enable;
+    float fog_start;
+    float fog_end;
+    float unused[3];
 };
 
 struct PixelState
@@ -91,23 +128,28 @@ struct PixelState
     Stage color_stage[STAGE_COUNT];
     Stage alpha_stage[STAGE_COUNT];
     float constant_color[4] = {1.0f, 1.0f, 1.0f, 1.0f}; // RGBA
+    float fog_color[4] = {}; // RGBA, but the alpha is not used.
     std::int32_t alpha_compare = RenderCompare_Always;
     std::int32_t alpha_reference = 0;
     std::int32_t unused[2] = {};
 };
 
-static_assert(sizeof(VertexState) == 64 + STAGE_COUNT * (64 + 16) + 16, "The shader has another layout");
-static_assert(sizeof(PixelState) == STAGE_COUNT * 32 + 32, "The shader has another layout");
+static_assert(sizeof(Light) == 7 * 16, "The shader has another layout");
+static_assert(sizeof(Material) == 5 * 16, "The shader has another layout");
+static_assert(sizeof(VertexState) == 2 * 64 + 48 + STAGE_COUNT * (64 + 16) + 16 + LIGHT_COUNT * sizeof(Light) + sizeof(Material) + 3 * 16, "The shader has another layout");
+static_assert(sizeof(PixelState) == STAGE_COUNT * 32 + 48, "The shader has another layout");
 
 const std::uint32_t NO_VERTEX_ATTRIBUTE = ~0u;
 
-// Where the parts of a vertex are, in bytes. A missing color is white, and missing texture coordinates are 0.
+// Where the parts of a vertex are, in bytes. A missing diffuse color is white. All other missing parts are 0.
 struct VertexLayout
 {
     std::uint32_t size = 0;
     std::uint32_t position = 0;
     std::uint32_t position_has_w = 0;
+    std::uint32_t normal = NO_VERTEX_ATTRIBUTE;
     std::uint32_t diffuse = NO_VERTEX_ATTRIBUTE;
+    std::uint32_t specular = NO_VERTEX_ATTRIBUTE;
     std::uint32_t texcoord[TEXCOORD_COUNT] = {NO_VERTEX_ATTRIBUTE, NO_VERTEX_ATTRIBUTE};
 };
 
@@ -137,7 +179,7 @@ struct PipelineState
     std::uint32_t depth_bias = 0;
 };
 
-static_assert(sizeof(PipelineState) == 18 * 4, "The structure has padding");
+static_assert(sizeof(PipelineState) == 20 * 4, "The structure has padding");
 
 struct SamplerState
 {

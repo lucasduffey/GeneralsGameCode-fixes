@@ -49,7 +49,9 @@ enum VertexSlot
 struct DefaultVertex
 {
     float texcoord[2] = {0.0f, 0.0f};
+    float normal[3] = {0.0f, 0.0f, 0.0f};
     std::uint32_t diffuse = 0xffffffff;
+    std::uint32_t specular = 0;
 };
 
 struct ClearVertex
@@ -404,6 +406,8 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
     };
     add_attribute(state.layout.position_has_w ? SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4 : SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, state.layout.position, 0);
     add_attribute(SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, state.layout.diffuse, offsetof(DefaultVertex, diffuse));
+    add_attribute(SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, state.layout.specular, offsetof(DefaultVertex, specular));
+    add_attribute(SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, state.layout.normal, offsetof(DefaultVertex, normal));
     for (std::uint32_t offset : state.layout.texcoord)
     {
         add_attribute(SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offset, offsetof(DefaultVertex, texcoord));

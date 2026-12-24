@@ -155,6 +155,8 @@ set(WW3D2_SRC
     RenderSubsystems.cpp
     RenderSubsystems.h
     rendererdefs.h
+    renderlight.cpp
+    renderlight.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
     renderstate.h
@@ -249,6 +251,8 @@ if(WIN32)
     )
 else()
     list(APPEND WW3D2_SRC
+        Backend/FixedFunctionLight.cpp
+        Backend/FixedFunctionLight.h
         Backend/FixedFunctionState.h
         Backend/GPUBackend.cpp
         Backend/GPUBackend.h

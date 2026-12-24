@@ -30,4 +30,8 @@ extern FixedFunction::VertexState Vertex;
 extern FixedFunction::PixelState Pixel;
 extern bool Alpha_Test_Enabled;
 
+// The fog of the scene. The shader of a mesh decides whether the mesh uses it.
+extern bool Scene_Fog_Enabled;
+extern unsigned Scene_Fog_Color; // ARGB
+
 } // namespace GPUBackend

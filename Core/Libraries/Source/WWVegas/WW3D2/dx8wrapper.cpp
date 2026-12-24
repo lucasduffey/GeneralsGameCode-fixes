@@ -77,6 +77,7 @@
 #include "WWLib/ffactory.h"
 #include "dx8caps.h"
 #include "dx8convert.h"
+#include "renderlight.h"
 #include "formconv.h"
 #include "dx8texman.h"
 #include "DbgHelpGuard.h"
@@ -2836,10 +2837,10 @@ void DX8Wrapper::Compute_Caps(WW3DFormat display_format)
 }
 
 
-void DX8Wrapper::Set_Light(unsigned index, const D3DLIGHT8* light)
+void DX8Wrapper::Set_Light(unsigned index, const RenderLightState* light)
 {
 	if (light) {
-		render_state.Lights[index]=To_RenderLightState(*light);
+		render_state.Lights[index]=*light;
 		render_state.LightEnable[index]=true;
 	}
 	else {
@@ -2850,74 +2851,8 @@ void DX8Wrapper::Set_Light(unsigned index, const D3DLIGHT8* light)
 
 void DX8Wrapper::Set_Light(unsigned index,const LightClass &light)
 {
-	D3DLIGHT8 dlight;
-	Vector3 temp;
-	memset(&dlight,0,sizeof(D3DLIGHT8));
-
-	switch (light.Get_Type())
-	{
-	case LightClass::POINT:
-		{
-			dlight.Type=D3DLIGHT_POINT;
-		}
-		break;
-	case LightClass::DIRECTIONAL:
-		{
-			dlight.Type=D3DLIGHT_DIRECTIONAL;
-		}
-		break;
-	case LightClass::SPOT:
-		{
-			dlight.Type=D3DLIGHT_SPOT;
-		}
-		break;
-	}
-
-	light.Get_Diffuse(&temp);
-	temp*=light.Get_Intensity();
-	dlight.Diffuse.r=temp.X;
-	dlight.Diffuse.g=temp.Y;
-	dlight.Diffuse.b=temp.Z;
-	dlight.Diffuse.a=1.0f;
-
-	light.Get_Specular(&temp);
-	temp*=light.Get_Intensity();
-	dlight.Specular.r=temp.X;
-	dlight.Specular.g=temp.Y;
-	dlight.Specular.b=temp.Z;
-	dlight.Specular.a=1.0f;
-
-	light.Get_Ambient(&temp);
-	temp*=light.Get_Intensity();
-	dlight.Ambient.r=temp.X;
-	dlight.Ambient.g=temp.Y;
-	dlight.Ambient.b=temp.Z;
-	dlight.Ambient.a=1.0f;
-
-	temp=light.Get_Position();
-	dlight.Position=To_D3DVECTOR(temp);
-
-	light.Get_Spot_Direction(temp);
-	dlight.Direction=To_D3DVECTOR(temp);
-
-	dlight.Range=light.Get_Attenuation_Range();
-	dlight.Falloff=light.Get_Spot_Exponent();
-	dlight.Theta=light.Get_Spot_Angle();
-	dlight.Phi=light.Get_Spot_Angle();
-
-	// Inverse linear light 1/(1+D)
-	double a,b;
-	light.Get_Far_Attenuation_Range(a,b);
-	dlight.Attenuation0=1.0f;
-	if (fabs(a-b)<1e-5)
-		// if the attenuation range is too small assume uniform with cutoff
-		dlight.Attenuation1=0.0f;
-	else
-		// this will cause the light to drop to half intensity at the first far attenuation
-		dlight.Attenuation1=(float) 1.0/a;
-	dlight.Attenuation2=0.0f;
-
-	Set_Light(index,&dlight);
+	const RenderLightState state=Make_Render_Light(light);
+	Set_Light(index,&state);
 }
 
 //**********************************************************************************************
@@ -2943,50 +2878,9 @@ void DX8Wrapper::Set_Light_Environment(LightEnvironmentClass* light_env)
 #endif
 		}
 
-		D3DLIGHT8 light;
 		int l=0;
 		for (;l<light_count;++l) {
-
-			::ZeroMemory(&light, sizeof(D3DLIGHT8));
-
-			light.Type=D3DLIGHT_DIRECTIONAL;
-			light.Diffuse=To_D3DCOLORVALUE(light_env->Get_Light_Diffuse(l),0.0f);
-			light.Direction=To_D3DVECTOR(-light_env->Get_Light_Direction(l));
-
-			// (gth) TODO: put specular into LightEnvironment?  Much work to be done on lights :-)'
-			if (l==0) {
-				light.Specular.r = light.Specular.g = light.Specular.b = 1.0f;
-			}
-
-			if (light_env->isPointLight(l)) {
-				light.Type = D3DLIGHT_POINT;
-				light.Diffuse=To_D3DCOLORVALUE(light_env->getPointDiffuse(l),0.0f);
-				light.Ambient=To_D3DCOLORVALUE(light_env->getPointAmbient(l),0.0f);
-				light.Position=To_D3DVECTOR(light_env->getPointCenter(l));
-				light.Range = light_env->getPointOrad(l);
-
-				// Inverse linear light 1/(1+D)
-				double a,b;
-				b = light_env->getPointOrad(l);
-				a = light_env->getPointIrad(l);
-
-//(gth) CNC3 Generals code for the attenuation factors is causing the lights to over-brighten
-//I'm changing the Attenuation0 parameter to 1.0 to avoid this problem.
-#if 0
-				light.Attenuation0=0.01f;
-#else
-				light.Attenuation0=1.0f;
-#endif
-				if (fabs(a-b)<1e-5)
-					// if the attenuation range is too small assume uniform with cutoff
-					light.Attenuation1=0.0f;
-				else
-					// this will cause the light to drop to half intensity at the first far attenuation
-					light.Attenuation1=(float) 0.1/a;
-
-				light.Attenuation2=8.0f/(b*b);
-			}
-
+			const RenderLightState light=Make_Render_Light(*light_env,l);
 			Set_Light(l,&light);
 		}
 

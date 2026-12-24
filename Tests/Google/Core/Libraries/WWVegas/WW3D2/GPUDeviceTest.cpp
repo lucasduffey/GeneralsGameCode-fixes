@@ -18,12 +18,15 @@
 
 #include <gtest/gtest.h>
 
+#include "WW3D2/Backend/FixedFunctionLight.h"
 #include "WW3D2/Backend/GPUDevice.h"
 #include "WW3D2/Backend/ImageConversion.h"
 #include "WW3D2/RenderResources.h"
+#include "WW3D2/renderstate.h"
 
 #include <SDL3/SDL.h>
 
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -52,6 +55,33 @@ struct Vertex
     std::uint32_t diffuse; // ARGB
     float u, v;
 };
+
+struct LitVertex
+{
+    float x, y, z;
+    float nx, ny, nz;
+    std::uint32_t diffuse;
+    std::uint32_t specular;
+};
+
+// A white light that is on, but does nothing yet.
+RenderLightState Make_Test_Light(RenderLightType type)
+{
+    RenderLightState light = {};
+    light.type = type;
+    light.direction[2] = 1.0f;
+    light.range = 1000.0f;
+    light.attenuation[0] = 1.0f;
+    return light;
+}
+
+void Set_Color(float (&color)[4], float red, float green, float blue, float alpha = 1.0f)
+{
+    color[0] = red;
+    color[1] = green;
+    color[2] = blue;
+    color[3] = alpha;
+}
 
 } // namespace
 
@@ -193,6 +223,56 @@ protected:
         std::copy(rgba, rgba + 4, draw.pixel_state.constant_color);
         Draw_Picture(draw, diffuse);
         return At(Finish(), 3, 3);
+    }
+
+    // Like Make_Draw, for a surface at 0, 0, 10 in view space that faces the camera. The material only has a black
+    // color and full opacity.
+    static GPUDraw Make_Lit_Draw()
+    {
+        GPUDraw draw = Make_Draw();
+        draw.pipeline.layout = VertexLayout();
+        draw.pipeline.layout.size = sizeof(LitVertex);
+        draw.pipeline.layout.position = offsetof(LitVertex, x);
+        draw.pipeline.layout.normal = offsetof(LitVertex, nx);
+        draw.pipeline.layout.diffuse = offsetof(LitVertex, diffuse);
+        draw.pipeline.layout.specular = offsetof(LitVertex, specular);
+        // The whole picture shows the same point, because all corners have nearly the same position in view space.
+        Matrix4x4 world_view(true);
+        world_view[0][0] = world_view[1][1] = 1.0e-6f;
+        world_view[2][3] = 9.5f;
+        Set_World_View(draw.vertex_state, world_view);
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int column = 0; column < 3; ++column)
+            {
+                draw.vertex_state.normal_transform[row][column] = row == column ? 1.0f : 0.0f;
+            }
+        }
+        draw.vertex_state.lighting_enable = 1;
+        draw.vertex_state.material.color.diffuse[3] = 1.0f;
+        draw.vertex_state.material.color.power = 1.0f;
+        return draw;
+    }
+
+    static void Set_Light(GPUDraw & draw, unsigned index, const RenderLightState & light)
+    {
+        draw.vertex_state.light[index] = Make_Light(light, Matrix4x4(true));
+    }
+
+    // Returns the color of a surface with this normal.
+    std::uint32_t Draw_Lit(GPUDraw draw, const Vector3 & normal = Vector3(0.0f, 0.0f, -1.0f), std::uint32_t diffuse = WHITE, std::uint32_t specular = 0)
+    {
+        Clear(BLACK);
+        std::vector<LitVertex> vertices;
+        for (const auto & corner : {Vector2(0, 0), Vector2(0, HEIGHT), Vector2(WIDTH, 0), Vector2(WIDTH, HEIGHT)})
+        {
+            vertices.push_back({corner.X, corner.Y, 0.5f, normal.X, normal.Y, normal.Z, diffuse, specular});
+        }
+        draw.pipeline.is_strip = 1;
+        draw.vertices = vertices.data();
+        draw.vertex_count = unsigned(vertices.size());
+        m_device->Draw(draw);
+        return At(Finish(), 8, 4);
     }
 
     std::unique_ptr<GPUDevice> m_device;
@@ -439,6 +519,256 @@ TEST_F(GPUDeviceTest, StagesFollowEachOther)
     draw.pixel_state.alpha_stage[1] = {StageOperation_SelectArg2, StageArgument_Texture, StageArgument_Current, StageArgument_Current};
     Draw_Picture(draw, WHITE);
     Expect_Color(At(Finish(), 5, 5), 0xff814223);
+}
+
+TEST_F(GPUDeviceTest, LightsWithAmbientAndEmissiveColor)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.ambient, 0.5f, 0.25f, 1.0f);
+    Set_Color(draw.vertex_state.material.color.ambient, 0.4f, 0.8f, 1.0f);
+    Set_Color(draw.vertex_state.material.color.emissive, 0.1f, 0.0f, 0.5f);
+    // The emissive color, and the product of the other two: 0.3, 0.2, and 1.5, which is too much.
+    Expect_Color(Draw_Lit(draw), 0xff4d33ff);
+}
+
+TEST_F(GPUDeviceTest, LightsWithDirectionalLight)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.diffuse, 1.0f, 0.5f, 0.25f, 0.5f);
+    RenderLightState light = Make_Test_Light(RenderLightType_Directional);
+    Set_Color(light.diffuse, 0.8f, 0.8f, 0.8f);
+    Set_Color(light.ambient, 1.0f, 1.0f, 1.0f); // The material has no ambient color.
+    light.range = 0.0f; // Has no meaning here.
+    Set_Light(draw, 0, light);
+
+    // The opacity comes from the material.
+    Expect_Color(Draw_Lit(draw), 0x80cc6633);
+    // At 60 degrees half of the light remains.
+    Expect_Color(Draw_Lit(draw, Vector3(0.8660254f, 0.0f, -0.5f)), 0x80663319);
+    // From behind there is none. A vertex without a normal gets none either.
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, 1.0f)), 0x80000000);
+    draw.pipeline.layout.normal = NO_VERTEX_ATTRIBUTE;
+    Expect_Color(Draw_Lit(draw), 0x80000000);
+}
+
+TEST_F(GPUDeviceTest, AddsAllLights)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.diffuse, 1.0f, 1.0f, 1.0f);
+    for (unsigned i = 0; i < LIGHT_COUNT; ++i)
+    {
+        RenderLightState light = Make_Test_Light(RenderLightType_Directional);
+        Set_Color(light.diffuse, 0.1f, i == 3 ? 0.2f : 0.0f, 0.5f);
+        Set_Light(draw, i, light);
+    }
+    Expect_Color(Draw_Lit(draw), 0xff6633ff);
+    draw.vertex_state.light[3] = Light(); // Off
+    Expect_Color(Draw_Lit(draw), 0xff4d00ff);
+}
+
+TEST_F(GPUDeviceTest, PointLightFadesWithDistance)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.diffuse, 1.0f, 0.0f, 0.0f);
+    Set_Color(draw.vertex_state.material.color.ambient, 0.0f, 1.0f, 0.0f);
+    RenderLightState light = Make_Test_Light(RenderLightType_Point);
+    Set_Color(light.diffuse, 1.0f, 1.0f, 1.0f);
+    Set_Color(light.ambient, 1.0f, 1.0f, 1.0f);
+    light.position[2] = 6.0f; // 4 away from the surface.
+    light.attenuation[0] = 0.5f;
+    light.attenuation[1] = 0.25f;
+    light.attenuation[2] = 0.03125f;
+    Set_Light(draw, 0, light);
+    // 1 / (0.5 + 4 * 0.25 + 16 * 0.03125). The ambient light does not depend on the normal.
+    Expect_Color(Draw_Lit(draw), 0xff808000);
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, 1.0f)), 0xff008000);
+
+    light.range = 4.1f;
+    Set_Light(draw, 0, light);
+    Expect_Color(Draw_Lit(draw), 0xff808000);
+    light.range = 3.9f;
+    Set_Light(draw, 0, light);
+    Expect_Color(Draw_Lit(draw), BLACK);
+}
+
+TEST_F(GPUDeviceTest, SpotLightHasCone)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.ambient, 1.0f, 1.0f, 1.0f);
+    RenderLightState light = Make_Test_Light(RenderLightType_Spot);
+    Set_Color(light.ambient, 1.0f, 1.0f, 1.0f);
+    light.theta = 2.0f * std::acos(0.9f);
+    light.phi = 2.0f * std::acos(0.5f);
+    light.falloff = 2.0f;
+
+    // The cosine of the angle between the axis of the light and the surface, and the color.
+    const float cases[][2] = {{1.0f, 1.0f}, {0.92f, 1.0f}, {0.7f, 0.25f}, {0.6f, 0.0625f}, {0.48f, 0.0f}, {-1.0f, 0.0f}};
+    for (const auto & test : cases)
+    {
+        light.direction[0] = 3.0f * std::sqrt(1.0f - test[0] * test[0]); // The length has no meaning.
+        light.direction[2] = 3.0f * test[0];
+        Set_Light(draw, 0, light);
+        const std::uint32_t gray = std::uint32_t(test[1] * 255.0f + 0.5f);
+        Expect_Color(Draw_Lit(draw), BLACK | gray * 0x010101);
+    }
+}
+
+TEST_F(GPUDeviceTest, AddsSpecularColor)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.diffuse, 0.2f, 0.2f, 0.2f);
+    Set_Color(draw.vertex_state.material.color.specular, 1.0f, 0.5f, 0.0f);
+    draw.vertex_state.material.color.power = 3.0f;
+    RenderLightState light = Make_Test_Light(RenderLightType_Directional);
+    Set_Color(light.diffuse, 1.0f, 1.0f, 1.0f);
+    Set_Color(light.specular, 0.8f, 0.8f, 0.8f);
+    Set_Light(draw, 0, light);
+    Expect_Color(Draw_Lit(draw), 0xff333333);
+
+    draw.vertex_state.specular_enable = 1;
+    Expect_Color(Draw_Lit(draw), 0xffff9933);
+    // The light and the camera are in the same direction, at 60 degrees from the normal: 0.1 + 0.8 * 0.5 ^ 3.
+    Expect_Color(Draw_Lit(draw, Vector3(0.8660254f, 0.0f, -0.5f)), 0xff332619);
+
+    // It comes on top of the textures.
+    draw.pixel_state.color_stage[0] = {StageOperation_SelectArg1, StageArgument_Texture, StageArgument_Diffuse, StageArgument_Current};
+    draw.textures[0] = Create_Texture(1, 1, {0xff000040});
+    Expect_Color(Draw_Lit(draw), 0xffcc6640);
+}
+
+// The camera is in another direction than the light, which moves the highlight between the two.
+TEST_F(GPUDeviceTest, HighlightDependsOnCamera)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.specular, 1.0f, 1.0f, 1.0f);
+    draw.vertex_state.material.color.power = 20.0f;
+    draw.vertex_state.specular_enable = 1;
+    RenderLightState light = Make_Test_Light(RenderLightType_Directional);
+    Set_Color(light.specular, 1.0f, 1.0f, 1.0f);
+    light.direction[0] = -1.0f; // Comes from the side.
+    light.direction[2] = 0.0f;
+    Set_Light(draw, 0, light);
+    Expect_Color(Draw_Lit(draw, Vector3(0.70710678f, 0.0f, -0.70710678f)), WHITE);
+    // The cosine of 15 degrees to the power of 20.
+    Expect_Color(Draw_Lit(draw, Vector3(0.5f, 0.0f, -0.8660254f)), 0xff808080, 2);
+}
+
+TEST_F(GPUDeviceTest, TakesMaterialColorsFromVertices)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.ambient, 1.0f, 1.0f, 1.0f);
+    Material & material = draw.vertex_state.material;
+    Set_Color(material.color.ambient, 0.2f, 0.2f, 0.2f);
+    const Vector3 away(0.0f, 0.0f, 1.0f);
+    const std::uint32_t diffuse = 0x40102030;
+    const std::uint32_t specular = 0x80405060;
+    Expect_Color(Draw_Lit(draw, away, diffuse, specular), 0xff333333);
+    material.ambient_source = RenderMaterialColorSource_Color1;
+    Expect_Color(Draw_Lit(draw, away, diffuse, specular), 0xff102030);
+    material.emissive_source = RenderMaterialColorSource_Color2;
+    Expect_Color(Draw_Lit(draw, away, diffuse, specular), 0xff507090);
+    material.diffuse_source = RenderMaterialColorSource_Color1;
+    Expect_Color(Draw_Lit(draw, away, diffuse, specular), 0x40507090);
+}
+
+// Without light, the vertices have their final colors.
+TEST_F(GPUDeviceTest, UsesVertexColorsWithoutLight)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    draw.vertex_state.lighting_enable = 0;
+    Set_Color(draw.vertex_state.material.color.emissive, 1.0f, 1.0f, 1.0f);
+    const Vector3 normal(0.0f, 0.0f, -1.0f);
+    Expect_Color(Draw_Lit(draw, normal, 0x80102030, 0x00010203), 0x80102030);
+    draw.vertex_state.specular_enable = 1;
+    Expect_Color(Draw_Lit(draw, normal, 0x80102030, 0x00010203), 0x80112233);
+    draw.pipeline.layout.specular = NO_VERTEX_ATTRIBUTE;
+    Expect_Color(Draw_Lit(draw, normal, 0x80102030, 0x00010203), 0x80102030);
+}
+
+TEST_F(GPUDeviceTest, NormalizesNormalsOnRequest)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    Set_Color(draw.vertex_state.material.color.diffuse, 1.0f, 1.0f, 1.0f);
+    RenderLightState light = Make_Test_Light(RenderLightType_Directional);
+    Set_Color(light.diffuse, 0.4f, 0.4f, 0.4f);
+    Set_Light(draw, 0, light);
+    // As with Direct3D 8, a long normal makes the surface brighter.
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, -2.0f)), 0xffcccccc);
+    draw.vertex_state.normalize_normals = 1;
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, -2.0f)), 0xff666666);
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, 0.0f)), BLACK);
+}
+
+TEST_F(GPUDeviceTest, FogHidesDistance)
+{
+    GPUDraw draw = Make_Lit_Draw(); // At a distance of 10.
+    draw.vertex_state.lighting_enable = 0;
+    draw.vertex_state.fog_enable = 1;
+    Set_Color(draw.pixel_state.fog_color, 0.0f, 0.0f, 1.0f, 0.0f);
+    const float cases[][3] = {{0.0f, 40.0f, 0.75f}, {5.0f, 15.0f, 0.5f}, {12.0f, 20.0f, 1.0f}, {1.0f, 8.0f, 0.0f}, {8.0f, 8.0f, 0.0f}, {12.0f, 12.0f, 1.0f}};
+    for (const auto & test : cases)
+    {
+        draw.vertex_state.fog_start = test[0];
+        draw.vertex_state.fog_end = test[1];
+        const std::uint32_t red = std::uint32_t(test[2] * 255.0f + 0.5f);
+        // The opacity stays.
+        Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, -1.0f), 0x80ff0000), 0x80000000 | red << 16 | (255 - red));
+    }
+
+    // It also hides the specular color.
+    draw.vertex_state.specular_enable = 1;
+    draw.vertex_state.fog_start = 5.0f;
+    draw.vertex_state.fog_end = 15.0f;
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, -1.0f), RED, GREEN), 0xff808080);
+}
+
+// The distance to the camera counts, and not the depth.
+TEST_F(GPUDeviceTest, FogDependsOnDistanceToCamera)
+{
+    GPUDraw draw = Make_Lit_Draw();
+    draw.vertex_state.lighting_enable = 0;
+    draw.vertex_state.fog_enable = 1;
+    draw.vertex_state.fog_end = 20.0f;
+    draw.vertex_state.world_view[0][3] = 6.0f;
+    draw.vertex_state.world_view[2][3] = 7.5f; // And 0.5 from the vertices.
+    Expect_Color(Draw_Lit(draw), 0xff808080);
+}
+
+// Normals stay perpendicular to a surface that is scaled, and turn with it.
+TEST(FixedFunctionLightTest, TransformsNormals)
+{
+    // Stretches along x and turns by 90 degrees around z.
+    Matrix4x4 world_view(Vector4(0, -1, 0, 5), Vector4(4, 0, 0, 6), Vector4(0, 0, 1, 7), Vector4(0, 0, 0, 1));
+    VertexState state = {};
+    Set_World_View(state, world_view);
+    const float expected[3][4] = {{0, -1, 0, 0}, {0.25f, 0, 0, 0}, {0, 0, 1, 0}};
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int column = 0; column < 4; ++column)
+        {
+            EXPECT_FLOAT_EQ(state.normal_transform[row][column], expected[row][column]) << row << ", " << column;
+            EXPECT_FLOAT_EQ(state.world_view[row][column], world_view[row][column]);
+        }
+    }
+}
+
+TEST(FixedFunctionLightTest, MovesLightToViewSpace)
+{
+    const Matrix4x4 view(Vector4(0, -1, 0, 5), Vector4(1, 0, 0, 6), Vector4(0, 0, 1, 7), Vector4(0, 0, 0, 1));
+    RenderLightState light = Make_Test_Light(RenderLightType_Spot);
+    light.position[0] = 1.0f;
+    light.position[1] = 2.0f;
+    light.position[2] = 3.0f;
+    light.direction[0] = 2.0f;
+    light.direction[2] = 0.0f;
+    const Light result = Make_Light(light, view);
+    EXPECT_FLOAT_EQ(result.position[0], 3.0f);
+    EXPECT_FLOAT_EQ(result.position[1], 7.0f);
+    EXPECT_FLOAT_EQ(result.position[2], 10.0f);
+    EXPECT_FLOAT_EQ(result.direction[0], 0.0f);
+    EXPECT_FLOAT_EQ(result.direction[1], 1.0f);
+    EXPECT_FLOAT_EQ(result.direction[2], 0.0f);
+    EXPECT_EQ(result.type, RenderLightType_Spot);
 }
 
 // Every format of the engine arrives with the right colors.

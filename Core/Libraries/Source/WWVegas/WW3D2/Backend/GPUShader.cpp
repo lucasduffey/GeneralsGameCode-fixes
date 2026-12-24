@@ -90,6 +90,29 @@ void Apply_Blending(const ShaderClass & shader)
     Renderer::Set_Alpha_Test_Enable(is_tested);
 }
 
+void Apply_Fog(const ShaderClass & shader)
+{
+    const ShaderClass::FogFuncType function = shader.Get_Fog_Func();
+    const bool is_enabled = GPUBackend::Scene_Fog_Enabled && function != ShaderClass::FOG_DISABLE;
+    Renderer::Set_Fog_Enable(is_enabled);
+    if (!is_enabled)
+    {
+        return;
+    }
+    switch (function)
+    {
+    case ShaderClass::FOG_SCALE_FRAGMENT:
+        Renderer::Set_Fog_Color(0);
+        break;
+    case ShaderClass::FOG_WHITE:
+        Renderer::Set_Fog_Color(0xffffff);
+        break;
+    default:
+        Renderer::Set_Fog_Color(GPUBackend::Scene_Fog_Color);
+        break;
+    }
+}
+
 void Apply_First_Stage(const ShaderClass & shader)
 {
     Stage color = {StageOperation_Modulate, StageArgument_Texture, StageArgument_Diffuse};
@@ -224,6 +247,10 @@ void ShaderClass::Apply()
     if ((diff & blend_mask) != 0)
     {
         Apply_Blending(*this);
+    }
+    if ((diff & MASK_FOG) != 0)
+    {
+        Apply_Fog(*this);
     }
     if ((diff & first_stage_mask) != 0)
     {
