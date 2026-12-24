@@ -42,6 +42,10 @@ static const std::chrono::milliseconds COMPLETION_INTERVAL(5);
 static const ma_uint32 MUFFLE_FILTER_ORDER = 2;
 static const Real MIN_MUFFLE_FREQUENCY = 1.0f; // Hertz
 
+// The delay that the sound of a movie may have, in seconds. The sound card asks for samples some time before it plays them,
+// often before the movie has given them, so without a delay each part would leave a gap.
+static const Real MAX_QUEUE_DELAY = 0.15f;
+
 struct MiniaudioEngine
 {
 	ma_engine m_engine;
@@ -307,7 +311,7 @@ public:
 		, m_isSourceOpen(FALSE)
 		, m_channelCount(channelCount)
 		, m_sampleRate(sampleRate)
-		, m_missedFrameCount(0)
+		, m_delay(0)
 	{
 		m_source.queue = this;
 	}
@@ -346,8 +350,10 @@ public:
 			return;
 
 		std::lock_guard<std::mutex> lock(m_samplesLock);
-		const UnsignedInt lateFrameCount = static_cast<UnsignedInt>(std::min<ma_uint64>(m_missedFrameCount, frameCount));
-		m_missedFrameCount -= lateFrameCount;
+		const ma_uint64 maxDelay = static_cast<ma_uint64>(m_sampleRate * MAX_QUEUE_DELAY);
+		const ma_uint64 excessDelay = m_delay > maxDelay ? m_delay - maxDelay : 0;
+		const UnsignedInt lateFrameCount = static_cast<UnsignedInt>(std::min<ma_uint64>(excessDelay, frameCount));
+		m_delay -= lateFrameCount;
 		m_samples.insert(m_samples.end(), samples + lateFrameCount * m_channelCount, samples + frameCount * m_channelCount);
 	}
 
@@ -364,7 +370,7 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(m_samplesLock);
 		m_samples.clear();
-		m_missedFrameCount = 0;
+		m_delay = 0;
 	}
 
 	virtual void setVolume(Real volume) override
@@ -408,7 +414,7 @@ private:
 			std::fill_n(next + availableCount, sampleCount - availableCount, 0.0f);
 		}
 		queue.m_samples.erase(queue.m_samples.begin(), queue.m_samples.begin() + availableCount);
-		queue.m_missedFrameCount += (sampleCount - availableCount) / queue.m_channelCount;
+		queue.m_delay += (sampleCount - availableCount) / queue.m_channelCount;
 
 		*framesRead = frameCount;
 		return MA_SUCCESS;
@@ -438,7 +444,7 @@ private:
 
 	std::mutex m_samplesLock;
 	std::deque<float> m_samples;
-	ma_uint64 m_missedFrameCount; // Played as silence, because the samples were not there yet
+	ma_uint64 m_delay; // Frames that were silent, because the samples were not there yet
 };
 
 const ma_data_source_vtable MiniaudioQueue::s_functions = { read, seek, getFormat, nullptr, nullptr, nullptr, 0 };

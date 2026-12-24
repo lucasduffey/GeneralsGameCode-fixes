@@ -91,9 +91,9 @@ jobs:
           SCREENSHOT: ${{ github.workspace }}/main-menu.png
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            xvfb-run -a Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 15
+            xvfb-run -a Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 20
           else
-            Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 15
+            Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 20
           fi
 
       - name: Check the Screenshot

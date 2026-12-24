@@ -26,8 +26,8 @@ class AudioQueue
 public:
 	virtual ~AudioQueue() {}
 
-	// Adds samples at the end, with the channels of a frame next to each other. If they come too late, the part that
-	// should already have played is left out, so what follows is on time again.
+	// Adds samples at the end, with the channels of a frame next to each other. If they come late, they play with a delay.
+	// If the delay becomes long enough to notice, some of them are left out.
 	virtual void add(const float *samples, UnsignedInt frameCount) = 0;
 
 	// Time runs from here on, even while there are no samples.

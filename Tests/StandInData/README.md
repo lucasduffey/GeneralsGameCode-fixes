@@ -5,7 +5,7 @@ engine can be tested without a copy of the game. Nothing here comes from the ori
 
 The engine stops during startup when one of these files is missing. Most of them only have to exist.
 The menu layouts in `Window` are only used when the game opens a window.
-The only sound is the click of a button. There are no units, maps or pictures, so this data cannot start a match.
+The only sound is the click of a button, and the only movie is a logo that `make-movie.py` has written. There are no units, maps or pictures, so this data cannot start a match.
 
 `boot-test.sh` starts the game with this data, lets it run for a few seconds, and asks it to quit:
 

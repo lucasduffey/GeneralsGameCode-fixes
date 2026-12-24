@@ -557,38 +557,48 @@ TEST_F(MiniaudioManagerTest, PlaysForcedAudio)
 	EXPECT_EQ(0, countLoudFrames(mix(400)));
 }
 
-TEST_F(MiniaudioManagerTest, PlaysQueueOnTime)
+// The samples rise all the time, so their value tells their place. The mixer reads up to 512 frames ahead.
+TEST_F(MiniaudioManagerTest, PlaysQueueInTime)
 {
-	const std::unique_ptr<AudioQueue> queue(m_audio->createQueue(1, RATE));
-	ASSERT_NE(nullptr, queue);
-	std::vector<float> samples(4000);
+	const Int READ_AHEAD = 512;
+	std::vector<float> samples(8000);
 	for (size_t i = 0; i < samples.size(); ++i)
 		samples[i] = i / 8000.0f;
 
+	std::unique_ptr<AudioQueue> queue(m_audio->createQueue(1, RATE));
+	ASSERT_NE(nullptr, queue);
 	queue->add(samples.data(), 1000);
 	EXPECT_EQ(0, countLoudFrames(mix(400))); // Not started
 	queue->start();
-	std::vector<float> mixed = mix(2000);
+	std::vector<float> mixed = mix(1400);
 	EXPECT_NEAR(samples[500], mixed[2 * 500], 0.001f);
-	EXPECT_EQ(0.0f, mixed[2 * 1500]);
+	EXPECT_EQ(0.0f, mixed[2 * 1300]);
 
-	// These come 1000 frames late, so the first 1000 are left out. The mixer reads a little ahead.
-	queue->add(&samples[1000], 3000);
+	// If the next samples are only a little late, all of them play.
+	queue->add(&samples[1000], 1000);
+	mixed = mix(1000 + READ_AHEAD);
+	EXPECT_NEAR(1000, std::count_if(mixed.begin(), mixed.end(), [](float value) { return value > 0.124f; }) / 2, 2);
+
+	// After a long pause, samples are left out until the delay is 150 ms, or 1200 frames.
+	queue.reset(m_audio->createQueue(1, RATE));
+	queue->start();
+	mix(4000);
+	queue->add(samples.data(), 8000);
 	mixed = mix(1000);
-	EXPECT_NEAR(samples[2500], mixed[2 * 500], 0.001f);
+	const float first = *std::find_if(mixed.begin(), mixed.end(), [](float value) { return value > 0.1f; }) * 8000.0f;
+	EXPECT_GE(first, 4000 - 1200 - 10);
+	EXPECT_LE(first, 4000 - 1200 + READ_AHEAD);
 
-	// After this the new samples play at once, but for the few frames of silence that the mixer has read already.
 	queue->clear();
 	mix(400);
 	queue->clear();
 	queue->add(samples.data(), 4000);
 	mixed = mix(1000);
-	const Int delay = static_cast<Int>(800 - mixed[2 * 800] * 8000.0f + 0.5f);
-	EXPECT_GE(delay, 0);
-	EXPECT_LT(delay, 500);
+	EXPECT_NEAR(samples[800], mixed[2 * 800], READ_AHEAD / 8000.0f);
+	const float position = mixed[2 * 800] * 8000.0f;
 	queue->setVolume(0.5f);
 	mixed = mix(1000);
-	EXPECT_NEAR(samples[1800 - delay] * 0.5f, mixed[2 * 800], 0.001f);
+	EXPECT_NEAR((position + 1000) / 8000.0f * 0.5f, mixed[2 * 800], 0.001f);
 
 	EXPECT_EQ(nullptr, m_audio->createQueue(0, RATE));
 	EXPECT_EQ(nullptr, m_audio->createQueue(1, 0));
