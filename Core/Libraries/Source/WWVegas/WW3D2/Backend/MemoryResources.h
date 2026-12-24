@@ -136,12 +136,14 @@ struct IDirect3DBaseTexture8 : MemoryResources::RefCounted
     MemoryResources::TextureKind kind = MemoryResources::TextureKind_Flat;
     unsigned level_count = 0;
     unsigned priority = 0;
+    unsigned first_level = 0; // The graphics card gets no larger level than this one.
     std::vector<std::shared_ptr<MemoryResources::Image>> images; // All levels of the first face, then those of the next face.
 
     // The copy on the graphics card, and the revision of the images that it was made from. Only the render thread
     // uses these.
     std::shared_ptr<GPUTexture> gpu_texture;
     unsigned gpu_revision = 0;
+    unsigned gpu_first_level = 0;
 
     MemoryResources::Image & Get_Image(MemoryResources::TextureKind expected_kind, unsigned face, unsigned level)
     {

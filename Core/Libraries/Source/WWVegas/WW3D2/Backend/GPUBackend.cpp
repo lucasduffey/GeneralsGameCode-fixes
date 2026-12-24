@@ -236,10 +236,11 @@ std::shared_ptr<GPUTexture> Get_GPU_Texture(IDirect3DBaseTexture8 * texture)
     }
 
     const unsigned revision = texture->Get_Revision();
-    if (texture->gpu_texture == nullptr || texture->gpu_revision != revision)
+    if (texture->gpu_texture == nullptr || texture->gpu_revision != revision || texture->gpu_first_level != texture->first_level)
     {
         texture->gpu_texture = ImageConversion::Create_GPU_Texture(*Device, *texture);
         texture->gpu_revision = revision;
+        texture->gpu_first_level = texture->first_level;
         if (texture->gpu_texture == nullptr)
         {
             Report_Missing("A texture format");
