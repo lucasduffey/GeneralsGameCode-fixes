@@ -36,11 +36,12 @@ if(WIN32)
     )
 endif()
 
-# The window and the input devices of the platforms without Win32.
+# The window, the input devices and the graphics of the platforms without Win32.
 if(NOT WIN32)
     list(APPEND COREI_GOOGLETEST_SRC
         GameEngine/GameClient/AppWindowTest.cpp
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
+        Libraries/WWVegas/WW3D2/GPUDeviceTest.cpp
     )
 endif()
 
