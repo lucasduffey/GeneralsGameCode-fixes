@@ -366,7 +366,7 @@ Int W3DProjectedShadowManager::renderProjectedTerrainShadow(W3DProjectedShadow *
 		Int vertsPerRow=endX - startX+1;	//number of cells +1
 		Int vertsPerColumn=endY-startY+1;	//number of cells +1
 
-		if (vertsPerRow == 1 || vertsPerColumn == 1)
+		if (vertsPerRow <= 1 || vertsPerColumn <= 1)
 			return 0;	//nothing to render
 
 		Int numVerts = vertsPerRow *vertsPerColumn;	//number of terrain vertices
