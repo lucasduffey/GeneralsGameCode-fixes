@@ -25,14 +25,32 @@
 
 #include <limits.h>
 
-static ma_result readFromFile(ma_decoder *decoder, void *buffer, size_t bytesToRead, size_t *bytesRead)
+namespace
+{
+// Lets miniaudio open, read and close files of the game.
+ma_result openFile(ma_vfs *, const char *path, ma_uint32 mode, ma_vfs_file *file)
+{
+	if (mode != MA_OPEN_MODE_READ)
+		return MA_NOT_IMPLEMENTED;
+
+	*file = TheFileSystem->openFile(path, File::READ | File::BINARY | File::STREAMING);
+	return *file != nullptr ? MA_SUCCESS : MA_DOES_NOT_EXIST;
+}
+
+ma_result closeFile(ma_vfs *, ma_vfs_file file)
+{
+	static_cast<File *>(file)->close();
+	return MA_SUCCESS;
+}
+
+ma_result readFile(ma_vfs *, ma_vfs_file file, void *buffer, size_t bytesToRead, size_t *bytesRead)
 {
 	*bytesRead = 0;
 
 	if (bytesToRead > INT_MAX)
 		return MA_INVALID_ARGS;
 
-	const Int count = static_cast<File *>(decoder->pUserData)->read(buffer, static_cast<Int>(bytesToRead));
+	const Int count = static_cast<File *>(file)->read(buffer, static_cast<Int>(bytesToRead));
 	if (count < 0)
 		return MA_IO_ERROR;
 
@@ -40,9 +58,9 @@ static ma_result readFromFile(ma_decoder *decoder, void *buffer, size_t bytesToR
 	return count == 0 && bytesToRead != 0 ? MA_AT_END : MA_SUCCESS;
 }
 
-static ma_result seekInFile(ma_decoder *decoder, ma_int64 offset, ma_seek_origin origin)
+ma_result seekFile(ma_vfs *, ma_vfs_file handle, ma_int64 offset, ma_seek_origin origin)
 {
-	File *file = static_cast<File *>(decoder->pUserData);
+	File *file = static_cast<File *>(handle);
 
 	ma_int64 position = offset;
 	if (origin == ma_seek_origin_current)
@@ -58,9 +76,23 @@ static ma_result seekInFile(ma_decoder *decoder, ma_int64 offset, ma_seek_origin
 	return file->seek(static_cast<Int>(position), File::START) == position ? MA_SUCCESS : MA_BAD_SEEK;
 }
 
+ma_result tellFile(ma_vfs *, ma_vfs_file file, ma_int64 *position)
+{
+	*position = static_cast<File *>(file)->position();
+	return MA_SUCCESS;
+}
+
+ma_result getFileInfo(ma_vfs *, ma_vfs_file file, ma_file_info *info)
+{
+	info->sizeInBytes = static_cast<ma_uint64>(static_cast<File *>(file)->size());
+	return MA_SUCCESS;
+}
+
+ma_vfs_callbacks s_gameFiles = { openFile, nullptr, closeFile, readFile, nullptr, seekFile, tellFile, getFileInfo };
+}
+
 AudioFileReader::AudioFileReader()
-	: m_file(nullptr)
-	, m_decoder(nullptr)
+	: m_decoder(nullptr)
 	, m_channelCount(0)
 	, m_sampleRate(0)
 {
@@ -78,18 +110,13 @@ Bool AudioFileReader::open(const AsciiString& filename)
 	if (filename.isEmpty())
 		return FALSE;
 
-	m_file = TheFileSystem->openFile(filename.str(), File::READ | File::BINARY | File::STREAMING);
-	if (m_file == nullptr)
-		return FALSE;
-
 	// 0 keeps the channels and the sample rate of the file.
 	const ma_decoder_config config = ma_decoder_config_init(ma_format_s16, 0, 0);
 	ma_decoder *decoder = new ma_decoder;
 
-	if (ma_decoder_init(readFromFile, seekInFile, m_file, &config, decoder) != MA_SUCCESS)
+	if (ma_decoder_init_vfs(&s_gameFiles, filename.str(), &config, decoder) != MA_SUCCESS)
 	{
 		delete decoder;
-		close();
 		return FALSE;
 	}
 
@@ -106,12 +133,6 @@ void AudioFileReader::close()
 		ma_decoder_uninit(m_decoder);
 		delete m_decoder;
 		m_decoder = nullptr;
-	}
-
-	if (m_file != nullptr)
-	{
-		m_file->close();
-		m_file = nullptr;
 	}
 
 	m_channelCount = 0;

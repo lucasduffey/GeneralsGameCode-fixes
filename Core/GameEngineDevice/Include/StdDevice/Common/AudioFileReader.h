@@ -21,7 +21,6 @@
 #include "Common/AsciiString.h"
 #include "Lib/BaseType.h"
 
-class File;
 struct ma_decoder;
 
 // Reads the samples of a WAV or MP3 file through the file system of the game, so the file can be in a BIG archive.
@@ -58,7 +57,6 @@ private:
 	AudioFileReader(const AudioFileReader&);
 	AudioFileReader& operator=(const AudioFileReader&);
 
-	File *m_file;
 	ma_decoder *m_decoder;
 	UnsignedInt m_channelCount;
 	UnsignedInt m_sampleRate;

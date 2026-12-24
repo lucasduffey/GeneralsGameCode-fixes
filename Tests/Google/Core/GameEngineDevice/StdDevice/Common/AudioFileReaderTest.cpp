@@ -184,6 +184,21 @@ TEST_F(AudioFileReaderTest, ReadsMp3)
 	expectTone(samples, 1105 + 700);
 }
 
+// Music files often have a tag of 128 bytes at the end. It is not sound, whatever its bytes look like.
+TEST_F(AudioFileReaderTest, IgnoresTagAtEndOfMp3)
+{
+	const std::string tone = toString(ToneMp3);
+	const std::string tag = "TAG" + tone.substr(0, 125);
+	writeLooseFile("tone.mp3", tone);
+	writeLooseFile("tagged.mp3", tone + tag);
+
+	AudioFileReader reader;
+	ASSERT_TRUE(reader.open("tone.mp3"));
+	const UnsignedInt64 frameCount = reader.getFrameCount();
+	ASSERT_TRUE(reader.open("tagged.mp3"));
+	EXPECT_EQ(frameCount, reader.getFrameCount());
+}
+
 TEST_F(AudioFileReaderTest, RejectsWhatIsNotSound)
 {
 	writeLooseFile("empty.wav", "");
