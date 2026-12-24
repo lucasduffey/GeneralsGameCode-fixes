@@ -1,5 +1,6 @@
 #!/bin/sh
-# Lets two computer players fight on the stand-in map without a window, until one of them wins. Then plays two replays:
+# Lets two computer players build a base, train units and fight on the stand-in map without a window, until one of them
+# wins. Then plays two replays:
 # the one of this match, and Replays/StandInMatch.rep, which was recorded on another system. A replay holds check sums of
 # the whole match, so both only pass when this program calculates exactly the same as the one that recorded them.
 # Usage: match-test.sh <path to generalszh>
@@ -39,9 +40,17 @@ run()
 }
 
 run -aimatch StandInMap -aiplayer StandInRed:Easy:1 -aiplayer StandInBlue:Easy:2 \
-	-aimatchseed 5 -aimatchminutes 5 -aimatchreplay ThisMatch || fail "The match ended with exit code $?"
+	-aimatchseed 1 -aimatchminutes 5 -aimatchreplay ThisMatch || fail "The match ended with exit code $?"
 grep "^AI Match" "$work/output.txt"
 grep -q "^AI Match Result: Winner" "$work/output.txt" || fail "Nobody has won the match"
+
+# Without these the match would still end, but it would test much less of the game.
+for player in 1 2; do
+	for thing in PowerPlant Mint Factory; do
+		grep -q "^AI Match Built: Player $player .*StandIn$thing" "$work/output.txt" || fail "Player $player built no $thing"
+	done
+	grep -q "^AI Match Score: Player $player .* earned [1-9]" "$work/output.txt" || fail "Player $player earned no money"
+done
 
 replay=$(sed -n 's/^AI Match Replay: //p' "$work/output.txt" | tr '\\' '/')
 [ -f "$replay" ] || fail "There is no replay at $replay"

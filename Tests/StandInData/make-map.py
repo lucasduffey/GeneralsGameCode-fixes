@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the stand-in map for two players: gentle hills, a cliff, and a few tanks on each side of it.
+"""Writes the stand-in map for two players: gentle hills, a cliff, and scripts that let
+computer players build a base, train units and attack.
 
 Usage: make-map.py <output .map file>
 
@@ -17,7 +18,9 @@ TOTAL = SIZE + 2 * BORDER
 # Numbers from Scripts.h.
 CONDITION_TRUE = 3
 PLAYER_HUNT = 96
+SKIRMISH_BUILD_BUILDING = 244
 PARAMETER_SIDE = 11
+PARAMETER_OBJECT_TYPE = 15
 
 
 class Chunks:
@@ -93,27 +96,52 @@ def write_map(path):
             "playerFaction": faction, "playerAllies": b"", "playerEnemies": b"",
         }) + struct.pack("<i", 0)
 
-    def team(owner):
-        return chunks.dictionary({"teamName": b"team" + owner, "teamOwner": owner, "teamIsSingleton": True})
+    def team(owner, name=None, **values):
+        return chunks.dictionary({
+            "teamName": name or b"team" + owner, "teamOwner": owner, "teamIsSingleton": name is None, **values,
+        })
+
+    # The teams that the computer players train in their factory, again and again.
+    def trained_teams(owner):
+        for name, units in ((b"Mixed", ((b"StandInTank", 1), (b"StandInRifleman", 2))),
+                            (b"Flying", ((b"StandInHelicopter", 1),))):
+            values = {"teamProductionCondition": b"May Train", "teamMaxInstances": 3, "teamProductionPriority": 10,
+                      "teamInitialIdleFrames": 0}
+            for i, (unit, count) in enumerate(units, 1):
+                values.update({f"teamUnitType{i}": unit, f"teamUnitMinCount{i}": count, f"teamUnitMaxCount{i}": count})
+            yield team(owner, name + owner, **values)
 
     # The computer players take their scripts from the sides whose names start with Skirmish.
     sides = [(b"", b""), (b"PlyrCivilian", b"FactionCivilian"),
              (b"SkirmishStandInRed", b"FactionStandInRed"), (b"SkirmishStandInBlue", b"FactionStandInBlue")]
     sides_data = struct.pack("<i", len(sides)) + b"".join(side(*it) for it in sides)
-    sides_data += struct.pack("<i", len(sides)) + b"".join(team(name) for name, _ in sides)
+    teams = [team(name) for name, _ in sides]
+    teams += [it for name, _ in sides if name.startswith(b"Skirmish") for it in trained_teams(name)]
+    sides_data += struct.pack("<i", len(teams)) + b"".join(teams)
 
-    # The only script of the computer players: at the start of the match, look for the enemy and attack.
     def key(name, kind):
         return struct.pack("<i", chunks.name_id(name) << 8 | kind)
 
-    condition = struct.pack("<i", CONDITION_TRUE) + key("CONDITION_TRUE", 3) + struct.pack("<i", 0)
-    action = struct.pack("<i", PLAYER_HUNT) + key("PLAYER_HUNT", 3) + struct.pack("<i", 1)
-    action += struct.pack("<iif", PARAMETER_SIDE, 0, 0) + string("<This Player>")
-    script = string("Attack") + string("") * 3 + bytes([1, 1, 1, 1, 1, 0]) + struct.pack("<i", 0)
-    script += chunks.chunk("OrCondition", 1, chunks.chunk("Condition", 4, condition))
-    script += chunks.chunk("ScriptAction", 2, action)
-    scripts = [chunks.chunk("Script", 2, script) if name.startswith(b"Skirmish") else b"" for name, _ in sides]
-    sides_data += chunks.chunk("PlayerScriptsList", 1, b"".join(chunks.chunk("ScriptList", 1, it) for it in scripts))
+    def script(name, action=None, repeat_seconds=None):
+        """A script whose condition is always true. Without a time to repeat it runs once, at the start of the match."""
+        condition = struct.pack("<i", CONDITION_TRUE) + key("CONDITION_TRUE", 3) + struct.pack("<i", 0)
+        data = string(name) + string("") * 3 + bytes([action is not None, repeat_seconds is None, 1, 1, 1, 0])
+        data += struct.pack("<i", repeat_seconds or 0)
+        data += chunks.chunk("OrCondition", 1, chunks.chunk("Condition", 4, condition))
+        if action:
+            number, action_name, parameter, value = action
+            data += chunks.chunk("ScriptAction", 2, struct.pack("<i", number) + key(action_name, 3) + struct.pack(
+                "<iiif", 1, parameter, 0, 0) + string(value))
+        return chunks.chunk("Script", 2, data)
+
+    def build(what):
+        return script("Build " + what, (SKIRMISH_BUILD_BUILDING, "SKIRMISH_BUILD_BUILDING", PARAMETER_OBJECT_TYPE, what))
+
+    # Every unit looks for the enemy and attacks. The script repeats, because new units join during the match.
+    scripts = script("Attack", (PLAYER_HUNT, "PLAYER_HUNT", PARAMETER_SIDE, "<This Player>"), 15)
+    scripts += build("StandInMint") + build("StandInFactory") + script("May Train")
+    lists = [scripts if name.startswith(b"Skirmish") else b"" for name, _ in sides]
+    sides_data += chunks.chunk("PlayerScriptsList", 1, b"".join(chunks.chunk("ScriptList", 1, it) for it in lists))
 
     def thing(x, y, name, values):
         return chunks.chunk("Object", 3, struct.pack("<ffffi", x, y, 0, 0, 0) + string(name) + chunks.dictionary(values))
