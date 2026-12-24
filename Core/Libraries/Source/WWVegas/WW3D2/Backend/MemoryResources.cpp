@@ -251,9 +251,11 @@ void RenderResources::Release_Index_Buffer(IDirect3DIndexBuffer8 * buffer)
     Release_Object(buffer);
 }
 
-IDirect3DBaseTexture8 * RenderResources::Create_Texture(unsigned width, unsigned height, WW3DFormat format, MipCountType mip_level_count, RenderPool /*pool*/, bool /*render_target*/)
+IDirect3DBaseTexture8 * RenderResources::Create_Texture(unsigned width, unsigned height, WW3DFormat format, MipCountType mip_level_count, RenderPool /*pool*/, bool render_target)
 {
-    return New_Texture(TextureKind_Flat, Make_Image(width, height, 1, format, WW3D_ZFORMAT_UNKNOWN), mip_level_count);
+    IDirect3DBaseTexture8 * texture = New_Texture(TextureKind_Flat, Make_Image(width, height, 1, format, WW3D_ZFORMAT_UNKNOWN), mip_level_count);
+    texture->is_render_target = render_target;
+    return texture;
 }
 
 IDirect3DBaseTexture8 * RenderResources::Create_Texture_From_Surface(IDirect3DSurface8 * surface, MipCountType mip_level_count)

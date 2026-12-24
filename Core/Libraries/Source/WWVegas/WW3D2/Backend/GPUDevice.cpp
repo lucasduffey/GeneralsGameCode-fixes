@@ -205,9 +205,11 @@ bool Report_Failure(const char * action)
 class GPUTexture
 {
 public:
-    GPUTexture(const std::shared_ptr<SDL_GPUDevice> & device, SDL_GPUTexture * texture) :
+    GPUTexture(const std::shared_ptr<SDL_GPUDevice> & device, SDL_GPUTexture * texture, unsigned width, unsigned height) :
         m_device(device),
-        m_texture(texture)
+        m_texture(texture),
+        m_width(width),
+        m_height(height)
     {
     }
 
@@ -223,10 +225,14 @@ public:
     GPUTexture & operator=(const GPUTexture &) = delete;
 
     SDL_GPUTexture * Get() const { return m_texture; }
+    unsigned Get_Width() const { return m_width; }
+    unsigned Get_Height() const { return m_height; }
 
 private:
     std::weak_ptr<SDL_GPUDevice> m_device;
     SDL_GPUTexture * m_texture;
+    unsigned m_width;
+    unsigned m_height;
 };
 
 struct GPUDevice::Data
@@ -257,9 +263,16 @@ struct GPUDevice::Data
         Uint8 stencil_reference = 0;
     };
 
-    // Clears the whole picture as asked and then draws.
+    struct Target
+    {
+        std::shared_ptr<GPUTexture> color;
+        std::shared_ptr<GPUTexture> depth; // Has the size of the color texture.
+    };
+
+    // Clears the whole target as asked and then draws.
     struct Pass
     {
+        Target target;
         ClearCommand clear;
         std::vector<DrawCommand> draws;
     };
@@ -297,13 +310,15 @@ struct GPUDevice::Data
     SDL_GPUShader * Create_Shader(SDL_GPUShaderStage stage) const;
     SDL_GPUGraphicsPipeline * Get_Pipeline(const PipelineState & state);
     SDL_GPUSampler * Get_Sampler(const SamplerState & state);
-    std::shared_ptr<GPUTexture> Create_Target(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage) const;
+    std::shared_ptr<GPUTexture> Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count = 1) const;
+    void Add_Upload(const std::shared_ptr<GPUTexture> & texture, unsigned level, const GPUImage & image);
+    Pass & Add_Pass();
     bool Resize_Stream(StreamBuffer & stream, std::size_t size) const;
     bool Upload(SDL_GPUCommandBuffer * commands);
     void Upload_Stream(SDL_GPUCopyPass * pass, SDL_GPUTransferBuffer * transfer, std::size_t transfer_start, const StreamBuffer & stream, std::size_t size) const;
     bool Render(SDL_GPUCommandBuffer * commands, const Pass & pass);
     void Render_Draw(SDL_GPUCommandBuffer * commands, SDL_GPURenderPass * render_pass, const DrawCommand & draw) const;
-    bool Is_Whole_Picture(const RenderViewport & viewport) const;
+    bool Is_Whole_Target(const RenderViewport & viewport) const;
 
     std::shared_ptr<SDL_GPUDevice> device;
     SDL_Window * window = nullptr;
@@ -316,10 +331,9 @@ struct GPUDevice::Data
     StreamBuffer indices = {SDL_GPU_BUFFERUSAGE_INDEX};
     std::shared_ptr<GPUTexture> missing_texture;
 
-    std::shared_ptr<GPUTexture> color_target;
-    std::shared_ptr<GPUTexture> depth_target;
-    unsigned width = 0;
-    unsigned height = 0;
+    Target picture; // Empty until the first Set_Size.
+    Target target;
+    std::shared_ptr<GPUTexture> texture_depth; // The depth buffer of the last target that was a texture.
     RenderViewport viewport = {};
     Frame frame;
 };
@@ -346,8 +360,9 @@ GPUDevice::Data::~Data()
     SDL_ReleaseGPUShader(device.get(), fragment_shader);
     frame = Frame();
     missing_texture.reset();
-    color_target.reset();
-    depth_target.reset();
+    picture = Target();
+    target = Target();
+    texture_depth.reset();
     if (window != nullptr)
     {
         SDL_ReleaseWindowFromGPUDevice(device.get(), window);
@@ -523,7 +538,7 @@ SDL_GPUSampler * GPUDevice::Data::Get_Sampler(const SamplerState & state)
     return sampler;
 }
 
-std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Target(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage) const
+std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count) const
 {
     SDL_GPUTextureCreateInfo info = {};
     info.type = SDL_GPU_TEXTURETYPE_2D;
@@ -532,14 +547,30 @@ std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Target(SDL_GPUTextureFormat 
     info.width = width;
     info.height = height;
     info.layer_count_or_depth = 1;
-    info.num_levels = 1;
+    info.num_levels = level_count;
     SDL_GPUTexture * texture = SDL_CreateGPUTexture(device.get(), &info);
     if (texture == nullptr)
     {
         Report_Failure("SDL_CreateGPUTexture");
         return nullptr;
     }
-    return std::make_shared<GPUTexture>(device, texture);
+    return std::make_shared<GPUTexture>(device, texture, width, height);
+}
+
+void GPUDevice::Data::Add_Upload(const std::shared_ptr<GPUTexture> & texture, unsigned level, const GPUImage & image)
+{
+    const std::size_t start = Append(frame.texture_data, image.pixels, image.size, TEXTURE_ALIGNMENT);
+    frame.texture_uploads.push_back({texture, level, image.width, image.height, start});
+    // The indices follow the textures in the transfer buffer.
+    frame.texture_data.resize((frame.texture_data.size() + TEXTURE_ALIGNMENT - 1) / TEXTURE_ALIGNMENT * TEXTURE_ALIGNMENT);
+}
+
+// The new pass draws to the current target.
+GPUDevice::Data::Pass & GPUDevice::Data::Add_Pass()
+{
+    frame.passes.emplace_back();
+    frame.passes.back().target = target;
+    return frame.passes.back();
 }
 
 bool GPUDevice::Data::Resize_Stream(StreamBuffer & stream, std::size_t size) const
@@ -668,13 +699,13 @@ void GPUDevice::Data::Render_Draw(SDL_GPUCommandBuffer * commands, SDL_GPURender
 bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
 {
     SDL_GPUColorTargetInfo color = {};
-    color.texture = color_target->Get();
+    color.texture = pass.target.color->Get();
     color.clear_color = pass.clear.color_value;
     color.load_op = pass.clear.color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     color.store_op = SDL_GPU_STOREOP_STORE;
 
     SDL_GPUDepthStencilTargetInfo depth = {};
-    depth.texture = depth_target->Get();
+    depth.texture = pass.target.depth->Get();
     depth.clear_depth = pass.clear.depth_value;
     depth.load_op = pass.clear.depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     depth.store_op = SDL_GPU_STOREOP_STORE;
@@ -695,9 +726,9 @@ bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
     return true;
 }
 
-bool GPUDevice::Data::Is_Whole_Picture(const RenderViewport & area) const
+bool GPUDevice::Data::Is_Whole_Target(const RenderViewport & area) const
 {
-    return area.x == 0 && area.y == 0 && area.width == width && area.height == height;
+    return target.color != nullptr && area.x == 0 && area.y == 0 && area.width == target.color->Get_Width() && area.height == target.color->Get_Height();
 }
 
 std::unique_ptr<GPUDevice> GPUDevice::Create(void * window)
@@ -753,18 +784,22 @@ bool GPUDevice::Supports_Format(GPUTextureFormat format) const
 
 bool GPUDevice::Set_Size(unsigned width, unsigned height)
 {
-    m_data->width = width;
-    m_data->height = height;
-    m_data->color_target = m_data->Create_Target(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
-    m_data->depth_target = m_data->Create_Target(m_data->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
-    if (m_data->color_target == nullptr || m_data->depth_target == nullptr)
+    // The textures that were drawn to stay valid.
+    if (!m_data->frame.passes.empty())
+    {
+        End_Frame();
+    }
+    Data::Target picture;
+    picture.color = m_data->Create_Texture(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+    picture.depth = m_data->Create_Texture(m_data->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
+    if (picture.color == nullptr || picture.depth == nullptr)
     {
         return false;
     }
+    m_data->picture = picture;
+    Set_Target(nullptr);
 
     // New textures hold random values.
-    m_data->frame.passes.clear();
-    Set_Viewport({0, 0, width, height, 0.0f, 1.0f});
     Clear(true, true, {0.0f, 0.0f, 0.0f, 0.0f}, 1.0f, 0);
     return true;
 }
@@ -796,41 +831,63 @@ void GPUDevice::Set_Vertical_Sync(bool enable)
 std::shared_ptr<GPUTexture> GPUDevice::Create_Texture(GPUTextureFormat format, const std::vector<GPUImage> & levels)
 {
     WWASSERT(!levels.empty());
-    SDL_GPUTextureCreateInfo info = {};
-    info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = To_SDL_Format(format);
-    info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    info.width = levels[0].width;
-    info.height = levels[0].height;
-    info.layer_count_or_depth = 1;
-    info.num_levels = Uint32(levels.size());
-    SDL_GPUTexture * created = SDL_CreateGPUTexture(m_data->device.get(), &info);
-    if (created == nullptr)
+    const std::shared_ptr<GPUTexture> texture = m_data->Create_Texture(To_SDL_Format(format), SDL_GPU_TEXTUREUSAGE_SAMPLER, levels[0].width, levels[0].height, unsigned(levels.size()));
+    for (unsigned level = 0; texture != nullptr && level < levels.size(); ++level)
     {
-        Report_Failure("SDL_CreateGPUTexture");
-        return nullptr;
+        m_data->Add_Upload(texture, level, levels[level]);
+    }
+    return texture;
+}
+
+std::shared_ptr<GPUTexture> GPUDevice::Create_Target_Texture(const GPUImage & image)
+{
+    const std::shared_ptr<GPUTexture> texture = m_data->Create_Texture(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, image.width, image.height);
+    if (texture != nullptr)
+    {
+        m_data->Add_Upload(texture, 0, image);
+    }
+    return texture;
+}
+
+bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture)
+{
+    Data::Target target = m_data->picture;
+    if (texture != nullptr)
+    {
+        std::shared_ptr<GPUTexture> & depth = m_data->texture_depth;
+        if (depth == nullptr || depth->Get_Width() != texture->Get_Width() || depth->Get_Height() != texture->Get_Height())
+        {
+            depth = m_data->Create_Texture(m_data->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, texture->Get_Width(), texture->Get_Height());
+        }
+        if (depth == nullptr)
+        {
+            return false;
+        }
+        target.color = texture;
+        target.depth = depth;
+    }
+    m_data->target = target;
+    if (target.color == nullptr)
+    {
+        return false;
     }
 
-    const std::shared_ptr<GPUTexture> texture = std::make_shared<GPUTexture>(m_data->device, created);
-    for (std::size_t level = 0; level < levels.size(); ++level)
-    {
-        const GPUImage & image = levels[level];
-        const std::size_t start = Append(m_data->frame.texture_data, image.pixels, image.size, TEXTURE_ALIGNMENT);
-        m_data->frame.texture_uploads.push_back({texture, Uint32(level), image.width, image.height, start});
-    }
-    // The indices follow the textures in the transfer buffer.
-    m_data->frame.texture_data.resize((m_data->frame.texture_data.size() + TEXTURE_ALIGNMENT - 1) / TEXTURE_ALIGNMENT * TEXTURE_ALIGNMENT);
-    return texture;
+    Set_Viewport({0, 0, target.color->Get_Width(), target.color->Get_Height(), 0.0f, 1.0f});
+    m_data->Add_Pass().clear.depth = texture != nullptr;
+    return true;
 }
 
 void GPUDevice::Set_Viewport(const RenderViewport & viewport)
 {
     RenderViewport & current = m_data->viewport;
+    const GPUTexture * target = m_data->target.color.get();
+    const unsigned width = target != nullptr ? target->Get_Width() : 0;
+    const unsigned height = target != nullptr ? target->Get_Height() : 0;
     current = viewport;
-    current.x = std::min(viewport.x, m_data->width);
-    current.y = std::min(viewport.y, m_data->height);
-    current.width = std::min(viewport.width, m_data->width - current.x);
-    current.height = std::min(viewport.height, m_data->height - current.y);
+    current.x = std::min(viewport.x, width);
+    current.y = std::min(viewport.y, height);
+    current.width = std::min(viewport.width, width - current.x);
+    current.height = std::min(viewport.height, height - current.y);
 }
 
 void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil)
@@ -840,19 +897,25 @@ void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4
         return;
     }
 
-    if (m_data->Is_Whole_Picture(m_data->viewport))
+    if (m_data->Is_Whole_Target(m_data->viewport))
     {
-        Data::Pass pass;
-        pass.clear.color = clear_color;
-        pass.clear.depth = clear_depth;
-        pass.clear.color_value = {color[0], color[1], color[2], color[3]};
-        pass.clear.depth_value = depth;
-        pass.clear.stencil_value = Uint8(stencil);
-        m_data->frame.passes.push_back(std::move(pass));
+        std::vector<Data::Pass> & passes = m_data->frame.passes;
+        Data::Pass & pass = passes.empty() || !passes.back().draws.empty() ? m_data->Add_Pass() : passes.back();
+        if (clear_color)
+        {
+            pass.clear.color = true;
+            pass.clear.color_value = {color[0], color[1], color[2], color[3]};
+        }
+        if (clear_depth)
+        {
+            pass.clear.depth = true;
+            pass.clear.depth_value = depth;
+            pass.clear.stencil_value = Uint8(stencil);
+        }
         return;
     }
 
-    // A graphics card can only clear a whole picture, so this draws a rectangle.
+    // A graphics card can only clear a whole texture, so this draws a rectangle.
     const RenderViewport & area = m_data->viewport;
     const float left = float(area.x) - 0.5f;
     const float top = float(area.y) - 0.5f;
@@ -903,7 +966,9 @@ void GPUDevice::Draw(const GPUDraw & draw)
     }
     for (unsigned stage = 0; stage < STAGE_COUNT; ++stage)
     {
-        command.textures[stage] = draw.textures[stage] != nullptr ? draw.textures[stage] : m_data->missing_texture;
+        // A graphics card cannot read the texture that it draws to.
+        const bool can_read = draw.textures[stage] != nullptr && draw.textures[stage] != m_data->target.color;
+        command.textures[stage] = can_read ? draw.textures[stage] : m_data->missing_texture;
         command.samplers[stage] = m_data->Get_Sampler(draw.samplers[stage]);
         if (command.samplers[stage] == nullptr)
         {
@@ -911,11 +976,11 @@ void GPUDevice::Draw(const GPUDraw & draw)
         }
     }
 
-    // A position in pixels counts from the corner of the picture, and all others from the center of the viewport.
+    // A position in pixels counts from the corner of the target, and all others from the center of the viewport.
     command.scissor = {int(area.x), int(area.y), int(area.width), int(area.height)};
     if (draw.vertex_state.position_in_pixels != 0.0f)
     {
-        command.viewport = {0.0f, 0.0f, float(m_data->width), float(m_data->height), 0.0f, 1.0f};
+        command.viewport = {0.0f, 0.0f, float(m_data->target.color->Get_Width()), float(m_data->target.color->Get_Height()), 0.0f, 1.0f};
     }
     else
     {
@@ -944,7 +1009,7 @@ void GPUDevice::Draw(const GPUDraw & draw)
 
     if (frame.passes.empty())
     {
-        frame.passes.emplace_back();
+        m_data->Add_Pass();
     }
     frame.passes.back().draws.push_back(std::move(command));
 }
@@ -958,12 +1023,9 @@ bool GPUDevice::End_Frame()
     }
 
     bool success = m_data->Upload(commands);
-    if (success && m_data->color_target != nullptr && m_data->depth_target != nullptr)
+    for (std::size_t i = 0; success && i < m_data->frame.passes.size(); ++i)
     {
-        for (const Data::Pass & pass : m_data->frame.passes)
-        {
-            success = m_data->Render(commands, pass) && success;
-        }
+        success = m_data->Render(commands, m_data->frame.passes[i]);
     }
     m_data->frame = Data::Frame();
 
@@ -976,7 +1038,7 @@ bool GPUDevice::End_Frame()
 
 bool GPUDevice::Present()
 {
-    if (m_data->window == nullptr || m_data->color_target == nullptr)
+    if (m_data->window == nullptr || m_data->picture.color == nullptr)
     {
         return false;
     }
@@ -998,15 +1060,16 @@ bool GPUDevice::Present()
     // There is no screen texture while the window is minimized.
     if (screen != nullptr)
     {
+        const GPUTexture & picture = *m_data->picture.color;
         SDL_GPUBlitInfo info = {};
-        info.source.texture = m_data->color_target->Get();
-        info.source.w = m_data->width;
-        info.source.h = m_data->height;
+        info.source.texture = picture.Get();
+        info.source.w = picture.Get_Width();
+        info.source.h = picture.Get_Height();
         info.destination.texture = screen;
         info.destination.w = screen_width;
         info.destination.h = screen_height;
         info.load_op = SDL_GPU_LOADOP_DONT_CARE;
-        info.filter = screen_width == m_data->width && screen_height == m_data->height ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+        info.filter = screen_width == picture.Get_Width() && screen_height == picture.Get_Height() ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
         SDL_BlitGPUTexture(commands, &info);
     }
     if (!SDL_SubmitGPUCommandBuffer(commands))
@@ -1018,13 +1081,13 @@ bool GPUDevice::Present()
 
 bool GPUDevice::Read_Pixels(std::vector<unsigned char> & pixels)
 {
-    if (m_data->color_target == nullptr)
-    {
-        return false;
-    }
+    return m_data->picture.color != nullptr && Read_Pixels(*m_data->picture.color, pixels);
+}
 
+bool GPUDevice::Read_Pixels(const GPUTexture & texture, std::vector<unsigned char> & pixels)
+{
     SDL_GPUDevice * device = m_data->device.get();
-    const Uint32 size = m_data->width * m_data->height * 4;
+    const Uint32 size = texture.Get_Width() * texture.Get_Height() * 4;
     SDL_GPUTransferBufferCreateInfo info = {};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
     info.size = size;
@@ -1037,9 +1100,9 @@ bool GPUDevice::Read_Pixels(std::vector<unsigned char> & pixels)
     }
 
     SDL_GPUTextureRegion source = {};
-    source.texture = m_data->color_target->Get();
-    source.w = m_data->width;
-    source.h = m_data->height;
+    source.texture = texture.Get();
+    source.w = texture.Get_Width();
+    source.h = texture.Get_Height();
     source.d = 1;
     SDL_GPUTextureTransferInfo destination = {};
     destination.transfer_buffer = transfer;

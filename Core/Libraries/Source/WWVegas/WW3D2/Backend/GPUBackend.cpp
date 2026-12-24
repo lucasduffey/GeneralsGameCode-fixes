@@ -22,7 +22,7 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: drawing to a texture, cube, volume and bump textures, border colors, gamma, and anti-aliasing.
+// Not supported yet: cube, volume and bump textures, border colors, gamma, and anti-aliasing.
 // The first use of each is written to the debug log.
 
 #include "GPUBackend.h"
@@ -88,9 +88,7 @@ int Texture_Bitdepth = 32;
 int Swap_Interval = 0;
 int Multisample_Count = 1;
 Resolution Device_Resolution;
-bool Render_To_Texture = false;
-int Render_Target_Width = 0;
-int Render_Target_Height = 0;
+TextureClass * Render_Target = nullptr; // Holds a reference. Null is the picture for the window.
 Matrix4x4 Projection(true);
 
 struct DrawState : RenderStateStruct
@@ -250,6 +248,33 @@ std::shared_ptr<GPUTexture> Get_GPU_Texture(IDirect3DBaseTexture8 * texture)
     return texture->gpu_texture;
 }
 
+// Call before every change of the picture. When the target is a texture, the engine reads the result from the graphics
+// card if it locks the texture.
+void Mark_Target_Changed()
+{
+    if (Render_Target == nullptr)
+    {
+        return;
+    }
+    const IDirect3DBaseTexture8 & texture = *Render_Target->Peek_D3D_Base_Texture();
+    if (texture.images[0]->read_back == nullptr)
+    {
+        texture.images[0]->read_back = [gpu_texture = texture.gpu_texture](std::vector<unsigned char> & pixels)
+        {
+            if (Device != nullptr && Device->End_Frame())
+            {
+                Device->Read_Pixels(*gpu_texture, pixels);
+            }
+        };
+    }
+}
+
+// Such a target always reads as opaque.
+bool Has_Target_Alpha()
+{
+    return Render_Target == nullptr || Render_Target->Get_Texture_Format() != WW3D_FORMAT_X8R8G8B8;
+}
+
 VertexLayout Get_Vertex_Layout(const FVFInfoClass & info)
 {
     const unsigned format = info.Get_FVF();
@@ -292,14 +317,12 @@ void Limit_Color_Source(std::int32_t & source, const VertexLayout & layout)
 void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * vertices, unsigned vertex_count,
     const unsigned short * indices, unsigned index_count, int index_offset)
 {
-    if (Render_To_Texture)
-    {
-        Report_Missing("Drawing to a texture");
-        return;
-    }
-
     GPUDraw draw = {};
     draw.pipeline = GPUBackend::Pipeline;
+    if (!Has_Target_Alpha())
+    {
+        draw.pipeline.color_write_mask &= ~unsigned(RenderColorWrite_Alpha);
+    }
     draw.pipeline.layout = layout;
     draw.pipeline.is_strip = is_strip;
     if (draw.pipeline.blend_enable == 0)
@@ -349,6 +372,7 @@ void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * ve
     draw.index_count = index_count;
     draw.index_offset = index_offset;
     draw.stencil_reference = Stencil_Reference;
+    Mark_Target_Changed();
     Device->Draw(draw);
 }
 
@@ -507,6 +531,7 @@ void Renderer::Shutdown()
     {
         Bind_Texture(stage, nullptr);
     }
+    REF_PTR_RELEASE(Render_Target);
     Device.reset();
     Window = nullptr;
     Initialized = false;
@@ -602,6 +627,7 @@ bool Renderer::Set_Render_Device(int /*device*/, int width, int height, int bits
 
 bool Renderer::Set_Device_Resolution(int width, int height, int bits, int windowed, bool /*resize_window*/)
 {
+    Set_Default_Render_Target();
     if (width != -1)
     {
         Device_Resolution.width = width;
@@ -667,10 +693,10 @@ void Renderer::Get_Device_Resolution(int & width, int & height, int & bits, bool
 void Renderer::Get_Render_Target_Resolution(int & width, int & height, int & bits, bool & windowed)
 {
     Get_Device_Resolution(width, height, bits, windowed);
-    if (Render_To_Texture)
+    if (Render_Target != nullptr)
     {
-        width = Render_Target_Width;
-        height = Render_Target_Height;
+        width = Render_Target->Get_Width();
+        height = Render_Target->Get_Height();
     }
 }
 
@@ -857,15 +883,16 @@ void Renderer::Flip_To_Primary() {}
 
 void Renderer::Clear(bool clear_color, bool clear_z_stencil, const Vector3 & color, float dest_alpha, float z, unsigned int stencil)
 {
-    if (Device != nullptr && !Render_To_Texture)
+    if (Device != nullptr)
     {
-        Device->Clear(clear_color, clear_z_stencil, {color.X, color.Y, color.Z, dest_alpha}, z, stencil);
+        Mark_Target_Changed();
+        Device->Clear(clear_color, clear_z_stencil, {color.X, color.Y, color.Z, Has_Target_Alpha() ? dest_alpha : 1.0f}, z, stencil);
     }
 }
 
 void Renderer::Set_Viewport(const RenderViewport & viewport)
 {
-    if (Device != nullptr && !Render_To_Texture)
+    if (Device != nullptr)
     {
         Device->Set_Viewport(viewport);
     }
@@ -882,26 +909,55 @@ void Renderer::Invalidate_Cached_Render_States()
     Changes = 0;
 }
 
-void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * /*ztexture*/)
+TextureClass * Renderer::Create_Render_Target(int width, int height, WW3DFormat format)
+{
+    if (format == WW3D_FORMAT_UNKNOWN)
+    {
+        format = Get_Back_Buffer_Format();
+    }
+    if (!ImageConversion::Is_Supported_Render_Target(format))
+    {
+        return nullptr;
+    }
+    return NEW_REF(TextureClass, (width, height, format, MIP_LEVELS_1, TextureClass::POOL_DEFAULT, true));
+}
+
+void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     WWASSERT(texture != nullptr);
-    Render_Target_Width = texture->Get_Width();
-    Render_Target_Height = texture->Get_Height();
-    Render_To_Texture = true;
+    if (ztexture != nullptr)
+    {
+        Report_Missing("A depth texture for a render target");
+    }
+    if (Device != nullptr)
+    {
+        IDirect3DBaseTexture8 * target = texture->Peek_D3D_Base_Texture();
+        WWASSERT(target->is_render_target);
+        const std::shared_ptr<GPUTexture> gpu_texture = Get_GPU_Texture(target);
+        if (gpu_texture == nullptr || !Device->Set_Target(gpu_texture))
+        {
+            WWDEBUG_SAY(("Renderer: Cannot draw to the texture %s", texture->Get_Texture_Name().str()));
+            return;
+        }
+    }
+    REF_PTR_SET(Render_Target, texture);
 }
 
 void Renderer::Set_Default_Render_Target()
 {
-    if (Render_To_Texture)
+    if (Render_Target != nullptr)
     {
-        Render_To_Texture = false;
-        Set_Viewport({0, 0, unsigned(Device_Resolution.width), unsigned(Device_Resolution.height), 0.0f, 1.0f});
+        REF_PTR_RELEASE(Render_Target);
+        if (Device != nullptr)
+        {
+            Device->Set_Target(nullptr);
+        }
     }
 }
 
 bool Renderer::Is_Render_To_Texture()
 {
-    return Render_To_Texture;
+    return Render_Target != nullptr;
 }
 
 void Renderer::Set_Shader(const ShaderClass & shader)

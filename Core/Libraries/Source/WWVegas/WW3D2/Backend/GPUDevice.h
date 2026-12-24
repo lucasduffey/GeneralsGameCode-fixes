@@ -78,14 +78,21 @@ public:
     const char * Get_Driver_Name() const;
     bool Supports_Format(GPUTextureFormat format) const;
 
-    // The size of the picture. The window shows it scaled to its own size. This drops the current picture.
+    // The size of the picture. The window shows it scaled to its own size. This drops the current picture and makes
+    // the new one the target.
     bool Set_Size(unsigned width, unsigned height);
     // Waits for the screen before it shows a picture, which avoids tearing.
     void Set_Vertical_Sync(bool enable);
 
     // The images are the mip levels, the largest first. Returns null when the texture cannot be created.
     std::shared_ptr<GPUTexture> Create_Texture(GPUTextureFormat format, const std::vector<GPUImage> & levels);
+    // As above, for a texture with one level that the device can also draw to.
+    std::shared_ptr<GPUTexture> Create_Target_Texture(const GPUImage & image);
 
+    // Everything that follows is drawn to this texture, which Create_Target_Texture made. Null is the picture.
+    // The viewport becomes the whole target. A texture has its own depth and stencil buffer, which starts cleared.
+    // While a texture is the target, draw calls that also read it read opaque black.
+    bool Set_Target(const std::shared_ptr<GPUTexture> & texture);
     void Set_Viewport(const RenderViewport & viewport);
     // Clears the viewport. The color is RGBA. The stencil buffer is cleared together with the depth.
     void Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil);
@@ -97,6 +104,8 @@ public:
     bool Present();
     // Reads the picture back, as BGRA with 4 bytes per pixel and without gaps. This waits for the graphics card.
     bool Read_Pixels(std::vector<unsigned char> & pixels);
+    // As above, for a texture that Create_Target_Texture made.
+    bool Read_Pixels(const GPUTexture & texture, std::vector<unsigned char> & pixels);
 
 private:
     struct Data;

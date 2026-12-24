@@ -119,6 +119,11 @@ bool ImageConversion::Is_Supported(const GPUDevice & device, WW3DFormat format)
     return format != WW3D_FORMAT_UNKNOWN && Decode_Pixel(format, source, pixel);
 }
 
+bool ImageConversion::Is_Supported_Render_Target(WW3DFormat format)
+{
+    return format == WW3D_FORMAT_A8R8G8B8 || format == WW3D_FORMAT_X8R8G8B8;
+}
+
 std::shared_ptr<GPUTexture> ImageConversion::Create_GPU_Texture(GPUDevice & device, IDirect3DBaseTexture8 & texture)
 {
     const WW3DFormat format = texture.images[0]->format;
@@ -148,6 +153,10 @@ std::shared_ptr<GPUTexture> ImageConversion::Create_GPU_Texture(GPUDevice & devi
             source += image.Block_Size();
         }
         levels.push_back({pixels.data(), pixels.size() * sizeof(std::uint32_t), image.width, image.height});
+    }
+    if (texture.is_render_target && Is_Supported_Render_Target(format) && levels.size() == 1)
+    {
+        return device.Create_Target_Texture(levels[0]);
     }
     return device.Create_Texture(gpu_format, levels);
 }

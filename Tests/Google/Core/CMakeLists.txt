@@ -49,6 +49,7 @@ if(NOT WIN32)
         Libraries/WWVegas/WW3D2/GPUDeviceTest.cpp
         Libraries/WWVegas/WW3D2/GlyphRasterizerTest.cpp
         Libraries/WWVegas/WW3D2/RendererTest.cpp
+        Libraries/WWVegas/WW3D2/RenderTargetTest.cpp
         Libraries/WWVegas/WW3D2/RendererTestFixture.h
     )
 endif()
