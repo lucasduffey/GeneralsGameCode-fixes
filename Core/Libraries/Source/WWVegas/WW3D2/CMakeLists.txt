@@ -249,9 +249,18 @@ if(WIN32)
     )
 else()
     list(APPEND WW3D2_SRC
-        Backend/NullBackend.cpp
-        Backend/NullResources.cpp
-        glyphrasterizerunix.cpp
+        Backend/FixedFunctionState.h
+        Backend/GPUBackend.cpp
+        Backend/GPUBackend.h
+        Backend/GPUDevice.cpp
+        Backend/GPUDevice.h
+        Backend/GPUShader.cpp
+        Backend/ImageConversion.cpp
+        Backend/ImageConversion.h
+        Backend/MemoryResources.cpp
+        Backend/MemoryResources.h
+        Backend/Shaders/FixedFunctionShaders.h
+        glyphrasterizerfreetype.cpp
     )
 endif()
 
@@ -267,3 +276,19 @@ target_link_libraries(corei_ww3d2 INTERFACE
     core_wwlib
     core_wwmath
 )
+
+if(NOT WIN32)
+    # A library of its own, because the headers of macOS and the precompiled header of the engine both define Byte.
+    add_library(core_fontfinder STATIC fontfinder.h)
+    if(APPLE)
+        target_sources(core_fontfinder PRIVATE fontfindercoretext.cpp)
+        target_link_libraries(core_fontfinder PRIVATE "-framework CoreText" "-framework CoreFoundation")
+    else()
+        find_package(Fontconfig REQUIRED)
+        target_sources(core_fontfinder PRIVATE fontfinderfontconfig.cpp)
+        target_link_libraries(core_fontfinder PRIVATE Fontconfig::Fontconfig)
+    endif()
+
+    find_package(Freetype REQUIRED)
+    target_link_libraries(corei_ww3d2 INTERFACE core_fontfinder Freetype::Freetype SDL3::SDL3)
+endif()

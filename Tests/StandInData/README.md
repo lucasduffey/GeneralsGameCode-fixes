@@ -13,3 +13,6 @@ There are no units, maps, pictures or sounds, so this data cannot start a match.
 Tests/StandInData/boot-test.sh build/native/GeneralsMD/generalszh
 Tests/StandInData/boot-test.sh --window build/native/GeneralsMD/generalszh
 ```
+
+With `--window`, the variable `SCREENSHOT` can name a PNG file for a picture of the screen. `check-menu.py` checks
+that such a picture, converted to BMP, shows the main menu.

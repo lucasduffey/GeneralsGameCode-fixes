@@ -1,0 +1,121 @@
+// Stand-in data written for this project. Nothing here comes from the original game.
+
+GUI:ButtonSinglePlayer
+"Single player"
+END
+
+GUI:ButtonMultiplayer
+"Multiplayer"
+END
+
+GUI:ButtonLoadReplay
+"Load and replay"
+END
+
+GUI:ButtonOptions
+"Options"
+END
+
+GUI:ButtonCredits
+"Credits"
+END
+
+GUI:ButtonExit
+"Exit"
+END
+
+GUI:ButtonUSA
+"USA"
+END
+
+GUI:ButtonGLA
+"GLA"
+END
+
+GUI:ButtonChina
+"China"
+END
+
+GUI:ButtonChallenge
+"Challenge"
+END
+
+GUI:ButtonSkirmish
+"Skirmish"
+END
+
+GUI:ButtonSingleBack
+"Back"
+END
+
+GUI:ButtonUSARecentSave
+"USA: last save"
+END
+
+GUI:ButtonUSALoadGame
+"USA: load game"
+END
+
+GUI:ButtonGLARecentSave
+"GLA: last save"
+END
+
+GUI:ButtonGLALoadGame
+"GLA: load game"
+END
+
+GUI:ButtonChinaRecentSave
+"China: last save"
+END
+
+GUI:ButtonChinaLoadGame
+"China: load game"
+END
+
+GUI:ButtonOnline
+"Online"
+END
+
+GUI:ButtonNetwork
+"Network"
+END
+
+GUI:ButtonMultiBack
+"Back"
+END
+
+GUI:ButtonLoadGame
+"Load game"
+END
+
+GUI:ButtonReplay
+"Replays"
+END
+
+GUI:ButtonLoadReplayBack
+"Back"
+END
+
+GUI:ButtonEasy
+"Easy"
+END
+
+GUI:ButtonMedium
+"Medium"
+END
+
+GUI:ButtonHard
+"Hard"
+END
+
+GUI:ButtonDiffBack
+"Back"
+END
+
+ERROR:D3DFailurePrompt
+"Graphics error"
+END
+
+ERROR:D3DFailureMessage
+"The game could not start the graphics card."
+END

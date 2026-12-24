@@ -1,5 +1,6 @@
-# SDL3 opens the window and reads the keyboard and the mouse on the platforms without Win32.
-# The game uses it only behind Core/GameEngine/Include/GameClient/AppWindow.h.
+# SDL3 opens the window, reads the keyboard and the mouse and draws on the platforms without Win32.
+# The game uses it only behind two interfaces: Core/GameEngine/Include/GameClient/AppWindow.h and
+# Core/Libraries/Source/WWVegas/WW3D2/Backend/GPUDevice.h.
 
 # Build only the parts that the game uses. The names are options of the SDL build.
 set(SDL_SHARED OFF)
@@ -9,7 +10,7 @@ set(SDL_INSTALL OFF)
 set(SDL_AUDIO OFF)
 set(SDL_CAMERA OFF)
 set(SDL_DIALOG OFF)
-set(SDL_GPU OFF)
+set(SDL_GPU ON)
 set(SDL_HAPTIC OFF)
 set(SDL_HIDAPI OFF)
 set(SDL_JOYSTICK OFF)
