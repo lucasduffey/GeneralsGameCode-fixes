@@ -265,6 +265,7 @@ else()
         Backend/MemoryResources.h
         Backend/Shaders/FixedFunctionShaders.h
         glyphrasterizerfreetype.cpp
+        VertexSway.h
     )
 endif()
 

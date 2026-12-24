@@ -32,6 +32,7 @@ namespace FixedFunction
 const unsigned STAGE_COUNT = 4;
 const unsigned TEXCOORD_COUNT = 2;
 const unsigned LIGHT_COUNT = 4;
+const unsigned SWAY_COUNT = 11; // The first one is for vertices that do not move.
 
 enum StageOperation : std::int32_t
 {
@@ -121,7 +122,9 @@ struct VertexState
     std::int32_t fog_enable;
     float fog_start;
     float fog_end;
-    float unused[3];
+    std::int32_t sway_enable; // See VertexSway.h.
+    float unused[2];
+    float sway[SWAY_COUNT][4];
 };
 
 struct PixelState
@@ -137,7 +140,7 @@ struct PixelState
 
 static_assert(sizeof(Light) == 7 * 16, "The shader has another layout");
 static_assert(sizeof(Material) == 5 * 16, "The shader has another layout");
-static_assert(sizeof(VertexState) == 2 * 64 + 48 + STAGE_COUNT * (64 + 16) + 16 + LIGHT_COUNT * sizeof(Light) + sizeof(Material) + 3 * 16, "The shader has another layout");
+static_assert(sizeof(VertexState) == 2 * 64 + 48 + STAGE_COUNT * (64 + 16) + 16 + LIGHT_COUNT * sizeof(Light) + sizeof(Material) + 3 * 16 + SWAY_COUNT * 16, "The shader has another layout");
 static_assert(sizeof(PixelState) == STAGE_COUNT * 32 + 48, "The shader has another layout");
 
 const std::uint32_t NO_VERTEX_ATTRIBUTE = ~0u;

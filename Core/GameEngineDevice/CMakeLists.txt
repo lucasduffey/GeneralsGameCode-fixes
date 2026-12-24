@@ -69,6 +69,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DTerrainTracks.h
     Include/W3DDevice/GameClient/W3DTerrainVisual.h
     Include/W3DDevice/GameClient/W3DTreeBuffer.h
+    Include/W3DDevice/GameClient/W3DTreeShader.h
     Include/W3DDevice/GameClient/W3DVideoBuffer.h
     Include/W3DDevice/GameClient/W3DView.h
     Include/W3DDevice/GameClient/W3DScreenshot.h
@@ -189,7 +190,7 @@ if(WIN32)
         Source/W3DDevice/GameClient/W3DShaderManager.cpp
         Source/W3DDevice/GameClient/W3DSmudge.cpp
         Source/W3DDevice/GameClient/W3DSnow.cpp
-        Source/W3DDevice/GameClient/W3DTreeBufferDX8.cpp
+        Source/W3DDevice/GameClient/W3DTreeShaderDX8.cpp
         Source/W3DDevice/GameClient/Water/W3DWater.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputWin32.cpp
         Source/Win32Device/Common/Win32GameEngine.cpp
@@ -207,6 +208,7 @@ else()
         Source/StdDevice/Common/StdGameEngine.cpp
         Source/StdDevice/GameClient/StdKeyboard.cpp
         Source/StdDevice/GameClient/StdMouse.cpp
+        Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
         # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/Shadow/W3DProjectedShadowNull.cpp
         Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadowNull.cpp
@@ -215,7 +217,6 @@ else()
         Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
         Source/W3DDevice/GameClient/W3DSmudgeNull.cpp
         Source/W3DDevice/GameClient/W3DSnowNull.cpp
-        Source/W3DDevice/GameClient/W3DTreeBufferNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )

@@ -16,31 +16,25 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// The part of W3DTreeBuffer that needs Direct3D, for builds without it. The trees sway, topple and sink,
-// but are not drawn.
+// Lets trees and bushes sway in the wind on the graphics card, so that their vertices stay the same.
+//
+// Only the backend without Direct3D has this. With Direct3D the engine loads shaders\Trees.vso, which does the same.
 
-#include "W3DDevice/GameClient/W3DTreeBuffer.h"
+#pragma once
 
-int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
+class Vector3;
+
+namespace VertexSway
 {
-	Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
-	Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 
-	return Get_Height();
-}
+const unsigned MAX_COUNT = 10;
 
-void W3DTreeBuffer::W3DTreeTextureClass::setLOD(Int LOD) const
-{
-}
+// Until Clear, vertices hold three other values in place of a normal, and are not lit:
+//   x: which offset to use, from 1 to count. With 0 the vertex does not move.
+//   y: a factor for the diffuse color.
+//   z: the height of the ground below the plant.
+// A vertex moves by its offset times its height above the ground.
+void Set(const Vector3 * offsets, unsigned count);
+void Clear();
 
-void W3DTreeBuffer::freeTreeShaders()
-{
-}
-
-void W3DTreeBuffer::loadTreeShaders()
-{
-}
-
-void W3DTreeBuffer::drawTreeBuffers(const Vector3 *swayFactor)
-{
-}
+} // namespace VertexSway

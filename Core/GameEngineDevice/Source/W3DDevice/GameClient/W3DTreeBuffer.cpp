@@ -86,6 +86,7 @@ enum
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/Renderer.h"
+#include "WW3D2/RenderResources.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/matinfo.h"
 #include "WW3D2/mesh.h"
@@ -336,6 +337,82 @@ public:
 		return(m_file?m_file->read(pData, numBytes):0);
 	};
 };
+
+//=============================================================================
+// W3DTreeBuffer::W3DTreeTextureClass::update
+//=============================================================================
+/** Sets the tile bitmap data into the texture.  The tiles are placed with 4
+	pixel borders around them, so that when the tiles are scaled and bilinearly
+	interpolated, you don't get seams between the tiles.  */
+//=============================================================================
+int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
+{
+
+	//Set to clamp.
+	Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
+	Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
+
+	RenderImageDescription surface_desc;
+	RenderLockedImage locked_rect;
+	RenderResources::Get_Texture_Description(Peek_D3D_Base_Texture(), 0, surface_desc);
+	RenderResources::Lock_Texture(Peek_D3D_Base_Texture(), 0, locked_rect);
+
+	Int tilePixelExtent = TILE_PIXEL_EXTENT;
+//	Int numRows = surface_desc.height/(tilePixelExtent+TILE_OFFSET);
+#ifdef RTS_DEBUG
+	//DASSERT_MSG(tilesPerRow*numRows >= htMap->m_numBitmapTiles,Debug::Format ("Too many tiles."));
+	//DEBUG_ASSERTCRASH((Int)surface_desc.width >= tilePixelExtent*tilesPerRow, ("Bitmap too small."));
+#endif
+	if (locked_rect.bits != nullptr && surface_desc.format == WW3D_FORMAT_A8R8G8B8) {
+		Int tileNdx;
+		Int pixelBytes = 4;
+		for (tileNdx=0; tileNdx < buffer->getNumTiles(); tileNdx++) {
+			TileData *pTile = buffer->getSourceTile(tileNdx);
+			if (!pTile) continue;
+			ICoord2D position = pTile->m_tileLocationInTexture;
+			if (position.x<0) {
+				continue;
+			}
+			Int i,j;
+			for (j=0; j<tilePixelExtent; j++) {
+				UnsignedByte *pBGR = pTile->getRGBDataForWidth(tilePixelExtent);
+				pBGR += (tilePixelExtent-(1+j))*TILE_BYTES_PER_PIXEL*tilePixelExtent; // invert to match.
+				Int row = position.y+j;
+				UnsignedByte *pBGRA = ((UnsignedByte*)locked_rect.bits) +
+							(row)*surface_desc.width*pixelBytes;
+
+				Int column = position.x;
+				pBGRA += column*pixelBytes;
+				for (i=0; i<tilePixelExtent; i++) {
+					// 15 bit color *((Short*)pBGRA) = 0x8000 + ((pBGR[2]>>3)<<10) + ((pBGR[1]>>3)<<5) + (pBGR[0]>>3);
+					*((Int *)pBGRA) = (pBGR[3]<<24) + (pBGR[2]<<16) + (pBGR[1]<<8) + (pBGR[0]);
+					pBGRA +=pixelBytes;
+					pBGR +=TILE_BYTES_PER_PIXEL;
+				}
+			}
+		}
+
+	}
+	RenderResources::Unlock_Texture(Peek_D3D_Base_Texture(), 0);
+	RenderResources::Generate_Texture_Levels(Peek_D3D_Base_Texture());
+	if (WW3D::Get_Texture_Reduction()) {
+		RenderResources::Set_Texture_First_Level(Peek_D3D_Base_Texture(), WW3D::Get_Texture_Reduction());
+	}
+	return(surface_desc.height);
+}
+
+
+//=============================================================================
+// W3DTreeBuffer::W3DTreeTextureClass::setLOD
+//=============================================================================
+/** Sets the lod of the texture to be loaded into the video card.  */
+//=============================================================================
+void W3DTreeBuffer::W3DTreeTextureClass::setLOD(Int LOD) const
+{
+	if (Peek_D3D_Base_Texture()) {
+		RenderResources::Set_Texture_First_Level(Peek_D3D_Base_Texture(), LOD);
+	}
+}
 
 //=============================================================================
 // W3DTreeBuffer::updateTexture
@@ -940,8 +1017,6 @@ W3DTreeBuffer::W3DTreeBuffer()
 		m_curNumTreeIndices[i]=0;
 	}
 	m_treeTexture = nullptr;
-	m_dwTreeVertexShader = 0;
-	m_dwTreePixelShader = 0;
 	clearAllTrees();
 	allocateTreeBuffers();
 	m_initialized = true;
@@ -965,7 +1040,7 @@ void W3DTreeBuffer::freeTreeBuffers()
 		REF_PTR_RELEASE(m_indexTree[i]);
 	}
 
-	freeTreeShaders();
+	m_treeShader.release();
 }
 
 //=============================================================================
@@ -1069,7 +1144,7 @@ void W3DTreeBuffer::allocateTreeBuffers()
 	// TheSuperHackers @bugfix arcticdolphin 09/10/2026 Refill the new buffers after a device reset.
 	m_anythingChanged = true;
 
-	loadTreeShaders();
+	m_treeShader.load();
 }
 
 //=============================================================================
@@ -1340,6 +1415,39 @@ void W3DTreeBuffer::pushAsideTree(DrawableID id, const Coord3D *pusherPos,
 }
 
 DECLARE_PERF_TIMER(Tree_Render)
+
+//=============================================================================
+// W3DTreeBuffer::drawTreeBuffers
+//=============================================================================
+/** Draws the index and vertex buffers with the given sway amounts, one for each of MAX_SWAY_TYPES.
+	Expects that shader and textures are set. */
+//=============================================================================
+void W3DTreeBuffer::drawTreeBuffers(const Vector3 *swayFactor)
+{
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
+	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
+	// Draw all the trees.
+	Renderer::Apply_Render_State_Changes();
+	W3DShaderManager::setShroudTex(1);
+	Renderer::Apply_Render_State_Changes();
+
+	m_treeShader.begin(swayFactor, MAX_SWAY_TYPES);
+
+	Int bNdx;
+	for (bNdx=0;bNdx<MAX_BUFFERS; bNdx++) {
+		if (m_curNumTreeIndices[bNdx]==0) {
+			break;
+		}
+		Renderer::Set_Index_Buffer(m_indexTree[bNdx],0);
+		Renderer::Set_Vertex_Buffer(m_vertexTree[bNdx]);
+		// Render the waving grass
+		Renderer::Apply_Render_State_Changes();
+		m_treeShader.apply();
+		Renderer::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
+	}
+
+	m_treeShader.end();
+}
 
 //=============================================================================
 // W3DTreeBuffer::drawTrees
