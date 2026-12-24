@@ -25,8 +25,10 @@
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/light.h"
 #include "WW3D2/lightenvironment.h"
+#include "WW3D2/matrixmapper.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/surfaceclass.h"
+#include "WW3D2/texture.h"
 #include "WW3D2/vertmaterial.h"
 
 #include <SDL3/SDL.h>
@@ -91,6 +93,7 @@ protected:
 
     void TearDown() override
     {
+        REF_PTR_RELEASE(m_texture);
         REF_PTR_RELEASE(m_material);
         REF_PTR_RELEASE(m_vertices);
         REF_PTR_RELEASE(m_indices);
@@ -105,7 +108,7 @@ protected:
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 
-    std::uint32_t Draw()
+    std::uint32_t Draw(const Matrix4x4 & view = Matrix4x4(true))
     {
         Renderer::Begin_Scene();
         Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
@@ -113,10 +116,10 @@ protected:
         projection.Init_Perspective(1.0f, 1.0f, 1.0f, 100.0f);
         Renderer::Set_Transform(RenderTransform_Projection, projection);
         Renderer::Set_Transform(RenderTransform_World, Matrix4x4(true));
-        Renderer::Set_Transform(RenderTransform_View, Matrix4x4(true));
+        Renderer::Set_Transform(RenderTransform_View, view);
         Renderer::Set_Shader(m_shader);
         Renderer::Set_Material(m_material);
-        Renderer::Set_Texture(0, nullptr);
+        Renderer::Set_Texture(0, m_texture);
         Renderer::Set_Vertex_Buffer(m_vertices);
         Renderer::Set_Index_Buffer(m_indices, 0);
         Renderer::Draw_Triangles(0, 2, 0, 4);
@@ -151,6 +154,7 @@ protected:
     DX8VertexBufferClass * m_vertices = nullptr;
     DX8IndexBufferClass * m_indices = nullptr;
     VertexMaterialClass * m_material = nullptr;
+    TextureClass * m_texture = nullptr;
     ShaderClass m_shader;
 };
 
@@ -276,4 +280,56 @@ TEST_F(RendererTest, ShowsUnitsBehindBuildings)
     Renderer::Set_Alpha_Blend_Enable(false);
     Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_Zero);
     Renderer::End_Scene(false);
+}
+
+// The fog of war and the shadows of clouds lie on the ground like this: the inverse of the view turns the position in
+// view space into the one in the world, so the picture stays in its place when the camera moves.
+TEST_F(RendererTest, ProjectsTextureOnGround)
+{
+    m_texture = NEW_REF(TextureClass, (256, 256, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    m_texture->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    m_texture->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    SurfaceClass * surface = m_texture->Get_Surface_Level();
+    int pitch = 0;
+    unsigned char * bytes = static_cast<unsigned char *>(surface->Lock(&pitch));
+    for (std::uint32_t y = 0; y < 256; ++y)
+    {
+        for (std::uint32_t x = 0; x < 256; ++x)
+        {
+            const std::uint32_t color = 0xff000000 | x << 16 | y << 8;
+            std::memcpy(bytes + y * pitch + x * 4, &color, sizeof(color));
+        }
+    }
+    surface->Unlock();
+    REF_PTR_RELEASE(surface);
+    m_shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
+    m_material->Set_Lighting(false);
+
+    const Vector2 camera_positions[] = {Vector2(0, 0), Vector2(5, 0), Vector2(-4, 6)};
+    for (const Vector2 & position : camera_positions)
+    {
+        Matrix4x4 view(true);
+        view[0][3] = -position.X;
+        view[1][3] = -position.Y;
+        // The texture covers -16 to 16. The mapper turns it upside down.
+        Matrix4x4 to_texture(true);
+        to_texture[0][0] = to_texture[1][1] = 1.0f / 16.0f;
+        Matrix4x4 to_world(true);
+        to_world[0][3] = position.X;
+        to_world[1][3] = position.Y;
+        Matrix4x4 transform;
+        Matrix4x4::Multiply(to_texture, to_world, &transform);
+
+        // The mapper of a material sets the coordinates when the material is applied.
+        MatrixMapperClass * mapper = NEW_REF(MatrixMapperClass, (0));
+        mapper->Set_Type(MatrixMapperClass::ORTHO_PROJECTION);
+        mapper->Set_Texture_Transform(transform, 256.0f);
+        m_material->Set_Mapper(mapper, 0);
+        REF_PTR_RELEASE(mapper);
+
+        // The pixel right below the middle is up to one unit away.
+        const std::uint32_t color = Draw(view);
+        EXPECT_NEAR(int(color >> 16 & 255), 128 + position.X * 8, 9) << position.X << ", " << position.Y;
+        EXPECT_NEAR(int(color >> 8 & 255), 128 - position.Y * 8, 9) << position.X << ", " << position.Y;
+    }
 }

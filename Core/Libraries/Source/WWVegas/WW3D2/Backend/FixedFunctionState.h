@@ -71,10 +71,10 @@ struct Stage
 
 struct TextureCoordinate
 {
-    std::int32_t transform_count = 0; // 0 uses the coordinates of the vertex.
+    std::int32_t transform_count = 0; // 0 uses the coordinates as they are.
     std::int32_t set = 0;
     std::int32_t projected = 0;
-    std::int32_t unused = 0;
+    std::int32_t source = RenderTexcoordSource_MeshUV; // All others are calculated in view space.
 };
 
 // All positions and directions are in view space, where the camera is at 0.
