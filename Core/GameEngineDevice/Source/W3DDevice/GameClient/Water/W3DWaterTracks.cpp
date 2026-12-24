@@ -57,6 +57,7 @@
 #include "Common/UnicodeString.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
+#include "Common/SystemFiles.h"
 #include "WW3D2/texture.h"
 #include "WWMath/colmath.h"
 #include "WW3D2/coltest.h"
@@ -980,7 +981,7 @@ void WaterTracksRenderSystem::saveTracks()
 	WaterTracksObj *umod;
 	Int trackCount=0;
 
-	FILE *fp=fopen(fileName.str(), "wb");
+	FILE *fp=SystemFiles::open(fileName.str(), "wb");
 
 	if (fp)
 	{

@@ -49,6 +49,11 @@ static Bool checkError(const std::error_code& error, UnicodeString* errorText)
 	return FALSE;
 }
 
+FILE* open(const Char* path, const Char* mode)
+{
+	return fopen(toNative(path).c_str(), mode);
+}
+
 Bool exists(const Char* path)
 {
 	std::error_code error;
@@ -129,12 +134,20 @@ Bool setCurrentDirectory(const Char* path)
 	return chdir(toNative(path).c_str()) == 0;
 }
 
+// Unlike the documents folder on Windows, this folder does not exist for a new user until a program creates it.
+static AsciiString createUserDataParent(const AsciiString& path)
+{
+	std::error_code error;
+	fs::create_directories(path.str(), error);
+	return path;
+}
+
 AsciiString getUserDataParentDirectory()
 {
 #ifndef __APPLE__
 	const char* dataHome = getenv("XDG_DATA_HOME");
 	if (dataHome != nullptr && dataHome[0] == '/')
-		return dataHome;
+		return createUserDataParent(dataHome);
 #endif
 	const char* home = getenv("HOME");
 	if (home == nullptr || *home == '\0')
@@ -146,7 +159,7 @@ AsciiString getUserDataParentDirectory()
 #else
 	path.concat("/.local/share");
 #endif
-	return path;
+	return createUserDataParent(path);
 }
 
 AsciiString getDesktopDirectory()

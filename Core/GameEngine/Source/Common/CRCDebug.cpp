@@ -94,7 +94,7 @@ void outputCRCDebugLines()
 	IPEnumeration ips;
 	AsciiString fname;
 	fname.format("crcDebug%s.txt", ips.getMachineName().str());
-	FILE *fp = fopen(fname.str(), "wt");
+	FILE *fp = SystemFiles::open(fname.str(), "wt");
 	int start = 0;
 	int end = nextDebugString;
 	if (numDebugStrings >= MaxStrings)
@@ -146,7 +146,7 @@ static void outputCRCDebugLinesPerFrame()
 		return;
 	AsciiString fname;
 	fname.format("%s/DebugFrame_%06d.txt", g_saveDebugCRCPerFrameDir.str(), lastCRCDebugFrame);
-	FILE *fp = fopen(fname.str(), "wt");
+	FILE *fp = SystemFiles::open(fname.str(), "wt");
 	int start = 0;
 	int end = nextDebugString;
 	if (numDebugStrings >= MaxStrings)

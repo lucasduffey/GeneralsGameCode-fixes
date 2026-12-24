@@ -22,11 +22,16 @@
 #include "Common/UnicodeString.h"
 #include "Common/STLTypedefs.h"
 
+#include <stdio.h>
+
 // Direct access to files and folders on the disk of the user. It works before the file systems of the game exist
 // and never looks into archives. Use TheFileSystem to read game data.
 // Paths can use either path separator on every platform.
 namespace SystemFiles
 {
+
+/// Same as fopen.
+FILE* open(const Char* path, const Char* mode);
 
 Bool exists(const Char* path);
 Bool isDirectory(const Char* path);

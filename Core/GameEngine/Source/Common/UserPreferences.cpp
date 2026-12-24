@@ -48,6 +48,7 @@
 #include "Common/IgnorePreferences.h"
 #include "Common/QuotedPrintable.h"
 #include "Common/MultiplayerSettings.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/MapUtil.h"
 #include "GameClient/ChallengeGenerals.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
@@ -124,7 +125,7 @@ Bool UserPreferences::load(AsciiString fname)
 	m_filename = TheGlobalData->getPath_UserData();
 	m_filename.concat(fname);
 
-	FILE *fp = fopen(m_filename.str(), "r");
+	FILE *fp = SystemFiles::open(m_filename.str(), "r");
 	if (fp)
 	{
 		char buf[LINE_LEN];
@@ -156,7 +157,7 @@ Bool UserPreferences::write()
 	if (m_filename.isEmpty())
 		return false;
 
-	FILE *fp = fopen(m_filename.str(), "w");
+	FILE *fp = SystemFiles::open(m_filename.str(), "w");
 	if (fp)
 	{
 		PreferenceMap::const_iterator it = begin();

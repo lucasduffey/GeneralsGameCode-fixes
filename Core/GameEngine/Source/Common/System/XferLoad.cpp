@@ -33,6 +33,7 @@
 #include "Common/GameState.h"
 #include "Common/Snapshot.h"
 #include "Common/XferLoad.h"
+#include "Common/SystemFiles.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -80,7 +81,7 @@ void XferLoad::open( AsciiString identifier )
 	Xfer::open( identifier );
 
 	// open the file
-	m_fileFP = fopen( identifier.str(), "rb" );
+	m_fileFP = SystemFiles::open( identifier.str(), "rb" );
 	if( m_fileFP == nullptr )
 	{
 

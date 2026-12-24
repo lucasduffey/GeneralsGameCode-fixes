@@ -76,8 +76,17 @@ jobs:
           fi
           test "$status" -eq 1
 
+      - name: Boot Zero Hour on Stand-In Data
+        timeout-minutes: 3
+        run: Tests/StandInData/boot-test.sh "$BUILD_DIR/GeneralsMD/generalszh" 10
+
       - name: Run Tests
         if: ${{ !cancelled() }}
         run: |
           file "$BUILD_DIR/Tests/Google/Core/core_googletest"
           "$BUILD_DIR/Tests/Google/Core/core_googletest"
+
+      - name: Build and Run Engine Tests
+        run: |
+          cmake --build "$BUILD_DIR" --target z_googletest -- -k 0
+          "$BUILD_DIR/Tests/Google/z_googletest"

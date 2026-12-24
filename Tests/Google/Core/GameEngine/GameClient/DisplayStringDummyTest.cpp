@@ -55,9 +55,9 @@ TEST_F(DisplayStringDummyTest, StringKeepsTextAndFontButHasNoSize)
 	ASSERT_NE(text, nullptr);
 	ASSERT_NE(text->getFont(), nullptr);
 
-	text->setText(UnicodeString(L"Headless"));
+	text->setText(UnicodeString(UNITEXT("Headless")));
 	text->appendChar(L'!');
-	EXPECT_EQ(text->getText(), UnicodeString(L"Headless!"));
+	EXPECT_EQ(text->getText(), UnicodeString(UNITEXT("Headless!")));
 	EXPECT_EQ(text->getTextLength(), 9);
 
 	text->setWordWrap(20);

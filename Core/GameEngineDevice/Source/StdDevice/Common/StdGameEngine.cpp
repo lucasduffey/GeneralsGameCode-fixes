@@ -31,6 +31,15 @@
 #include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameLogic/W3DGameLogic.h"
 
+#include <signal.h>
+
+static volatile sig_atomic_t s_quitRequested = 0;
+
+void StdGameEngine::requestQuit()
+{
+	s_quitRequested = 1;
+}
+
 void StdGameEngine::update()
 {
 	GameEngine::update();
@@ -46,6 +55,8 @@ void StdGameEngine::update()
 // - keep the network alive, but not the drawing, while the window is minimized
 void StdGameEngine::serviceWindowsOS()
 {
+	if (s_quitRequested)
+		setQuitting(TRUE);
 }
 
 GameLogic *StdGameEngine::createGameLogic()

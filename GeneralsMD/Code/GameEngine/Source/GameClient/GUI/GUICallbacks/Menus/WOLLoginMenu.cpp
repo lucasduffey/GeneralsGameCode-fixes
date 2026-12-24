@@ -41,6 +41,7 @@
 #include "Common/QuotedPrintable.h"
 #include "Common/Registry.h"
 #include "Common/OptionPreferences.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/WindowLayout.h"
@@ -200,7 +201,7 @@ Bool GameSpyLoginPreferences::write()
 	if (m_filename.isEmpty())
 		return false;
 
-	FILE *fp = fopen(m_filename.str(), "w");
+	FILE *fp = SystemFiles::open(m_filename.str(), "w");
 	if (fp)
 	{
 		fprintf(fp, "lastEmail = %s\n",   ((*this)["lastEmail"].str()));

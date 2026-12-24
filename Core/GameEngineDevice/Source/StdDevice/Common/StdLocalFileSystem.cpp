@@ -41,84 +41,98 @@ StdLocalFileSystem::StdLocalFileSystem() : LocalFileSystem()
 StdLocalFileSystem::~StdLocalFileSystem() {
 }
 
-//DECLARE_PERF_TIMER(StdLocalFileSystem_openFile)
-static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, Int access)
+// Finds the file or folder on disk for a path of the game. The game writes paths as on Windows,
+// with backslashes and in any case. The part of a path that does not exist is kept as it is when
+// the file is opened for writing. Otherwise the result is empty.
+static std::filesystem::path findNativePath(const Char *filename, Int access)
 {
-	std::string fixedFilename(filename);
+	std::string nativeName(filename);
+	std::replace(nativeName.begin(), nativeName.end(), '\\', '/');
 
-#ifndef _WIN32
-	// Replace backslashes with forward slashes on unix
-	std::replace(fixedFilename.begin(), fixedFilename.end(), '\\', '/');
-#endif
+	// Without the separator at its end, a folder has the same path as a file.
+	while (nativeName.size() > 1 && nativeName.back() == '/')
+		nativeName.pop_back();
 
-	// Convert the filename to a std::filesystem::path and pass that
-	std::filesystem::path path(std::move(fixedFilename));
+	const std::filesystem::path path(std::move(nativeName));
 
-#ifndef _WIN32
-	// check if the file exists to see if fixup is required
-	// if it's not found try to match disregarding case sensitivity
-	// For cases where a write is happening, we should check if the parent path exists, if so, let it through, since the file may not exist yet.
 	std::error_code ec;
-	if (!std::filesystem::exists(path, ec) &&
-		((!(access & File::WRITE)) || ((access & File::WRITE) && !std::filesystem::exists(path.parent_path(), ec))))
+	if (path.empty() || std::filesystem::exists(path, ec))
+		return path;
+
+	// Walk along the path and match each part without regard to case.
+	std::filesystem::path pathFixed = path.root_path();
+	for (const auto& part : path.relative_path())
 	{
-		// Traverse path to try and match case-insensitively
-		std::filesystem::path parent = path.parent_path();
-
-		// The walk begins at the root of the path, which is empty
-		// for a relative path. The first part of a relative path is then matched like the parts after it.
-		std::filesystem::path pathFixed = path.root_path();
-		std::filesystem::path pathCurrent = path.root_path();
-		for (const auto& p : path.relative_path())
+		std::filesystem::path partFixed;
+		if (std::filesystem::exists(pathFixed / part, ec))
 		{
-			std::filesystem::path pathFixedPart;
-			if (std::filesystem::exists(pathCurrent / p, ec))
-			{
-				pathFixedPart = p;
-			}
-			else if (std::filesystem::exists(pathFixed / p, ec))
-			{
-				pathFixedPart = p;
-			}
-			else
-			{
-				// Check if the subpath exists using case-insensitive comparison
-				// The first part of a relative path is searched in the working directory.
-				const std::filesystem::path pathSearch = pathFixed.empty() ? std::filesystem::path(".") : pathFixed;
-				for (auto& entry : std::filesystem::directory_iterator(pathSearch, ec))
-				{
-					if (strcasecmp(entry.path().filename().string().c_str(), p.string().c_str()) == 0)
-					{
-						pathFixedPart = entry.path().filename();
-						break;
-					}
-				}
-			}
-
-			if (pathFixedPart.empty())
-			{
-				// Required to allow creation of new files
-				if (!(access & File::WRITE))
-				{
-					DEBUG_LOG(("StdLocalFileSystem::fixFilenameFromWindowsPath - Error finding file %s", filename));
-					DEBUG_LOG(("StdLocalFileSystem::fixFilenameFromWindowsPath - Got so far %s", pathCurrent.string().c_str()));
-
-					return std::filesystem::path();
-				}
-
-				// Use the last known good path
-				pathFixedPart = p;
-			}
-
-			// Copy of the current path to mirror the current depth
-			pathFixed /= pathFixedPart;
-			pathCurrent /= p;
+			partFixed = part;
 		}
-		path = pathFixed;
-	}
-#endif
+		else
+		{
+			// The first part of a relative path is searched in the working directory.
+			const std::filesystem::path searchPath = pathFixed.empty() ? std::filesystem::path(".") : pathFixed;
+			for (const auto& entry : std::filesystem::directory_iterator(searchPath, ec))
+			{
+				if (stricmp(entry.path().filename().string().c_str(), part.string().c_str()) == 0)
+				{
+					partFixed = entry.path().filename();
+					break;
+				}
+			}
+		}
 
-	return path;
+		if (partFixed.empty())
+		{
+			if (!(access & File::WRITE))
+			{
+				DEBUG_LOG(("StdLocalFileSystem::findNativePath - Error finding file %s", filename));
+				return std::filesystem::path();
+			}
+
+			partFixed = part;
+		}
+
+		pathFixed /= partFixed;
+	}
+
+	return pathFixed;
+}
+
+// Matches a file name against a pattern with * and ? without regard to case.
+static bool matchesPattern(const char *name, const char *pattern)
+{
+	const char *star = nullptr;
+	const char *starName = nullptr;
+
+	while (*name != '\0')
+	{
+		if (*pattern == '*')
+		{
+			star = pattern++;
+			starName = name;
+		}
+		else if (*pattern == '?' || tolower(static_cast<unsigned char>(*pattern)) == tolower(static_cast<unsigned char>(*name)))
+		{
+			++pattern;
+			++name;
+		}
+		else if (star != nullptr)
+		{
+			// Let the last star take one more character and try again.
+			pattern = star + 1;
+			name = ++starName;
+		}
+		else
+		{
+			return false;
+		}
+	}
+
+	while (*pattern == '*')
+		++pattern;
+
+	return *pattern == '\0';
 }
 
 File * StdLocalFileSystem::openFile(const Char *filename, Int access, size_t bufferSize)
@@ -130,7 +144,7 @@ File * StdLocalFileSystem::openFile(const Char *filename, Int access, size_t buf
 		return nullptr;
 	}
 
-	std::filesystem::path path = fixFilenameFromWindowsPath(filename, access);
+	std::filesystem::path path = findNativePath(filename, access);
 
 	if (path.empty()) {
 		return nullptr;
@@ -195,7 +209,7 @@ void StdLocalFileSystem::reset()
 //DECLARE_PERF_TIMER(StdLocalFileSystem_doesFileExist)
 Bool StdLocalFileSystem::doesFileExist(const Char *filename) const
 {
-	std::filesystem::path path = fixFilenameFromWindowsPath(filename, 0);
+	std::filesystem::path path = findNativePath(filename, 0);
 	if(path.empty()) {
 		return FALSE;
 	}
@@ -208,68 +222,51 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 {
 	AsciiString directory = originalDirectory;
 	directory.concat(currentDirectory);
+	if (!directory.isEmpty() && !directory.endsWith("\\") && !directory.endsWith("/"))
+		directory.concat('\\');
 
-	AsciiString asciisearch = directory;
-	auto searchExt = std::filesystem::path(searchName.str()).extension();
-	if (asciisearch.isEmpty()) {
-		asciisearch = ".";
-	}
+	const std::filesystem::path nativeDirectory = findNativePath(directory.isEmpty() ? "." : directory.str(), 0);
+	if (nativeDirectory.empty())
+		return;
 
-	std::string fixedDirectory(asciisearch.str());
-
-#ifndef _WIN32
-	// Replace backslashes with forward slashes on unix
-	std::replace(fixedDirectory.begin(), fixedDirectory.end(), '\\', '/');
-#endif
+	// As on Windows, this also finds files without an extension.
+	const char *pattern = (searchName == "*.*") ? "*" : searchName.str();
 
 	std::error_code ec;
-
-	auto iter = std::filesystem::directory_iterator(fixedDirectory.c_str(), ec);
-
-	if (ec) {
-		DEBUG_LOG(("StdLocalFileSystem::getFileListInDirectory - Error opening directory %s", fixedDirectory.c_str()));
-		return;
-	}
-
-	// The default iterator constructor creates an end iterator
-	for (; iter != std::filesystem::directory_iterator(); ++iter)	{
-		std::string filenameStr = iter->path().filename().string();
-		if (!iter->is_directory() && iter->path().extension() == searchExt &&
-			(strcmp(filenameStr.c_str(), ".") != 0 && strcmp(filenameStr.c_str(), "..") != 0)) {
-			// if we haven't already, add this filename to the list.
-			// a stl set should only allow one copy of each filename
-			AsciiString newFilename = iter->path().string().c_str();
-			if (filenameList.find(newFilename) == filenameList.end()) {
+	std::filesystem::directory_iterator iter(nativeDirectory, ec);
+	while (!ec && iter != std::filesystem::directory_iterator())
+	{
+		const std::string name = iter->path().filename().string();
+		std::error_code typeError;
+		if (!iter->is_directory(typeError))
+		{
+			if (matchesPattern(name.c_str(), pattern))
+			{
+				// Callers cut the given directory off the front, so the name starts with it unchanged.
+				AsciiString newFilename = directory;
+				newFilename.concat(name.c_str());
 				filenameList.insert(newFilename);
 			}
 		}
+		else if (searchSubdirectories)
+		{
+			AsciiString subdirectory = currentDirectory;
+			subdirectory.concat(name.c_str());
+			subdirectory.concat('\\');
+			getFileListInDirectory(subdirectory, originalDirectory, searchName, filenameList, searchSubdirectories);
+		}
+		iter.increment(ec);
 	}
 
-	if (searchSubdirectories) {
-		auto iter = std::filesystem::directory_iterator(fixedDirectory, ec);
-
-		if (ec) {
-			DEBUG_LOG(("StdLocalFileSystem::getFileListInDirectory - Error opening subdirectory %s", fixedDirectory.c_str()));
-			return;
-		}
-
-		// The default iterator constructor creates an end iterator
-		for (; iter != std::filesystem::directory_iterator(); ++iter) {
-			std::string filenameStr = iter->path().filename().string();
-			if(iter->is_directory() &&
-				(strcmp(filenameStr.c_str(), ".") != 0 && strcmp(filenameStr.c_str(), "..") != 0)) {
-				AsciiString tempsearchstr(filenameStr.c_str());
-
-				// recursively add files in subdirectories if required.
-				getFileListInDirectory(tempsearchstr, originalDirectory, searchName, filenameList, searchSubdirectories);
-			}
-		}
+	if (ec)
+	{
+		DEBUG_LOG(("StdLocalFileSystem::getFileListInDirectory - Error reading directory %s", nativeDirectory.string().c_str()));
 	}
 }
 
 Bool StdLocalFileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileInfo) const
 {
-	std::filesystem::path path = fixFilenameFromWindowsPath(filename.str(), 0);
+	std::filesystem::path path = findNativePath(filename.str(), 0);
 
 	if (path.empty()) {
 		return FALSE;
@@ -300,35 +297,17 @@ Bool StdLocalFileSystem::getFileInfo(const AsciiString& filename, FileInfo *file
 
 Bool StdLocalFileSystem::createDirectory(AsciiString directory)
 {
-	bool result = FALSE;
+	if (directory.isEmpty() || directory.getLength() >= _MAX_DIR)
+		return FALSE;
 
-	std::string fixedDirectory(directory.str());
-
-#ifndef _WIN32
-	// Replace backslashes with forward slashes on unix
-	std::replace(fixedDirectory.begin(), fixedDirectory.end(), '\\', '/');
-#endif
-
-	if ((!fixedDirectory.empty()) && (fixedDirectory.length() < _MAX_DIR)) {
-		// Convert to host path
-		std::filesystem::path path(std::move(fixedDirectory));
-
-		std::error_code ec;
-		result = std::filesystem::create_directory(path, ec);
-		if (ec) {
-			result = FALSE;
-		}
-	}
-	return result;
+	std::error_code ec;
+	return std::filesystem::create_directory(findNativePath(directory.str(), File::WRITE), ec);
 }
 
 AsciiString StdLocalFileSystem::normalizePath(const AsciiString& filePath) const
 {
 	std::string nonNormalized(filePath.str());
-#ifndef _WIN32
-	// Replace backslashes with forward slashes on non-Windows platforms
 	std::replace(nonNormalized.begin(), nonNormalized.end(), '\\', '/');
-#endif
 	std::filesystem::path pathNonNormalized(nonNormalized);
 	return AsciiString(pathNonNormalized.lexically_normal().string().c_str());
 }

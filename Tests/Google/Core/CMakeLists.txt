@@ -27,10 +27,16 @@ set(COREI_GOOGLETEST_SRC
     GameEngineDevice/StdDevice/Common/StdLocalFileSystemTest.cpp
     Libraries/WWVegas/WW3D2/TextureAtlasTest.cpp
     Libraries/WWVegas/WW3D2/hlod_test.cpp
-    Libraries/WWVegas/WW3D2/soundrobj_test.cpp
 )
 
-# The games do not build on other platforms than Windows yet, so the tests of the base libraries get their own program.
+# Needs WWAudio, which has only a Windows version.
+if(WIN32)
+    list(APPEND COREI_GOOGLETEST_SRC
+        Libraries/WWVegas/WW3D2/soundrobj_test.cpp
+    )
+endif()
+
+# On other platforms than Windows, the base libraries also build without a game, so their tests have a program of their own.
 if(NOT WIN32)
     add_executable(core_googletest ${CORE_LIBRARIES_GOOGLETEST_SRC})
     target_link_libraries(core_googletest PRIVATE
@@ -46,7 +52,6 @@ if(NOT WIN32)
         GTest::gtest_main
     )
     add_test(NAME core_googletest COMMAND core_googletest)
-    return()
 endif()
 
 add_library(corei_googletest INTERFACE)
@@ -54,10 +59,15 @@ add_library(corei_googletest INTERFACE)
 target_sources(corei_googletest INTERFACE ${COREI_GOOGLETEST_SRC})
 
 target_link_libraries(corei_googletest INTERFACE
-    comctl32
     depsi_googletest
     GTest::gtest
-    imm32
-    vfw32
-    winmm
 )
+
+if(WIN32)
+    target_link_libraries(corei_googletest INTERFACE
+        comctl32
+        imm32
+        vfw32
+        winmm
+    )
+endif()

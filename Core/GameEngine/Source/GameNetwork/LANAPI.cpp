@@ -35,6 +35,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/MapUtil.h"
 #include "Common/UserPreferences.h"
+#include "Common/SystemFiles.h"
 #include "GameLogic/GameLogic.h"
 
 
@@ -273,7 +274,7 @@ void LANAPI::checkMOTD()
 		UnsignedInt newMOTDCRC = 0;
 		AsciiString asciiMOTD;
 		char buf[4096];
-		FILE *fp = fopen(TheGlobalData->m_MOTDPath.str(), "r");
+		FILE *fp = SystemFiles::open(TheGlobalData->m_MOTDPath.str(), "r");
 		Int len;
 		if (fp)
 		{
