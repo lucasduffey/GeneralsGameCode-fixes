@@ -6,6 +6,10 @@ const int LIGHT_POINT = 1;
 const int LIGHT_SPOT = 2;
 const int LIGHT_DIRECTIONAL = 3;
 
+const int TEXCOORD_CAMERA_NORMAL = 1;
+const int TEXCOORD_CAMERA_POSITION = 2;
+const int TEXCOORD_CAMERA_REFLECTION = 3;
+
 const int SOURCE_COLOR1 = 1;
 const int SOURCE_COLOR2 = 2;
 
@@ -45,6 +49,7 @@ layout(set = 1, binding = 0) uniform VertexState
     vec4 normal_transform[3];
     mat4 texture_transform[4];
     // x: number of coordinates to transform, or 0. y: set of the vertex to read. z: not 0 to divide by the last one.
+    // w: where the coordinates come from, or 0 for the vertex.
     ivec4 texture_coordinate[4];
     vec2 pixel_size; // In clip space.
     float position_in_pixels;
@@ -111,13 +116,28 @@ float light_strength(Light light, float light_distance, vec3 to_light)
     return strength;
 }
 
-void light_vertex(vec3 position, out vec4 diffuse, out vec3 specular)
+vec3 view_space_normal()
 {
     vec3 normal = vec3(dot(normal_transform[0].xyz, in_normal), dot(normal_transform[1].xyz, in_normal), dot(normal_transform[2].xyz, in_normal));
-    if (normalize_normals != 0)
+    return normalize_normals != 0 ? normalize_or_zero(normal) : normal;
+}
+
+// The coordinates of a stage before their transform.
+vec4 source_texcoord(int stage, vec3 view_position)
+{
+    switch (texture_coordinate[stage].w)
     {
-        normal = normalize_or_zero(normal);
+    case TEXCOORD_CAMERA_NORMAL: return vec4(view_space_normal(), 1.0);
+    case TEXCOORD_CAMERA_POSITION: return vec4(view_position, 1.0);
+    case TEXCOORD_CAMERA_REFLECTION: return vec4(reflect(normalize_or_zero(view_position), view_space_normal()), 1.0);
+    // Direct3D 8 adds a 1 behind the coordinates of the vertex, so the third row holds the offset.
+    default: return vec4(in_texcoord[texture_coordinate[stage].y], 1.0, 0.0);
     }
+}
+
+void light_vertex(vec3 position, out vec4 diffuse, out vec3 specular)
+{
+    vec3 normal = view_space_normal();
     vec3 to_viewer = normalize_or_zero(-position);
 
     vec3 ambient_light = scene_ambient.rgb;
@@ -176,6 +196,7 @@ void main()
     out_diffuse = in_diffuse.bgra;
     vec3 specular = in_specular.bgr;
     float visibility = 1.0;
+    vec3 view_position = vec3(0.0);
 
     if (position_in_pixels != 0.0)
     {
@@ -187,7 +208,7 @@ void main()
     {
         gl_Position = vec4(in_position.xyz, 1.0) * world_view_projection;
 
-        vec3 view_position = (vec4(in_position.xyz, 1.0) * world_view).xyz;
+        view_position = (vec4(in_position.xyz, 1.0) * world_view).xyz;
         if (lighting_enable != 0)
         {
             light_vertex(view_position, out_diffuse, specular);
@@ -204,13 +225,11 @@ void main()
 
     for (int stage = 0; stage < 4; ++stage)
     {
-        vec2 source = in_texcoord[texture_coordinate[stage].y];
         int count = texture_coordinate[stage].x;
-        vec4 texcoord = vec4(source, 1.0, 1.0);
+        vec4 texcoord = source_texcoord(stage, view_position);
         if (count != 0)
         {
-            // Direct3D 8 adds a 1 behind the coordinates of the vertex, so the third row holds the offset.
-            texcoord = vec4(source, 1.0, 0.0) * texture_transform[stage];
+            texcoord *= texture_transform[stage];
         }
         // The pixel shader divides by the last one.
         texcoord.w = texture_coordinate[stage].z != 0 ? texcoord[count - 1] : 1.0;

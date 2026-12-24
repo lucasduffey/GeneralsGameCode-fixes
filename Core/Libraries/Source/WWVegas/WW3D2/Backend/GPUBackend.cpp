@@ -22,9 +22,8 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: drawing to a texture, cube, volume and bump
-// textures, generated texture coordinates, border colors, gamma, and anti-aliasing. The first use of each is written
-// to the debug log.
+// Not supported yet: drawing to a texture, cube, volume and bump textures, border colors, gamma, and anti-aliasing.
+// The first use of each is written to the debug log.
 
 #include "GPUBackend.h"
 
@@ -1264,12 +1263,9 @@ void Renderer::Set_Texture_Transform(unsigned stage, const Matrix4x4 & m)
 
 void Renderer::Set_Texture_Coord_Source(unsigned stage, RenderTexcoordSource source, unsigned uv_array_index)
 {
-    if (source != RenderTexcoordSource_MeshUV)
-    {
-        Report_Missing("Generated texture coordinates");
-    }
     if (stage < STAGE_COUNT)
     {
+        GPUBackend::Vertex.texture_coordinate[stage].source = source;
         GPUBackend::Vertex.texture_coordinate[stage].set = std::min(uv_array_index, TEXCOORD_COUNT - 1);
     }
 }

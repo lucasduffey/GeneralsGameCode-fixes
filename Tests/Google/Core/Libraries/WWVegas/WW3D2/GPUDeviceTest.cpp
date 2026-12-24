@@ -513,6 +513,66 @@ TEST_F(GPUDeviceTest, UsesSecondTextureCoordinates)
     Expect_Rectangle(Finish(), 0, 0, WIDTH, HEIGHT, GREEN, BLACK);
 }
 
+// The texture shows its own coordinates: 0 to 1 is 0 to 255 in red for u and in green for v.
+TEST_F(GPUDeviceTest, GeneratesTextureCoordinates)
+{
+    std::vector<std::uint32_t> texels(256 * 256);
+    for (std::uint32_t i = 0; i < texels.size(); ++i)
+    {
+        texels[i] = 0xff000000 | (i & 255) << 16 | (i & 0xff00);
+    }
+    GPUDraw draw = Make_Lit_Draw(); // At 0, 0, 10 in view space.
+    draw.vertex_state.lighting_enable = 0;
+    draw.textures[0] = Create_Texture(256, 256, texels);
+    draw.pixel_state.color_stage[0].operation = StageOperation_SelectArg1;
+    draw.vertex_state.world_view[0][3] = 6.0f;
+    draw.vertex_state.world_view[1][3] = -3.0f;
+    draw.vertex_state.world_view[2][3] = 5.5f; // 6, -3, 6 with the 0.5 from the vertices.
+    draw.vertex_state.normal_transform[0][0] = 0.5f;
+
+    // No transform. The coordinates of the vertices are missing, which makes them 0.
+    const Vector3 normal(0.5f, 0.75f, 0.0f);
+    Expect_Color(Draw_Lit(draw, normal), 0xff000000);
+    TextureCoordinate & coordinate = draw.vertex_state.texture_coordinate[0];
+    coordinate.source = RenderTexcoordSource_CameraSpaceNormal;
+    Expect_Color(Draw_Lit(draw, normal), 0xff40c000);
+
+    // The fourth column holds the offset, unlike with coordinates from the vertices.
+    const auto set_transform = [&draw](float scale, float offset)
+    {
+        for (int row = 0; row < 2; ++row)
+        {
+            draw.vertex_state.texture_transform[0][row][row] = scale;
+            draw.vertex_state.texture_transform[0][row][3] = offset;
+        }
+    };
+    coordinate.transform_count = 2;
+    set_transform(0.5f, 0.25f);
+    Expect_Color(Draw_Lit(draw, normal), 0xff60a000);
+
+    coordinate.source = RenderTexcoordSource_CameraSpacePosition;
+    set_transform(0.0625f, 0.5f);
+    Expect_Color(Draw_Lit(draw, normal), 0xffe05000);
+
+    // Divided by the third one, which is 6 * 2 here.
+    draw.vertex_state.texture_transform[0][2][2] = 2.0f;
+    set_transform(1.0f, 4.5f);
+    coordinate.transform_count = 3;
+    coordinate.projected = 1;
+    Expect_Color(Draw_Lit(draw, normal), 0xffe02000);
+
+    // The view direction 2/3, -1/3, 2/3 comes back from a surface that faces the camera with its z reversed, and from
+    // one that faces to the left with its x reversed.
+    coordinate = TextureCoordinate();
+    coordinate.source = RenderTexcoordSource_CameraSpaceReflection;
+    coordinate.transform_count = 2;
+    set_transform(0.5f, 0.5f);
+    Expect_Color(Draw_Lit(draw, Vector3(0.0f, 0.0f, -1.0f)), 0xffd55500);
+    Expect_Color(Draw_Lit(draw, Vector3(-2.0f, 0.0f, 0.0f)), 0xff2a5500);
+    draw.vertex_state.normalize_normals = 1;
+    Expect_Color(Draw_Lit(draw, Vector3(-7.0f, 0.0f, 0.0f)), 0xff2a5500);
+}
+
 TEST_F(GPUDeviceTest, StageOperations)
 {
     const std::uint32_t a = 0x80c04020;
