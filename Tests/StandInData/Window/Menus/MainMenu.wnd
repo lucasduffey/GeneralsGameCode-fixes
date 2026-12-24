@@ -28,6 +28,7 @@ WINDOW
     NAME = "MainMenu.wnd:MapBorder2";
     STATUS = ENABLED;
     STYLE = USER;
+    SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
     ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 16 28 48 255, BORDERCOLOR: 64 96 144 255,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
@@ -286,6 +287,7 @@ WINDOW
     NAME = "MainMenu.wnd:MapBorder";
     STATUS = ENABLED;
     STYLE = USER;
+    SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
     ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 16 28 48 255, BORDERCOLOR: 64 96 144 255,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
@@ -784,6 +786,7 @@ WINDOW
     NAME = "MainMenu.wnd:MapBorder1";
     STATUS = ENABLED;
     STYLE = USER;
+    SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
     ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 16 28 48 255, BORDERCOLOR: 64 96 144 255,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
@@ -922,6 +925,7 @@ WINDOW
     NAME = "MainMenu.wnd:MapBorder3";
     STATUS = ENABLED;
     STYLE = USER;
+    SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
     ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 16 28 48 255, BORDERCOLOR: 64 96 144 255,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
@@ -1060,6 +1064,7 @@ WINDOW
     NAME = "MainMenu.wnd:MapBorder4";
     STATUS = ENABLED;
     STYLE = USER;
+    SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
     ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 16 28 48 255, BORDERCOLOR: 64 96 144 255,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
                       IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0,
