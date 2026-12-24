@@ -1315,9 +1315,6 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 					shadow->updateProjectionParameters(rinfo.Camera.Get_Transform());
 					TexProjectClass *projector=shadow->getShadowProjector();
 
-					Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-					Renderer::Invalidate_Cached_Render_States();	//some callers change states on the device directly
-
 					//terrain is always visible and affected by all shadows so must render
 					projector->Peek_Material_Pass()->Install_Materials();
 					Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
@@ -2054,6 +2051,8 @@ void W3DProjectedShadow::init()
 		m_shadowProjector = NEW_REF(TexProjectClass,());
 		m_shadowProjector->Set_Intensity(0.4f,true);
 		m_shadowProjector->Set_Texture(m_shadowTexture[0]->getTexture());
+		// The projector leaves a border around the picture, and its width depends on the size. Without a size the viewport is not valid.
+		m_shadowProjector->Set_Texture_Size(m_shadowTexture[0]->getTexture()->Get_Width());
 	}
 }
 

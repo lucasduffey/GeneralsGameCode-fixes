@@ -52,7 +52,7 @@ protected:
         {
             m_window = SDL_CreateWindow("Test", SIZE, SIZE, SDL_WINDOW_HIDDEN);
         }
-        if (m_window == nullptr || !Renderer::Init(m_window, false))
+        if (m_window == nullptr || !Init_Renderer())
         {
             ASSERT_EQ(std::getenv("GENERALS_TEST_REQUIRES_GPU"), nullptr) << SDL_GetError();
             GTEST_SKIP() << "There is no graphics driver: " << SDL_GetError();
@@ -93,7 +93,7 @@ protected:
         REF_PTR_RELEASE(m_indices);
         if (m_is_ready)
         {
-            Renderer::Shutdown();
+            Shutdown_Renderer();
         }
         if (m_window != nullptr)
         {
@@ -101,6 +101,9 @@ protected:
         }
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
+
+    virtual bool Init_Renderer() { return Renderer::Init(m_window, false); }
+    virtual void Shutdown_Renderer() { Renderer::Shutdown(); }
 
     std::uint32_t Draw(const Matrix4x4 & view = Matrix4x4(true))
     {

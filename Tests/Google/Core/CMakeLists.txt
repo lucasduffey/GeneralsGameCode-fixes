@@ -43,6 +43,7 @@ if(NOT WIN32)
         GameEngine/GameClient/CursorFileTest.cpp
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
         GameEngineDevice/W3DDevice/GameClient/TerrainTexTest.cpp
+        GameEngineDevice/W3DDevice/GameClient/W3DProjectedShadowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DTreeShaderTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DVolumetricShadowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DFixedFunctionShadersTest.cpp
