@@ -118,3 +118,4 @@ extern RoadShader2Stage roadShader2Stage;
 Matrix4x4 W3DGetCloudTextureTransform();	///<clouds, which move
 Matrix4x4 W3DGetNoiseTextureTransform();	///<light map
 Matrix4x4 W3DGetShroudTextureTransform(W3DShroud &shroud);
+Matrix4x4 W3DGetGroundTextureTransform(float scale, float uOffset, float vOffset);	///<any texture, repeated each 1/scale units

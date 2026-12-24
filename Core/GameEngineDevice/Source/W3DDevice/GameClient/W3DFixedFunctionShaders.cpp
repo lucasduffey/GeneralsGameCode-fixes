@@ -49,6 +49,15 @@ static Matrix4x4 getInverseView()
 	return view.Inverse();
 }
 
+Matrix4x4 W3DGetGroundTextureTransform(float scale, float uOffset, float vOffset)
+{
+	Matrix4x4 scaling;
+	scaling.Make_Scale(scale, scale, 1.0f);
+	Matrix4x4 offset;
+	offset.Make_Translation(uOffset, vOffset, 0.0f);
+	return offset * (scaling * getInverseView());
+}
+
 Matrix4x4 W3DGetNoiseTextureTransform()
 {
 	const float STRETCH_FACTOR = (float)(1/(63.0*MAP_XY_FACTOR/2)); /* covers 63/2 tiles */

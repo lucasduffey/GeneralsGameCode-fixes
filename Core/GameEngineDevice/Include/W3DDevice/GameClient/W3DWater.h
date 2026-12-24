@@ -161,7 +161,6 @@ protected:
 	IDirect3DDevice8 *m_pDev;						///<pointer to D3D Device
 	IDirect3DVertexBuffer8 *m_vertexBufferD3D;		///<D3D vertex buffer
 	IDirect3DIndexBuffer8 *m_indexBufferD3D;	///<D3D index buffer
-	Int						m_vertexBufferD3DOffset;	///<location to start writing vertices
 	DWORD					m_dwWavePixelShader;	///<handle to D3D pixel shader
 	DWORD					m_dwWaveVertexShader;	///<handle to D3D vertex shader
 	Int	m_numVertices;				///<number of vertices in D3D vertex buffer
@@ -187,6 +186,8 @@ protected:
 		UnsignedByte preferredHeight;		///< the hight we prefer to be
 	};
 	WaterMeshData *m_meshData;  ///< heightmap data for 3D Mesh based water.
+	DX8VertexBufferClass *m_gridVertexBuffer;	///< vertices of the 3D mesh, null if it is too large to draw
+	DX8IndexBufferClass *m_gridIndexBuffer;	///< triangle strip over the 3D mesh
 	UnsignedInt m_meshDataSize;	///< size of m_meshData
 	Bool m_meshInMotion;				///< TRUE once we've messed with velocities and are in motion
 	Bool m_doWaterGrid;	///< allows/prevents water grid rendering.
@@ -241,6 +242,10 @@ protected:
 	Setting m_settings[ TIME_OF_DAY_COUNT ];	///< settings for each time of day
 	void releaseBumpTextures();
 	void allocateGridBuffers();	///<(re)allocate the buffers used to draw the water grid
+	void releaseGridBuffers();
+	Int getGridRowsPerStrip() const;
+	Int getGridStripIndexCount(Int rowCount) const;
+	void drawGridStrips();
 	void fillWhiteTexture();
 	void drawRiverWater(PolygonTrigger *pTrig);
 	void drawTrapezoidWater(Vector3 points[4]);
@@ -259,9 +264,13 @@ protected:
 	void setupJbaWaterShader();
 	void cleanupJbaWaterShader();
 
-	//Methods used for GeForce3 specific water
-	HRESULT generateIndexBuffer(int sizeX, int sizeY);	///<Generate static index buufer
-	HRESULT generateVertexBuffer( Int sizeX, Int sizeY, Int vertexSize, Bool doFill);///<Generate static vertex buffer
+	//W3DWaterSea.cpp has these, because they only work with Direct3D 8. Elsewhere they do nothing.
+	void createDeviceResources();	///<create the pixel shaders and, for water type 2, the sea
+	void releaseDeviceResources();
+	void bindPixelShader(DWORD pixelShader);	///<draw with this pixel shader, or with none if 0
+	void createSeaResources();
+	HRESULT generateSeaIndexBuffer(Int sizeX, Int sizeY);	///<Generate static index buffer
+	HRESULT generateSeaVertexBuffer(Int sizeX, Int sizeY);	///<Generate static vertex buffer
 
 	// snapshot methods for save/load
 	virtual void crc( Xfer *xfer ) override;

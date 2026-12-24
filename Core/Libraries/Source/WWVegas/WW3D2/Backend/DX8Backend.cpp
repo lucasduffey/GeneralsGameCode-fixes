@@ -120,6 +120,8 @@ static D3DTEXTUREOP To_D3D_Stage_Op(RenderStageOp op)
         return D3DTOP_SELECTARG2;
     case RenderStageOp_Modulate:
         return D3DTOP_MODULATE;
+    case RenderStageOp_Add:
+        return D3DTOP_ADD;
     case RenderStageOp_BlendCurrentAlpha:
         return D3DTOP_BLENDCURRENTALPHA;
     }
@@ -787,6 +789,22 @@ void Renderer::Set_Z_Bias(unsigned bias)
 void Renderer::Set_Cull_Mode(RenderCullMode mode)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, To_D3D_Cull_Mode(mode));
+}
+
+RenderCullMode Renderer::Get_Cull_Mode()
+{
+    // Ask the device because some states are set without the state cache.
+    DWORD state = D3DCULL_NONE;
+    DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_CULLMODE, &state);
+    switch (state)
+    {
+    case D3DCULL_CW:
+        return RenderCullMode_Clockwise;
+    case D3DCULL_CCW:
+        return RenderCullMode_CounterClockwise;
+    default:
+        return RenderCullMode_None;
+    }
 }
 
 void Renderer::Set_Fill_Mode(RenderFillMode mode)
