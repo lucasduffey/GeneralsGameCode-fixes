@@ -1,23 +1,32 @@
 name: GenCI
-on:
-  workflow_dispatch:
+
 permissions:
   contents: read
+
+on:
+  workflow_dispatch:
+
 jobs:
-  experiment:
-    name: Broadcast Experiment ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-14]
+  windows-match:
+    name: Windows Match Experiment
+    runs-on: windows-2022
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with: { sparse-checkout: bcast.c, sparse-checkout-cone-mode: false }
-      - run: |
-          sw_vers
-          cc -o bcast bcast.c
-          echo "== as the user"; ./bcast
-          echo "== as root"; sudo ./bcast
-          netstat -rn -f inet | head -20
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set Up MSVC Environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x86
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --preset win32 -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_CORE_EXTRAS=OFF -DRTS_BUILD_ZEROHOUR_EXTRAS=OFF -DRTS_BUILD_OPTION_RETAIL_COMPATIBLE_GAME=OFF
+          cmake --build --preset win32 --target z_generals
+      - name: Files
+        shell: bash
+        run: find build/win32/GeneralsMD build/win32/Core -name "*.exe" -o -name "*.dll"; dumpbin -dependents $(find build/win32/GeneralsMD -name generalszh.exe) | grep -i dll || true
+      - name: Match
+        shell: bash
+        timeout-minutes: 6
+        run: Tests/StandInData/match-test.sh "$(find build/win32/GeneralsMD -name generalszh.exe | head -1)"
