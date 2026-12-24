@@ -126,4 +126,11 @@ jobs:
           GENERALS_TEST_REQUIRES_GPU: 1
         run: |
           cmake --build "$BUILD_DIR" --target z_googletest -- -k 0
-          "$BUILD_DIR/Tests/Google/z_googletest"
+          tests="$BUILD_DIR/Tests/Google/z_googletest"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # macOS asks the user before a program may send to the local network. Nobody can answer here, but root may always.
+            sudo "$tests" --gtest_filter='UDPTest.*'
+            "$tests" --gtest_filter='-UDPTest.*'
+          else
+            "$tests"
+          fi
