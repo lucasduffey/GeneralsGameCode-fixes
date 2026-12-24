@@ -30,7 +30,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <deque>
 #include <mutex>
 
 static const char *const PROVIDER_NAME = "miniaudio";
@@ -311,6 +310,7 @@ public:
 		, m_isSourceOpen(FALSE)
 		, m_channelCount(channelCount)
 		, m_sampleRate(sampleRate)
+		, m_playedCount(0)
 		, m_delay(0)
 	{
 		m_source.queue = this;
@@ -354,6 +354,10 @@ public:
 		const ma_uint64 excessDelay = m_delay > maxDelay ? m_delay - maxDelay : 0;
 		const UnsignedInt lateFrameCount = static_cast<UnsignedInt>(std::min<ma_uint64>(excessDelay, frameCount));
 		m_delay -= lateFrameCount;
+
+		// The thread of the sound card must not wait for the memory manager, so what has played is removed here.
+		m_samples.erase(m_samples.begin(), m_samples.begin() + m_playedCount);
+		m_playedCount = 0;
 		m_samples.insert(m_samples.end(), samples + lateFrameCount * m_channelCount, samples + frameCount * m_channelCount);
 	}
 
@@ -370,6 +374,7 @@ public:
 	{
 		std::lock_guard<std::mutex> lock(m_samplesLock);
 		m_samples.clear();
+		m_playedCount = 0;
 		m_delay = 0;
 	}
 
@@ -407,13 +412,13 @@ private:
 		const std::size_t sampleCount = static_cast<std::size_t>(frameCount) * queue.m_channelCount;
 
 		std::lock_guard<std::mutex> lock(queue.m_samplesLock);
-		const std::size_t availableCount = std::min(sampleCount, queue.m_samples.size());
+		const std::size_t availableCount = std::min(sampleCount, queue.m_samples.size() - queue.m_playedCount);
 		if (next != nullptr)
 		{
-			std::copy_n(queue.m_samples.begin(), availableCount, next);
+			std::copy_n(queue.m_samples.begin() + queue.m_playedCount, availableCount, next);
 			std::fill_n(next + availableCount, sampleCount - availableCount, 0.0f);
 		}
-		queue.m_samples.erase(queue.m_samples.begin(), queue.m_samples.begin() + availableCount);
+		queue.m_playedCount += availableCount;
 		queue.m_delay += (sampleCount - availableCount) / queue.m_channelCount;
 
 		*framesRead = frameCount;
@@ -443,7 +448,8 @@ private:
 	const UnsignedInt m_sampleRate;
 
 	std::mutex m_samplesLock;
-	std::deque<float> m_samples;
+	std::vector<float> m_samples;
+	std::size_t m_playedCount; // Samples at the start of m_samples that have played
 	ma_uint64 m_delay; // Frames that were silent, because the samples were not there yet
 };
 
