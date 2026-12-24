@@ -47,6 +47,7 @@
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/VertexSway.h"
 #include "WW3D2/ww3d.h"
 #include "Lib/BaseType.h"
 #include "WWDebug/wwdebug.h"
@@ -1521,4 +1522,25 @@ void Renderer::Set_Fog_Enable(bool enable)
 void Renderer::Set_Fog_Color(unsigned argb)
 {
     Copy_Color(GPUBackend::Pixel.fog_color, argb);
+}
+
+static_assert(VertexSway::MAX_COUNT + 1 == SWAY_COUNT, "The shader has another number of offsets");
+
+void VertexSway::Set(const Vector3 * offsets, unsigned count)
+{
+    WWASSERT(count <= MAX_COUNT);
+    std::memset(GPUBackend::Vertex.sway, 0, sizeof(GPUBackend::Vertex.sway));
+    for (unsigned i = 0; i < std::min(count, MAX_COUNT); ++i)
+    {
+        float (&sway)[4] = GPUBackend::Vertex.sway[i + 1];
+        sway[0] = offsets[i].X;
+        sway[1] = offsets[i].Y;
+        sway[2] = offsets[i].Z;
+    }
+    GPUBackend::Vertex.sway_enable = true;
+}
+
+void VertexSway::Clear()
+{
+    GPUBackend::Vertex.sway_enable = false;
 }

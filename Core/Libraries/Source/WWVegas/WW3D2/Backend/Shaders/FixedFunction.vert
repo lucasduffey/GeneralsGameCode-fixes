@@ -10,6 +10,8 @@ const int TEXCOORD_CAMERA_NORMAL = 1;
 const int TEXCOORD_CAMERA_POSITION = 2;
 const int TEXCOORD_CAMERA_REFLECTION = 3;
 
+const int SWAY_COUNT = 11;
+
 const int SOURCE_COLOR1 = 1;
 const int SOURCE_COLOR2 = 2;
 
@@ -62,6 +64,9 @@ layout(set = 1, binding = 0) uniform VertexState
     int fog_enable;
     float fog_start;
     float fog_end;
+    // The vertices then hold in place of a normal: which entry of sway to use, the brightness, and the height of the ground.
+    int sway_enable;
+    vec4 sway[SWAY_COUNT];
 };
 
 layout(location = 0) in vec4 in_position;
@@ -206,10 +211,21 @@ void main()
     }
     else
     {
-        gl_Position = vec4(in_position.xyz, 1.0) * world_view_projection;
+        vec3 position = in_position.xyz;
+        if (sway_enable != 0)
+        {
+            position += (in_position.z - in_normal.z) * sway[clamp(int(in_normal.x), 0, SWAY_COUNT - 1)].xyz;
+        }
+        gl_Position = vec4(position, 1.0) * world_view_projection;
 
+        // Every vertex keeps its texture coordinates while it sways.
         view_position = (vec4(in_position.xyz, 1.0) * world_view).xyz;
-        if (lighting_enable != 0)
+        if (sway_enable != 0)
+        {
+            out_diffuse.rgb = clamp(out_diffuse.rgb * in_normal.y, 0.0, 1.0);
+            specular = vec3(0.0);
+        }
+        else if (lighting_enable != 0)
         {
             light_vertex(view_position, out_diffuse, specular);
         }
