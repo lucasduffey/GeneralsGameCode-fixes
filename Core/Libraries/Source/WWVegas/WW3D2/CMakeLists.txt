@@ -260,14 +260,8 @@ else()
         Backend/MemoryResources.cpp
         Backend/MemoryResources.h
         Backend/Shaders/FixedFunctionShaders.h
-        fontfinder.h
         glyphrasterizerfreetype.cpp
     )
-    if(APPLE)
-        list(APPEND WW3D2_SRC fontfindercoretext.cpp)
-    else()
-        list(APPEND WW3D2_SRC fontfinderfontconfig.cpp)
-    endif()
 endif()
 
 add_library(corei_ww3d2 INTERFACE)
@@ -284,12 +278,17 @@ target_link_libraries(corei_ww3d2 INTERFACE
 )
 
 if(NOT WIN32)
-    find_package(Freetype REQUIRED)
-    target_link_libraries(corei_ww3d2 INTERFACE SDL3::SDL3 Freetype::Freetype)
+    # A library of its own, because the headers of macOS and the precompiled header of the engine both define Byte.
+    add_library(core_fontfinder STATIC fontfinder.h)
     if(APPLE)
-        target_link_libraries(corei_ww3d2 INTERFACE "-framework CoreText" "-framework CoreFoundation")
+        target_sources(core_fontfinder PRIVATE fontfindercoretext.cpp)
+        target_link_libraries(core_fontfinder PRIVATE "-framework CoreText" "-framework CoreFoundation")
     else()
         find_package(Fontconfig REQUIRED)
-        target_link_libraries(corei_ww3d2 INTERFACE Fontconfig::Fontconfig)
+        target_sources(core_fontfinder PRIVATE fontfinderfontconfig.cpp)
+        target_link_libraries(core_fontfinder PRIVATE Fontconfig::Fontconfig)
     endif()
+
+    find_package(Freetype REQUIRED)
+    target_link_libraries(corei_ww3d2 INTERFACE core_fontfinder Freetype::Freetype SDL3::SDL3)
 endif()
