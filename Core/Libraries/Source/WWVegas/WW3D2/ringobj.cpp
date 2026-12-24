@@ -34,6 +34,7 @@
 
 
 #include "ringobj.h"
+#include "colorconvert.h"
 #include "w3d_util.h"
 #include "WWDebug/wwdebug.h"
 #include "vertmaterial.h"
@@ -49,7 +50,7 @@
 #include "camera.h"
 #include "statistics.h"
 #include "predlod.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "dx8indexbuffer.h"
 #include "dx8vertexbuffer.h"
@@ -368,9 +369,9 @@ void RingRenderObjClass::render_ring(RenderInfoClass & rinfo,const Vector3 & cen
 		//
 		unsigned color;
 		if (RingShader.Get_Dst_Blend_Func () == ShaderClass::DSTBLEND_ONE) {
-			color = DX8Wrapper::Convert_Color(Alpha * Color,1.0f);
+			color = ColorConvertClass::Convert_Color(Alpha * Color,1.0f);
 		} else {
-			color = DX8Wrapper::Convert_Color(Color,Alpha);
+			color = ColorConvertClass::Convert_Color(Color,Alpha);
 		}
 
 		for (int i=0; i<ring.Vertex_ct; i++)

@@ -27,6 +27,7 @@
 #include "Common/crc.h"
 #include "Common/GameState.h"
 #include "Common/Registry.h"
+#include "Common/SystemProcess.h"
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/networkutil.h"
 #include "Common/GlobalData.h"
@@ -111,22 +112,20 @@ void LANAPI::init()
 	m_lastGameopt = "";
 
 #if TELL_COMPUTER_IDENTITY_IN_LAN_LOBBY
-	char userName[UNLEN + 1];
-	DWORD bufSize = ARRAY_SIZE(userName);
-	if (GetUserNameA(userName, &bufSize))
+	char userName[257];
+	if (SystemProcess::getUserName(userName, ARRAY_SIZE(userName)))
 	{
-		m_userName.set(userName, bufSize - 1);
+		m_userName = userName;
 	}
 	else
 	{
 		m_userName = "unknown";
 	}
 
-	char computerName[MAX_COMPUTERNAME_LENGTH + 1];
-	bufSize = ARRAY_SIZE(computerName);
-	if (GetComputerNameA(computerName, &bufSize))
+	char computerName[256];
+	if (SystemProcess::getComputerName(computerName, ARRAY_SIZE(computerName)))
 	{
-		m_hostName.set(computerName, bufSize - 1);
+		m_hostName = computerName;
 	}
 	else
 	{

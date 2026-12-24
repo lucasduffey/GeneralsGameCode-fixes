@@ -44,6 +44,7 @@
 #include "WWMath/matrix3d.h"
 #include "WWLib/RAWFILE.h"
 #include "SoundSceneObj.h"
+#include "soundhandle.h"
 #include "WWLib/Vector.h"
 #include "WWLib/wwstring.h"
 
@@ -58,15 +59,12 @@ class Sound3DClass;
 class SoundPseudo3DClass;
 class FilteredSoundClass;
 class Listener3DClass;
-class SoundHandleClass;
 
 
 /////////////////////////////////////////////////////////////////////////////////
 //
 //	Typedefs
 //
-typedef unsigned long MILES_HANDLE;
-
 typedef enum
 {
 	INFO_OBJECT_PTR	= 0,
@@ -79,7 +77,6 @@ typedef enum
 //	Constants
 //
 /////////////////////////////////////////////////////////////////////////////////
-const MILES_HANDLE INVALID_MILES_HANDLE			= (MILES_HANDLE)-1;
 const int INFINITE_LOOPS								= 0;
 
 

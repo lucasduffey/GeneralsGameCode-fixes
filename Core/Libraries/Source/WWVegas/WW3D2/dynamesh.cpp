@@ -35,7 +35,7 @@
 #include "dynamesh.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "sortingrenderer.h"
 #include "rinfo.h"
@@ -474,7 +474,7 @@ bool DynamicMeshClass::End_Vertex()
 //			color->Z = CurVertexColor[color_array_index].Z;
 //			color->W = CurVertexColor[color_array_index].W;
 			unsigned * color = &((Model->Get_Color_Array(color_array_index))[VertCount]);
-			*color=DX8Wrapper::Convert_Color_Clamp(CurVertexColor[color_array_index]);
+			*color=ColorConvertClass::Convert_Color_Clamp(CurVertexColor[color_array_index]);
 		}
 	}
 

@@ -34,7 +34,6 @@
 
 
 #include "WWLib/always.h"
-#include <windows.h>
 #include "WWAudio.h"
 #include "WWDebug/wwdebug.h"
 #include "Utils.h"
@@ -46,7 +45,6 @@
 #include "SoundScene.h"
 #include "SoundPseudo3D.h"
 #include "WWLib/ffactory.h"
-#include "WWLib/registry.h"
 #include "Threads.h"
 #include "LogicalSound.h"
 #include "LogicalListener.h"
@@ -66,20 +64,6 @@
 //	Static member initialization
 ////////////////////////////////////////////////////////////////////////////////////////////////
 WWAudioClass *WWAudioClass::_theInstance = nullptr;
-HANDLE WWAudioClass::_TimerSyncEvent = nullptr;
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////
-//	Registry value names
-////////////////////////////////////////////////////////////////////////////////////////////////
-const char *VALUE_NAME_IS_STEREO			= "stereo";
-const char *VALUE_NAME_BITS				= "bits";
-const char *VALUE_NAME_HERTZ				= "hertz";
-const char *VALUE_NAME_DEVICE_NAME		= "device name";
-const char *VALUE_NAME_MUSIC_ENABLED	= "music enabled";
-const char *VALUE_NAME_SOUND_ENABLED	= "sound enabled";
-const char *VALUE_NAME_MUSIC_VOL			= "music volume";
-const char *VALUE_NAME_SOUND_VOL			= "sound volume";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -110,7 +94,6 @@ WWAudioClass::WWAudioClass ()
 	  m_PlaybackBits (16),
 	  m_PlaybackStereo (true),
 	  m_ReverbFilter ((HPROVIDER)INVALID_MILES_HANDLE),
-	  m_UpdateTimer (-1),
 	  m_Driver3DPseudo (nullptr),
 	  m_MusicVolume (DEF_MUSIC_VOL),
 	  m_SoundVolume (DEF_SFX_VOL),
@@ -127,8 +110,6 @@ WWAudioClass::WWAudioClass ()
 	  m_EffectsLevel (0),
 	  m_ReverbRoomType (ENVIRONMENT_GENERIC)
 {
-	::InitializeCriticalSection (&MMSLockClass::_MSSLockCriticalSection);
-
 	//
 	// Load the Miles Sound System on runtime instead of importing it into the executable.
 	//
@@ -141,7 +122,6 @@ WWAudioClass::WWAudioClass ()
 	//
 	AIL_startup ();
 	_theInstance = this;
-	_TimerSyncEvent = ::CreateEvent (nullptr, TRUE, FALSE, "WWAUDIO_TIMER_SYNC");
 
 	//
 	// Set some default values
@@ -172,10 +152,6 @@ WWAudioClass::~WWAudioClass ()
 	MilesLoader::unload ();
 
 	_theInstance = nullptr;
-	::CloseHandle(_TimerSyncEvent);
-	_TimerSyncEvent = nullptr;
-
-	::DeleteCriticalSection (&MMSLockClass::_MSSLockCriticalSection);
 
 	//
 	//	Free the list of logical "types".
@@ -1825,12 +1801,9 @@ WWAudioClass::Is_Disabled () const
 		//
 		//	Read the disabled key from the registry
 		//
-		RegistryClass registry ("SOFTWARE\\Westwood\\WWAudio");
-		if (registry.Is_Valid ()) {
-			if (registry.Get_Int ("Disabled", 0) == 1) {
-				_disabled = true;
-				WWDEBUG_SAY (("WWAudio: Audio system disabled in registry."));
-			}
+		if (Is_Disabled_In_Registry ()) {
+			_disabled = true;
+			WWDEBUG_SAY (("WWAudio: Audio system disabled in registry."));
 		}
 	}
 
@@ -1913,22 +1886,6 @@ WWAudioClass::Initialize
 void
 WWAudioClass::Shutdown ()
 {
-	//
-	// If there is a timer running, then stop the timer...
-	//
-	if (m_UpdateTimer != -1) {
-
-		// Kill the timer
-		::AIL_stop_timer (m_UpdateTimer);
-		::AIL_release_timer_handle (m_UpdateTimer);
-		m_UpdateTimer = -1;
-
-		// Wait for the timer callback function to end
-		::WaitForSingleObject (_TimerSyncEvent, 20000);
-		::CloseHandle (_TimerSyncEvent);
-		_TimerSyncEvent = nullptr;
-	}
-
 	//
 	// Stop all sounds from playing
 	//
@@ -2333,68 +2290,6 @@ WWAudioClass::Load_From_Registry (const char *subkey_name)
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 //
-//	Load_From_Registry
-//
-////////////////////////////////////////////////////////////////////////////////////////////
-bool
-WWAudioClass::Load_From_Registry
-(
-	const char *	subkey_name,
-	StringClass &	device_name,
-	bool &			is_stereo,
-	int &				bits,
-	int &				hertz,
-	bool &			sound_enabled,
-	bool &			music_enabled,
-	float &			sound_volume,
-	float &			music_volume
-)
-{
-	bool retval = false;
-
-	//
-	//	Attempt to open the registry key
-	//
-	RegistryClass registry (subkey_name);
-	if (registry.Is_Valid ()) {
-
-		//
-		//	Read the device name into a string object
-		//
-		char temp_buffer[256] = { 0 };
-		registry.Get_String (VALUE_NAME_DEVICE_NAME, temp_buffer, sizeof (temp_buffer));
-		device_name = temp_buffer;
-
-		//
-		//	Read the 2D settings
-		//
-		is_stereo	= (registry.Get_Int (VALUE_NAME_IS_STEREO, true) == 1);
-		bits			= registry.Get_Int (VALUE_NAME_BITS, 16);
-		hertz			= registry.Get_Int (VALUE_NAME_HERTZ, 44100);
-
-		//
-		//	Read the sound/music enabled settings
-		//
-		music_enabled	= (registry.Get_Int (VALUE_NAME_MUSIC_ENABLED, 1) == 1);
-		sound_enabled	= (registry.Get_Int (VALUE_NAME_SOUND_ENABLED, 1) == 1);
-
-		//
-		//	Read the volume information
-		//
-		music_volume	= registry.Get_Int (VALUE_NAME_MUSIC_VOL, 100) / 100.0F;
-		sound_volume	= registry.Get_Int (VALUE_NAME_SOUND_VOL, 100) / 100.0F;
-		music_volume	= WWMath::Clamp (music_volume, 0, 1.0F);
-		sound_volume	= WWMath::Clamp (sound_volume, 0, 1.0F);
-
-		retval		= true;
-	}
-
-	return retval;
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////
-//
 //	Save_To_Registry
 //
 ////////////////////////////////////////////////////////////////////////////////////////////
@@ -2423,53 +2318,6 @@ WWAudioClass::Save_To_Registry (const char *subkey_name)
 	//
 	return Save_To_Registry (subkey_name, device_name, m_PlaybackStereo, m_PlaybackBits, m_PlaybackRate,
 				m_AreSoundEffectsEnabled, m_IsMusicEnabled, m_SoundVolume, m_MusicVolume);
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////
-//
-//	Save_To_Registry
-//
-////////////////////////////////////////////////////////////////////////////////////////////
-bool
-WWAudioClass::Save_To_Registry
-(
-	const char *			subkey_name,
-	const StringClass &	device_name,
-	bool						is_stereo,
-	int						bits,
-	int						hertz,
-	bool						sound_enabled,
-	bool						music_enabled,
-	float						sound_volume,
-	float						music_volume
-
-)
-{
-	bool retval = false;
-
-	//
-	//	Attempt to open the registry key
-	//
-	RegistryClass registry (subkey_name);
-	if (registry.Is_Valid ()) {
-
-		//
-		//	Save the settings to the registry
-		//
-		registry.Set_String (VALUE_NAME_DEVICE_NAME, device_name);
-		registry.Set_Int (VALUE_NAME_IS_STEREO, is_stereo);
-		registry.Set_Int (VALUE_NAME_BITS, bits);
-		registry.Set_Int (VALUE_NAME_HERTZ, hertz);
-		registry.Set_Int (VALUE_NAME_MUSIC_ENABLED,	music_enabled);
-		registry.Set_Int (VALUE_NAME_SOUND_ENABLED,	sound_enabled);
-		registry.Set_Int (VALUE_NAME_MUSIC_VOL,		music_volume * 100);
-		registry.Set_Int (VALUE_NAME_SOUND_VOL,		sound_volume * 100);
-
-		retval = true;
-	}
-
-	return retval;
 }
 
 

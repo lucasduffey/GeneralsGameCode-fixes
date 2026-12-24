@@ -46,6 +46,16 @@ class SoundBufferClass;
 class ListenerHandleClass;
 
 
+/////////////////////////////////////////////////////////////////////
+//	Typedefs and constants
+/////////////////////////////////////////////////////////////////////
+
+// Is large enough to hold a pointer on all supported platforms.
+typedef unsigned long MILES_HANDLE;
+
+const MILES_HANDLE INVALID_MILES_HANDLE			= (MILES_HANDLE)-1;
+
+
 //////////////////////////////////////////////////////////////////////
 //
 //	SoundHandleClass
@@ -83,7 +93,7 @@ public:
 	//
 	//	Initialization
 	//
-	virtual void	Set_Miles_Handle (uint32 handle) = 0;
+	virtual void	Set_Miles_Handle (MILES_HANDLE handle) = 0;
 	virtual void	Initialize (SoundBufferClass *buffer);
 
 	//

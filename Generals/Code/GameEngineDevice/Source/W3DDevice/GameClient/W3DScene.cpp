@@ -56,12 +56,14 @@
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/sortingrenderer.h"
+#include "WW3D2/rendererdefs.h"
+#ifdef EXTENDED_STATS
 #include "WW3D2/dx8wrapper.h"
+#endif
 #include "WW3D2/Renderer.h"
 #include "WW3D2/light.h"
 #include "WW3D2/matpass.h"
 #include "WW3D2/shader.h"
-#include "WW3D2/dx8caps.h"
 #include "WW3D2/colorspace.h"
 
 
@@ -945,7 +947,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 			//wireframe should be visible.
 			///@todo: Clearing to black may not be needed if the scene already did the clear.
 			Renderer::Set_Color_Write_Mask(RenderColorWrite_Alpha);
-			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 0);
+			Renderer::Set_Z_Bias(0);
 			//Since all objects will be rendered with same material, disable resetting until all are done.
 			m_maskMaterialPass->setAllowUninstall(FALSE);
 
@@ -970,7 +972,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 			///@todo: Clearing to black may not be needed if the scene already did the clear.
 			Renderer::Clear(true, false, Vector3(0.0f,0.0f,0.0f),1.0f);	// Clear color but not z
 			Renderer::Set_Color_Write_Mask(RenderColorWrite_Alpha);
-			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 0);
+			Renderer::Set_Z_Bias(0);
 
 			//We're only filling the z-buffer so ignore normal textures and state changes to speed things up.
 			m_customPassMode = SCENE_PASS_ALPHA_MASK;
@@ -994,7 +996,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 			rinfo.Camera.Set_Zbuffer_Range(nearZ, farZ-ZBias);
 			rinfo.Camera.Apply();
 
-//			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 4);
+//			Renderer::Set_Z_Bias(4);
 			Customized_Render(rinfo);	//render wireframe where z-test passes
 			Flush(rinfo);
 			Renderer::Set_Fill_Mode(RenderFillMode_Solid);
@@ -1002,7 +1004,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 			rinfo.Camera.Set_Zbuffer_Range(nearZ, farZ);
 			rinfo.Camera.Apply();
 
-//			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 0);
+//			Renderer::Set_Z_Bias(0);
 			WW3D::Enable_Texturing(old_enable);
 			WW3D::Enable_Coloring(0);
 
@@ -1014,7 +1016,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 
 			//Disable writes to color buffer to save memory bandwidth - we only need Z.
 			Renderer::Set_Color_Write_Mask(RenderColorWrite_None);
-			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 0);
+			Renderer::Set_Z_Bias(0);
 			Customized_Render(rinfo);
 			Flush(rinfo);
 			//Re-enable writes to color buffer.
@@ -1024,7 +1026,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 			case EXTRA_PASS_LINE:
 				WW3D::Enable_Texturing(false);
 				Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);
-				DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 7);
+				Renderer::Set_Z_Bias(7);
 				Customized_Render(rinfo);
 				break;
 			case EXTRA_PASS_CLEAR_LINE:
@@ -1032,13 +1034,13 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 				WW3D::Enable_Texturing(false);
 				WW3D::Enable_Coloring(0xff008000);
 				Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);
-				DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 7);
+				Renderer::Set_Z_Bias(7);
 				Customized_Render(rinfo);
 				break;
 			}
 			Flush(rinfo);
 			Renderer::Set_Fill_Mode(RenderFillMode_Solid);
-			DX8Wrapper::Set_DX8_Render_State (D3DRS_ZBIAS, 0);
+			Renderer::Set_Z_Bias(0);
 			WW3D::Enable_Texturing(old_enable);
 			WW3D::Enable_Coloring(0);
 			ShaderClass::Invalidate();
@@ -1195,10 +1197,7 @@ Int playerIndexToColorIndex(Int playerIndex)
 stencil mask*/
 void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool clear=FALSE)
 {
-	struct _TRANSLITVERTEX {
-	    Vector4 p;
-		DWORD color;   // diffuse color
-	} v[4];
+	RenderScreenVertex v[4];
 
 	Int xpos, ypos, width, height;
 
@@ -1206,14 +1205,10 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 	width=TheTacticalView->getWidth();
 	height=TheTacticalView->getHeight();
 
-    v[0].p.Set(xpos+width, ypos+height, 0.0f, 1.0f );
-    v[1].p.Set(xpos+width, 0, 0.0f, 1.0f );
-    v[2].p.Set(xpos, ypos+height, 0.0f, 1.0f );
-    v[3].p.Set(xpos,  0, 0.0f, 1.0f );
-    v[0].color = color;
-    v[1].color = color;
-    v[2].color = color;
-    v[3].color = color;
+    v[0].Set(xpos+width, ypos+height, 0.0f, 1.0f, color );
+    v[1].Set(xpos+width, 0, 0.0f, 1.0f, color );
+    v[2].Set(xpos, ypos+height, 0.0f, 1.0f, color );
+    v[3].Set(xpos,  0, 0.0f, 1.0f, color );
 
 	Renderer::Set_Shader(PlayerColorShader);
 	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
@@ -1221,19 +1216,11 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 	REF_PTR_RELEASE(vmat);
 	Renderer::Apply_Render_State_Changes();	//force update all render states
 
-	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	if (!m_pDev)
-		return;	//need device to render anything.
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	m_pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
-
 	// Set stencil states
 	Renderer::Set_Stencil_Enable(true);
 	Renderer::Set_Depth_Test_Enable(true);
-	DWORD	oldColorWriteEnable=0x12345678;
+	Bool restoreColorWriteMask = FALSE;
+	RenderColorWriteMask oldColorWriteMask = RenderColorWrite_None;
 	if (clear)
 	{
 		//we want to clear the stencil buffer to some known value wherever a player index is stored
@@ -1248,10 +1235,11 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 		Renderer::Set_Depth_Compare(RenderCompare_Never);	//fail all access to the frame buffer to improve memory bandwidth
 
 		//disable writes to color buffer
-		if (DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE)
+		if (Renderer::Supports_Color_Write_Mask())
 		{
-			DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_COLORWRITEENABLE, &oldColorWriteEnable);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,0);
+			oldColorWriteMask = Renderer::Get_Color_Write_Mask();
+			restoreColorWriteMask = TRUE;
+			Renderer::Set_Color_Write_Mask(RenderColorWrite_None);
 		}
 		else
 		{
@@ -1275,8 +1263,9 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 		Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 	}
 
-	if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
-		m_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANSLITVERTEX));
+	//draw polygons like this is very inefficient but for only 2 triangles, it's
+	//not worth bothering with index/vertex buffers.
+	Renderer::Draw_Screen_Space_Strip(v, 4);
 
 	// turn off the stencil buffer
 	Renderer::Set_Stencil_Enable(false);
@@ -1284,8 +1273,8 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 	Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_Zero);
 	Renderer::Set_Depth_Compare(RenderCompare_Always);
 
-	if (oldColorWriteEnable != 0x12345678)
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,oldColorWriteEnable);
+	if (restoreColorWriteMask)
+		Renderer::Set_Color_Write_Mask(oldColorWriteMask);
 
 }
 
@@ -1375,7 +1364,7 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 					RGB_To_HSV(hsv,Vector3(((color>>16)&0xff)/255.0f,((color>>8)&0xff)/255.0f,(color &0xff)/255.0f));
 					hsv.Z*=TheGlobalData->m_occludedLuminanceScale;
 					HSV_To_RGB(rgb,hsv);
-					visiblePlayerColors[numVisiblePlayerColors++]=DX8Wrapper::Convert_Color(rgb,0.5f);
+					visiblePlayerColors[numVisiblePlayerColors++]=ColorConvertClass::Convert_Color(rgb,0.5f);
 				}
 
 				Int thisPlayerColorIndex=playerColorIndex[k];
@@ -1485,7 +1474,7 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 	//Reset scene ambient because we sometimes mess around with it to make objects
 	//glow, etc. when processing drawables.  This is a good place to do it because this
 	//function gets called right after we flush regular render objects.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_AMBIENT,DX8Wrapper::Convert_Color(this->Get_Ambient_Light(),0.0f));
+	Renderer::Set_Ambient(this->Get_Ambient_Light());
 }
 
 /*Version which does not require stencil buffer*/
@@ -1558,7 +1547,7 @@ void RTS3DScene::flushOccludedObjects(RenderInfoClass & rinfo)
 	//Reset scene ambient because we sometimes mess around with it to make objects
 	//glow, etc. when processing drawables.  This is a good place to do it because this
 	//function gets called right after we flush regular render objects.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_AMBIENT,DX8Wrapper::Convert_Color(this->Get_Ambient_Light(),0.0f));
+	Renderer::Set_Ambient(this->Get_Ambient_Light());
 }
 
 void RTS3DScene::flushTranslucentObjects(RenderInfoClass & rinfo)
@@ -1590,7 +1579,7 @@ void RTS3DScene::flushTranslucentObjects(RenderInfoClass & rinfo)
 	//Reset scene ambient because we sometimes mess around with it to make objects
 	//glow, etc. when processing drawables.  This is a good place to do it because this
 	//function gets called right after we flush regular render objects.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_AMBIENT,DX8Wrapper::Convert_Color(this->Get_Ambient_Light(),0.0f));
+	Renderer::Set_Ambient(this->Get_Ambient_Light());
 }
 
 //=============================================================================

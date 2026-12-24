@@ -37,7 +37,8 @@
 #include "texture.h"
 #include "WWDebug/wwprofile.h"
 #include "WWDebug/wwmemlog.h"
-#include "dx8wrapper.h"
+#include "Renderer.h"
+#include "RenderResources.h"
 
 #include <Utility/algorithm_adapter.h>
 
@@ -245,14 +246,14 @@ Render2DSentenceClass::Set_Location (const Vector2 &loc)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 Vector2
-Render2DSentenceClass::Get_Text_Extents (const WCHAR *text)
+Render2DSentenceClass::Get_Text_Extents (const unichar *text)
 {
 	Vector2 extent (0, Font->Get_Char_Height());
 
 	while (*text) {
-		WCHAR ch = *text++;
+		unichar ch = *text++;
 
-		if ( ch != (WCHAR)'\n' ) {
+		if ( ch != (unichar)'\n' ) {
 			extent.X += Font->Get_Char_Spacing( ch );
 		}
 	}
@@ -267,7 +268,7 @@ Render2DSentenceClass::Get_Text_Extents (const WCHAR *text)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 Vector2
-Render2DSentenceClass::Get_Formatted_Text_Extents (const WCHAR *text)
+Render2DSentenceClass::Get_Formatted_Text_Extents (const unichar *text)
 {
 	return Build_Sentence_Not_Centered(text, nullptr, nullptr, true);
 }
@@ -367,7 +368,7 @@ Render2DSentenceClass::Build_Textures ()
 		//
 		//	Copy the contents of the texture from the surface
 		//
-		DX8Wrapper::_Copy_DX8_Rects (curr_surface->Peek_D3D_Surface (), nullptr, 0, texture_surface->Peek_D3D_Surface (), nullptr);
+		RenderResources::Copy_Surface (curr_surface->Peek_D3D_Surface (), nullptr, texture_surface->Peek_D3D_Surface (), 0, 0);
 		REF_PTR_RELEASE (texture_surface);
 
 		//
@@ -600,7 +601,7 @@ Render2DSentenceClass::Record_Sentence_Chunk ()
 //
 ////////////////////////////////////////////////////////////////////////////////////
 void
-Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExtents)
+Render2DSentenceClass::Allocate_New_Surface (const unichar *text, bool justCalcExtents)
 {
 	if (!justCalcExtents)
 	{
@@ -649,8 +650,9 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 		//	The font does not fit the search range, so use the smallest texture that fits, limited to
 		//	the largest texture the device supports.
 		//
-		const D3DCAPS8 &dx8caps = DX8Wrapper::Get_Current_Caps ()->Get_DX8_Caps ();
-		const int max_device_size = (int)std::min (dx8caps.MaxTextureHeight, dx8caps.MaxTextureWidth);
+		RenderTextureLimits limits;
+		Renderer::Get_Texture_Limits (limits);
+		const int max_device_size = (int)std::min (limits.max_height, limits.max_width);
 		while (max_pow2 > TextureSizeMinPow2 && (1 << max_pow2) > max_device_size) {
 			max_pow2 --;
 		}
@@ -725,7 +727,7 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 	TextureStartX = 0;
 }
 
-float FindStartingXPos( const WCHAR *text )
+float FindStartingXPos( const unichar *text )
 {
 
 	return 1;
@@ -735,7 +737,7 @@ float FindStartingXPos( const WCHAR *text )
 //	Build_Sentence_Centered
 //
 ////////////////////////////////////////////////////////////////////////////////////
-void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX, int *hkY)
+void	Render2DSentenceClass::Build_Sentence_Centered (const unichar *text, int *hkX, int *hkY)
 {
 	float char_height = Font->Get_Char_Height ();
 	int notCenteredHotkeyX = 0;
@@ -761,7 +763,7 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 	//	Loop over all the characters in the string
 	//
 	bool end = false;
-	const WCHAR *word;
+	const unichar *word;
 	int word_width	= 0;
 	int line_width	= 0;
 	int charCount = 0;
@@ -795,7 +797,7 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 					int offset = 0;
 					if (word_width != 0 )
 					{
-						const WCHAR *word_back = word;
+						const unichar *word_back = word;
 						*word_back--;
 						if (*word_back == L' ')
 						{
@@ -875,8 +877,8 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 
 		for(int i = 0; i <= charCount; i++) {
 			// TheSuperHackers @fix The text still to be placed, starting at ch, so a new surface is sized for ch as well.
-			const WCHAR *remaining_text = text;
-			WCHAR ch = *text++;
+			const unichar *remaining_text = text;
+			unichar ch = *text++;
 			dontBlit = false;
 			//
 			//	Determine how much horizontal space this character requires
@@ -986,7 +988,7 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 //	Build_Sentence_NotCentered
 //
 ////////////////////////////////////////////////////////////////////////////////////
-Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, int *hkX, int *hkY, bool justCalcExtents)
+Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const unichar *text, int *hkX, int *hkY, bool justCalcExtents)
 {
 	Vector2 cursor = Cursor;
 	int textureStartX = TextureStartX;
@@ -1026,8 +1028,8 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 	//
 	while (text != nullptr) {
 		// TheSuperHackers @fix The text still to be placed, starting at ch, so a new surface is sized for ch as well.
-		const WCHAR *remaining_text = text;
-		WCHAR ch = *text++;
+		const unichar *remaining_text = text;
+		unichar ch = *text++;
 		dontBlit = false;
 		//
 		//	Determine how much horizontal space this character requires
@@ -1081,7 +1083,7 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 					//
 					//	Find the length of the next word
 					//
-					const WCHAR *word	= text;
+					const unichar *word	= text;
 					float word_width	= char_spacing;
 					while ((*word != 0) && (*word > L' ')) {
 						if(ParseHotKey && (*word == L'&') && (*word+1 != 0) && (*word+1 > L' ') && (*word+1 != L'\n'))
@@ -1191,7 +1193,7 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 //
 ////////////////////////////////////////////////////////////////////////////////////
 void
-Render2DSentenceClass::Build_Sentence (const WCHAR *text, int *hkX, int *hkY)
+Render2DSentenceClass::Build_Sentence (const unichar *text, int *hkX, int *hkY)
 {
 	if (text == nullptr) {
 		return ;
@@ -1214,12 +1216,6 @@ Render2DSentenceClass::Build_Sentence (const WCHAR *text, int *hkX, int *hkY)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 FontCharsClass::FontCharsClass () :
-	OldGDIFont(	nullptr ),
-	OldGDIBitmap( nullptr ),
-	GDIFont( nullptr ),
-	GDIBitmap( nullptr ),
-	GDIBitmapBits ( nullptr ),
-	MemDC( nullptr ),
 	CurrPixelOffset( 0 ),
 	PointSize( 0 ),
 	CharHeight( 0 ),
@@ -1245,7 +1241,7 @@ FontCharsClass::FontCharsClass () :
 FontCharsClass::~FontCharsClass ()
 {
 	Free_Glyph_Cache();
-	Free_GDI_Font();
+	Rasterizer.Free();
 }
 
 
@@ -1268,7 +1264,7 @@ FontCharsClass::Free_Glyph_Cache ()
 
 	//
 	//	The character arrays are gone, so the unicode range has to start over as well.
-	//	The GDI font and the derived metrics are deliberately kept, so Store_GDI_Char
+	//	The font and the derived metrics are deliberately kept, so Store_Char
 	//	can rebuild any glyph that is asked for again without recreating this object.
 	//
 	CurrPixelOffset = 0;
@@ -1283,7 +1279,7 @@ FontCharsClass::Free_Glyph_Cache ()
 //
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClassCharDataStruct *
-FontCharsClass::Get_Char_Data (WCHAR ch)
+FontCharsClass::Get_Char_Data (unichar ch)
 {
 	const FontCharsClassCharDataStruct *retval = nullptr;
 
@@ -1305,7 +1301,7 @@ FontCharsClass::Get_Char_Data (WCHAR ch)
 	//	If the character wasn't found, then add it to our list
 	//
 	if ( retval == nullptr ) {
-		retval = Store_GDI_Char( ch );
+		retval = Store_Char( ch );
 	}
 
 	WWASSERT( retval->Value == ch );
@@ -1319,7 +1315,7 @@ FontCharsClass::Get_Char_Data (WCHAR ch)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClass *
-FontCharsClass::Get_Char_Font (WCHAR ch) const
+FontCharsClass::Get_Char_Font (unichar ch) const
 {
 	//
 	//	Characters outside the first 256 come from the alternate Unicode font, if there is one
@@ -1338,7 +1334,7 @@ FontCharsClass::Get_Char_Font (WCHAR ch) const
 //
 ////////////////////////////////////////////////////////////////////////////////////
 int
-FontCharsClass::Get_Char_Width (WCHAR ch)
+FontCharsClass::Get_Char_Width (unichar ch)
 {
 	const FontCharsClassCharDataStruct	* data = Get_Char_Data( ch );
 	if ( data != nullptr ) {
@@ -1355,7 +1351,7 @@ FontCharsClass::Get_Char_Width (WCHAR ch)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 int
-FontCharsClass::Get_Char_Spacing (WCHAR ch)
+FontCharsClass::Get_Char_Spacing (unichar ch)
 {
 	const FontCharsClassCharDataStruct	* data = Get_Char_Data( ch );
 	if ( data != nullptr ) {
@@ -1374,7 +1370,7 @@ FontCharsClass::Get_Char_Spacing (WCHAR ch)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 void
-FontCharsClass::Blit_Char (WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, int y)
+FontCharsClass::Blit_Char (unichar ch, uint16 *dest_ptr, int dest_stride, int x, int y)
 {
 	const FontCharsClassCharDataStruct	* data = Get_Char_Data( ch );
 	if ( data != nullptr && data->Width != 0 ) {
@@ -1398,7 +1394,7 @@ FontCharsClass::Blit_Char (WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, i
 
 		//
 		//	Copy the data from the src buffer to the destination, rebuilding the A4R4G4B4 texel
-		//	from the stored coverage value the same way Store_GDI_Char used to compose it.
+		//	from the stored coverage value the same way Store_Char used to compose it.
 		//
 		for ( row = 0; row < glyph_rows; row ++ ) {
 			for ( int col = 0; col < data->Width; col ++ ) {
@@ -1426,69 +1422,51 @@ FontCharsClass::Blit_Char (WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, i
 
 ////////////////////////////////////////////////////////////////////////////////////
 //
-//	Store_GDI_Char
+//	Store_Char
 //
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClassCharDataStruct *
-FontCharsClass::Store_GDI_Char (WCHAR ch)
+FontCharsClass::Store_Char (unichar ch)
 {
 	const int width = GlyphBitmapWidth;
 	const int height = GlyphBitmapHeight;
 
 	//
-	//	Draw the character into the memory DC
+	//	Draw the character into the scratch bitmap and get its size
 	//
-	RECT rect = { 0, 0, width, height };
 	int xOrigin = 0;
 	if (ch == 'W') {
 		xOrigin = 1;
 	}
-	::ExtTextOutW( MemDC, xOrigin, 0, ETO_OPAQUE, &rect, &ch, 1, nullptr);
+	int char_width = 0;
+	int char_height = 0;
+	Rasterizer.Draw_Char( ch, xOrigin, char_width, char_height );
+	char_width += PixelOverlap + xOrigin;
 
 	//
-	//	Get the size of the character we just drew
-	//
-	SIZE char_size = { 0 };
-	::GetTextExtentPoint32W( MemDC, &ch, 1, &char_size );
-	char_size.cx += PixelOverlap + xOrigin;
-
-	//
-	//	TheSuperHackers @fix ExtTextOutW clipped the glyph to the scratch bitmap, so the copy
-	//	below must not read beyond it either, whatever extent GDI reports. A malformed font can
+	//	TheSuperHackers @fix The rasterizer clipped the glyph to the scratch bitmap, so the copy
+	//	below must not read beyond it either, whatever extent it reports. A malformed font can
 	//	report nothing at all, which leaves a character of zero width that everything skips.
 	//
-	char_size.cx = std::min (width, std::max (0, (int)char_size.cx));
-	char_size.cy = std::min (height, std::max (0, (int)char_size.cy));
+	char_width = std::min (width, std::max (0, char_width));
+	char_height = std::min (height, std::max (0, char_height));
 
 	//
 	//	Get a pointer to the surface that this character should use
 	//
-	Update_Current_Buffer( char_size.cx );
+	Update_Current_Buffer( char_width );
 	uint8* glyph_buffer_p = BufferList[BufferList.Count () - 1].Buffer + CurrPixelOffset;
 	uint8* curr_buffer_p = glyph_buffer_p;
 
 	//
 	//	Copy the BMP contents to the buffer
 	//
-	int stride = (((width * 3) + 3) & ~3);
-	for (int row = 0; row < char_size.cy; row ++) {
+	for (int row = 0; row < char_height; row ++) {
+		Rasterizer.Copy_Row( row, char_width, curr_buffer_p );
 
-		//
-		//	Compute the indices into the BMP and surface
-		//
-		int index = (row * stride);
-
-		//
-		//	Loop over each column
-		//
-		for (int col = 0; col < char_size.cx; col ++) {
-
-			//
-			//	Get the pixel color at this location
-			//
-			uint8 pixel_value = GDIBitmapBits[index];
-			index += 3;
 #ifdef TEST_PLACEMENT
+		for (int col = 0; col < char_width; col ++) {
+			uint8 & pixel_value = curr_buffer_p[col];
  			if (row==CharHeight-1&&col==0) {
  				pixel_value = 0xff;
  			}
@@ -1501,39 +1479,38 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
  			if (row==1&&col==1) {
  				pixel_value = 0xff;
  			}
- 			if (row==CharHeight-1&&col==char_size.cx-1-PixelOverlap) {
+ 			if (row==CharHeight-1&&col==char_width-1-PixelOverlap) {
  				pixel_value = 0xff;
  			}
- 			if (row==CharHeight-2&&col==char_size.cx-2-PixelOverlap) {
+ 			if (row==CharHeight-2&&col==char_width-2-PixelOverlap) {
  				pixel_value = 0xff;
  			}
- 			if (row==0&&col==char_size.cx-1-PixelOverlap) {
+ 			if (row==0&&col==char_width-1-PixelOverlap) {
  				pixel_value = 0xff;
  			}
- 			if (row==1&&col==char_size.cx-2-PixelOverlap) {
+ 			if (row==1&&col==char_width-2-PixelOverlap) {
  				pixel_value = 0xff;
  			}
  			if (pixel_value == 0x00) {
  				pixel_value = 0x40;
  			}
+		}
 #endif
 
-			//
-			//	Store the raw intensity.
-			//	TheSuperHackers @tweak The glyph is cached as one byte of GDI coverage per pixel.
-			//	Blit_Char rebuilds the A4R4G4B4 texel from it, which is exact because the stored
-			//	color only ever depends on whether the coverage is zero.
-			//
-			*curr_buffer_p++ = pixel_value;
-		}
+		//
+		//	TheSuperHackers @tweak The glyph is cached as one byte of coverage per pixel.
+		//	Blit_Char rebuilds the A4R4G4B4 texel from it, which is exact because the stored
+		//	color only ever depends on whether the coverage is zero.
+		//
+		curr_buffer_p += char_width;
 	}
 
 	//
-	//	TheSuperHackers @fix Blit_Char always reads CharHeight rows, so any row GDI did not
+	//	TheSuperHackers @fix Blit_Char always reads CharHeight rows, so any row the font did not
 	//	report must not be left at whatever the freshly allocated block happened to contain.
 	//
-	if (char_size.cy < CharHeight) {
-		::memset (curr_buffer_p, 0, (CharHeight - char_size.cy) * char_size.cx);
+	if (char_height < CharHeight) {
+		::memset (curr_buffer_p, 0, (CharHeight - char_height) * char_width);
 	}
 
 	//
@@ -1541,7 +1518,7 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 	//
 	FontCharsClassCharDataStruct *char_data	= W3DNEW FontCharsClassCharDataStruct;
 	char_data->Value				= ch;
-	char_data->Width				= char_size.cx;
+	char_data->Width				= char_width;
 	char_data->Buffer				= glyph_buffer_p;
 
 	//
@@ -1555,9 +1532,9 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 
 	//
 	//	Advance the character position. This matches both what Update_Current_Buffer reserved and
-	//	what Blit_Char reads back; char_size.cx already includes PixelOverlap.
+	//	what Blit_Char reads back; char_width already includes PixelOverlap.
 	//
-	CurrPixelOffset += (char_size.cx * CharHeight);
+	CurrPixelOffset += (char_width * CharHeight);
 
 	//
 	//	Return the index of the entry we just added
@@ -1614,14 +1591,12 @@ FontCharsClass::Update_Current_Buffer (int char_width)
 
 ////////////////////////////////////////////////////////////////////////////////////
 //
-//	Create_GDI_Font
+//	Create_Font
 //
 ////////////////////////////////////////////////////////////////////////////////////
 bool
-FontCharsClass::Create_GDI_Font (const char *font_name)
+FontCharsClass::Create_Font (const char *font_name)
 {
-	HDC screen_dc = ::GetDC ((HWND)WW3D::Get_Window());
-
 	const char *fontToUseForGenerals = "Arial";
 	bool doingGenerals = false;
 	if (strcmp(font_name, "Generals")==0) {
@@ -1633,7 +1608,8 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	//	Calculate the height of the font in logical units
 	//
 	const int dotsPerInch = 96; // always use 96.	jba.
-	int font_height = -MulDiv (PointSize, dotsPerInch, 72);
+	const int scaled_size = PointSize * dotsPerInch;
+	int font_height = -((scaled_size + (scaled_size < 0 ? -36 : 36)) / 72); // rounded to the nearest pixel
 
 	int fontWidth = 0; // use font default.
 	if (doingGenerals) {
@@ -1646,51 +1622,31 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	if (PixelOverlap<0) PixelOverlap = 0;
 	if (PixelOverlap>4) PixelOverlap = 4;
 	//
-	//	Create the Windows font
-	//
-	DWORD bold		= IsBold ? FW_BOLD : FW_NORMAL;
-	DWORD italic	= 0;
-	GDIFont			= ::CreateFont (font_height, fontWidth, 0, 0, bold, italic,
-								FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-								CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-								VARIABLE_PITCH, font_name);
-
-	//
-	//	Create a device context we can select the font and bitmap into
-	//
-	MemDC = ::CreateCompatibleDC (screen_dc);
-
-	//
-	//	TheSuperHackers @fix Select the font and read its metrics before creating the scratch
+	//	TheSuperHackers @fix Create the font and read its metrics before creating the scratch
 	//	bitmap below, because that bitmap is sized from them. The point size alone cannot give a
-	//	safe size: a font is free to report a tmHeight or a tmMaxCharWidth larger than any guess
-	//	made from it, and Store_GDI_Char copies as many rows and columns as GDI reports.
+	//	safe size: a font is free to report a height or a maximum character width larger than any guess
+	//	made from it, and Store_Char copies as many rows and columns as the font reports.
 	//
-	OldGDIFont = (HFONT)::SelectObject (MemDC, GDIFont);
-
-	//
-	//	Lookup the pixel height of the font
-	//
-	TEXTMETRIC text_metric = { 0 };
-	::GetTextMetrics (MemDC, &text_metric);
-	CharHeight = text_metric.tmHeight;
-	CharAscent = text_metric.tmAscent;
-	CharOverhang = text_metric.tmOverhang;
+	GlyphFontMetrics metrics = { 0 };
+	const bool has_font = Rasterizer.Create_Font( font_name, -font_height, fontWidth, IsBold, metrics );
+	CharHeight = metrics.Height;
+	CharAscent = metrics.Ascent;
+	CharOverhang = metrics.Overhang;
 	if (doingGenerals) {
 		CharOverhang = 0;
 	}
 
 	//
-	//	The scratch bitmap must hold the widest glyph, the overlap column that Store_GDI_Char
+	//	The scratch bitmap must hold the widest glyph, the overlap column that Store_Char
 	//	appends to it and the one pixel it shifts 'W' by.
 	//
-	GlyphBitmapWidth = (int)text_metric.tmMaxCharWidth + std::max (0, (int)text_metric.tmOverhang) + PixelOverlap + 1;
+	GlyphBitmapWidth = metrics.MaxCharWidth + std::max (0, metrics.Overhang) + PixelOverlap + 1;
 
 	// Sanity check. A font reporting absurd metrics renders clipped
 	// rather than allocating an absurd bitmap and absurd glyph buffers.
 	const int max_glyph_extent = PointSize * 4 + 8;
-	// The width is never smaller than the PointSize*2 of the retail font bitmap, because tmMaxCharWidth
-	// only covers the font's own glyphs. GDI substitutes glyphs from other fonts for characters the
+	// The width is never smaller than the PointSize*2 of the retail font bitmap, because MaxCharWidth
+	// only covers the font's own glyphs. Windows substitutes glyphs from other fonts for characters the
 	// font lacks, and those can be wider than anything a narrow font such as Batang reports.
 	const int min_glypth_width = PointSize * 2;
 
@@ -1708,93 +1664,21 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	GlyphBlockBytes = std::max (GlyphCellBytes, GlyphBlockBytes);
 
 	//
-	// Set-up the fields of the BITMAPINFOHEADER
-	//	Note: Top-down DIBs use negative height in Win32.
+	// Create the bitmap that the characters are drawn into
 	//
-	BITMAPINFOHEADER bitmap_info = { 0 };
-	bitmap_info.biSize				= sizeof (BITMAPINFOHEADER);
-	bitmap_info.biWidth				= GlyphBitmapWidth;
-	bitmap_info.biHeight			= -GlyphBitmapHeight;
-	bitmap_info.biPlanes				= 1;
-	bitmap_info.biBitCount			= 24;
-	bitmap_info.biCompression		= BI_RGB;
-	bitmap_info.biSizeImage			= (((GlyphBitmapWidth * 3) + 3) & ~3) * GlyphBitmapHeight;
-	bitmap_info.biXPelsPerMeter	= 0;
-	bitmap_info.biYPelsPerMeter	= 0;
-	bitmap_info.biClrUsed			= 0;
-	bitmap_info.biClrImportant		= 0;
+	const bool has_bitmap = Rasterizer.Create_Bitmap( GlyphBitmapWidth, GlyphBitmapHeight );
 
-	//
-	// Create a bitmap that we can access the bits directly of
-	//
-	GDIBitmap	= ::CreateDIBSection (	screen_dc,
-													(const BITMAPINFO *)&bitmap_info,
-													DIB_RGB_COLORS,
-													(void **)&GDIBitmapBits,
-													nullptr,
-													0L);
-
-	//
-	// Release our temporary screen DC
-	//
-	::ReleaseDC ((HWND)WW3D::Get_Window(), screen_dc);
-
-	//
-	//	Now select the BMP into the DC
-	//
-	OldGDIBitmap	= (HBITMAP)::SelectObject (MemDC, GDIBitmap);
-	::SetBkColor (MemDC, RGB (0, 0, 0));
-	::SetTextColor (MemDC, RGB (255, 255, 255));
-
-	return GDIFont != nullptr && GDIBitmap != nullptr;
+	return has_font && has_bitmap;
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////////
 //
-//	Free_GDI_Font
-//
-////////////////////////////////////////////////////////////////////////////////////
-void
-FontCharsClass::Free_GDI_Font ()
-{
-	//
-	//	Select the old font back into the DC and delete
-	// our font object
-	//
-	if ( GDIFont != nullptr ) {
-		::SelectObject( MemDC, OldGDIFont );
-		::DeleteObject( GDIFont );
-		GDIFont = nullptr;
-	}
-
-	//
-	//	Select the old bitmap back into the DC and delete
-	// our bitmap object
-	//
-	if ( GDIBitmap != nullptr ) {
-		::SelectObject( MemDC, OldGDIBitmap );
-		::DeleteObject( GDIBitmap );
-		GDIBitmap = nullptr;
-	}
-
-	//
-	//	Delete our memory DC
-	//
-	if ( MemDC != nullptr ) {
-		::DeleteDC( MemDC );
-		MemDC = nullptr;
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////
-//
-//	Initialize_GDI_Font
+//	Initialize_Font
 //
 ////////////////////////////////////////////////////////////////////////////////////
 bool
-FontCharsClass::Initialize_GDI_Font (const char *font_name, int point_size, bool is_bold)
+FontCharsClass::Initialize_Font (const char *font_name, int point_size, bool is_bold)
 {
 	//
 	//	Build a unique name from the font name and its size
@@ -1804,14 +1688,14 @@ FontCharsClass::Initialize_GDI_Font (const char *font_name, int point_size, bool
 	//
 	//	Remember these settings
 	//
-	GDIFontName	= font_name;
+	FontName	= font_name;
 	PointSize	= point_size;
 	IsBold		= is_bold;
 
 	//
 	//	Create the actual font object
 	//
-	return Create_GDI_Font (font_name);
+	return Create_Font (font_name);
 }
 
 
@@ -1828,7 +1712,7 @@ FontCharsClass::Is_Font (const char *font_name, int point_size, bool is_bold)
 	//
 	//	Check to see if both the name and height matches...
 	//
-	if (	(GDIFontName.Compare_No_Case (font_name) == 0) &&
+	if (	(FontName.Compare_No_Case (font_name) == 0) &&
 			(point_size == PointSize) &&
 			(is_bold == IsBold))
 	{
@@ -1845,7 +1729,7 @@ FontCharsClass::Is_Font (const char *font_name, int point_size, bool is_bold)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 void
-FontCharsClass::Grow_Unicode_Array (WCHAR ch)
+FontCharsClass::Grow_Unicode_Array (unichar ch)
 {
 	//
 	//	Don't do anything if character is in the ASCII range

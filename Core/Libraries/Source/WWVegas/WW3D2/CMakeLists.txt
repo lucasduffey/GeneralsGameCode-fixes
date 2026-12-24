@@ -13,7 +13,6 @@ set(WW3D2_SRC
     #assetmgr.h
     assetstatus.cpp
     assetstatus.h
-    Backend/DX8Backend.cpp
     bitmaphandler.cpp
     bitmaphandler.h
     bmp2d.cpp
@@ -25,6 +24,7 @@ set(WW3D2_SRC
     #classid.h # unused
     collect.cpp
     collect.h
+    colorconvert.h
     colorspace.h
     coltest.cpp
     coltest.h
@@ -42,8 +42,6 @@ set(WW3D2_SRC
     distlod.cpp
     distlod.h
     dllist.h
-    dx8caps.cpp
-    dx8caps.h
     dx8convert.h
     dx8fvf.cpp
     dx8fvf.h
@@ -60,16 +58,11 @@ set(WW3D2_SRC
     dx8texman.h
     dx8vertexbuffer.cpp
     dx8vertexbuffer.h
-    dx8wrapper.cpp
-    dx8wrapper.h
     dynamesh.cpp
     dynamesh.h
     font3d.cpp
     font3d.h
-    formconv.cpp
-    formconv.h
-    FramGrab.cpp
-    framgrab.h
+    glyphrasterizer.h
     hanim.cpp
     hanim.h
     #hanimmgr.cpp
@@ -158,8 +151,11 @@ set(WW3D2_SRC
     render2dsentence.cpp
     render2dsentence.h
     Renderer.h
+    RenderResources.h
+    rendererdefs.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
+    renderstate.h
     rendobj.cpp
     rendobj.h
     #rinfo.cpp
@@ -214,6 +210,7 @@ set(WW3D2_SRC
     texturethumbnail.cpp
     texturethumbnail.h
     vertmaterial.cpp
+    vertexformat.h
     vertmaterial.h
     visrasterizer.cpp
     visrasterizer.h
@@ -232,6 +229,29 @@ set(WW3D2_SRC
     ww3dformat.h
     ww3dtrig.h
 )
+
+if(WIN32)
+    list(APPEND WW3D2_SRC
+        Backend/DX8Backend.cpp
+        Backend/DX8Resources.cpp
+        Backend/DX8Shader.cpp
+        dx8caps.cpp
+        dx8caps.h
+        dx8wrapper.cpp
+        dx8wrapper.h
+        formconv.cpp
+        formconv.h
+        FramGrab.cpp
+        framgrab.h
+        glyphrasterizerwin32.cpp
+    )
+else()
+    list(APPEND WW3D2_SRC
+        Backend/NullBackend.cpp
+        Backend/NullResources.cpp
+        glyphrasterizerunix.cpp
+    )
+endif()
 
 add_library(corei_ww3d2 INTERFACE)
 

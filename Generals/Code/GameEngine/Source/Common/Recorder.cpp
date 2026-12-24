@@ -26,6 +26,7 @@
 
 #include "Common/Recorder.h"
 #include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/PlayerList.h"
@@ -91,9 +92,8 @@ static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize
 #if defined(RTS_DEBUG)
 static FILE* openStatsLogFile()
 {
-	unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
-	char computerName[MAX_COMPUTERNAME_LENGTH + 1];
-	if (!GetComputerName(computerName, &bufSize))
+	char computerName[256];
+	if (!SystemProcess::getComputerName(computerName, ARRAY_SIZE(computerName)))
 	{
 		strcpy(computerName, "unknown");
 	}

@@ -25,9 +25,10 @@
 #pragma once
 
 #include "WW3D2/matpass.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/texturefilter.h"
 
 class AABoxClass;
+class SurfaceClass;
 class WorldHeightMap;
 
 typedef UnsignedByte W3DShroudLevel;
@@ -117,6 +118,6 @@ protected:
 	W3DShroudLevel m_boderShroudLevel;			///<color used to clear the shroud border
 	W3DShroudLevel *m_finalFogData;			///<copy of logical shroud in an easier to access array.
 	W3DShroudLevel *m_currentFogData;		///<copy of intermediate logical shroud while it's interpolated.
-	void interpolateFogLevels(RECT *rect);		///<fade current fog levels to actual logic side levels.
+	void interpolateFogLevels(const IRegion2D &rect);		///<fade current fog levels to actual logic side levels.
 	void fillBorderShroudData(W3DShroudLevel level, SurfaceClass* pDestSurface);	///<fill the destination texture with a known value
 };

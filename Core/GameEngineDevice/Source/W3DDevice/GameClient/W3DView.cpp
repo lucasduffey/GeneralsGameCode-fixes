@@ -34,7 +34,6 @@
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////////////////////////
 #include <stdlib.h>
-#include <windows.h>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "Lib/BaseType.h"
@@ -49,6 +48,7 @@
 #include "Common/ThingTemplate.h"
 #include "Common/ThingSort.h"
 #include "Common/PerfTimer.h"
+#include "Common/PrecisionClock.h"
 #include "Common/PlayerList.h"
 #include "Common/Player.h"
 
@@ -85,7 +85,6 @@
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DView.h"
-#include "d3dx8math.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
@@ -1375,8 +1374,8 @@ void W3DView::update()
 #ifdef LOG_FRAME_TIMES
 	__int64 curTime64,freq64;
 	static __int64 prevTime64=0;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&curTime64);
+	freq64 = PrecisionClock::getTicksPerSecond();
+	curTime64 = PrecisionClock::getTicks();
 	freq64 /= 1000;
 
 	Int elapsedTimeMs = (curTime64 - prevTime64)/freq64;

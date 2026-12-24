@@ -34,11 +34,22 @@ set(WWAUDIO_SRC
     soundstreamhandle.h
     Threads.cpp
     Threads.h
-    Utils.cpp
     Utils.h
     WWAudio.cpp
     WWAudio.h
 )
+
+if(WIN32)
+    list(APPEND WWAUDIO_SRC
+        ThreadsWin32.cpp
+        WWAudioSettingsWin32.cpp
+    )
+else()
+    list(APPEND WWAUDIO_SRC
+        ThreadsUnix.cpp
+        WWAudioSettingsUnix.cpp
+    )
+endif()
 
 # @todo Promote this to STATIC library when WW3D2 is a STATIC library as well
 

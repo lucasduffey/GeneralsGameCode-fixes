@@ -46,7 +46,8 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ScriptEngine.h"
-#include "W3DDevice/GameClient/W3DGameClient.h"
+#include "GameClient/GameClient.h"
+#include "WW3D2/ww3d.h"
 #include "W3DDevice/GameClient/Module/W3DTruckDraw.h"
 
 

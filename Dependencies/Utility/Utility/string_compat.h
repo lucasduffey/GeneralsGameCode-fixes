@@ -67,3 +67,25 @@ inline char* itoa(int value, char* str, int base)
 #define strnicmp strncasecmp
 #define strcmpi strcasecmp
 
+#define strupr _strupr
+extern "C" inline char* _strupr(char* str)
+{
+  for (int i = 0; str[i] != '\0'; i++) {
+    str[i] = toupper(str[i]);
+  }
+  return str;
+}
+
+inline int lstrlen(const char* str) { return str != nullptr ? (int)strlen(str) : 0; }
+inline int lstrcmpi(const char* left, const char* right) { return strcasecmp(left, right); }
+inline char* lstrcpy(char* dest, const char* src) { return strcpy(dest, src); }
+inline char* lstrcat(char* dest, const char* src) { return strcat(dest, src); }
+inline char* lstrcpyn(char* dest, const char* src, int size)
+{
+  if (size > 0) {
+    size_t length = strnlen(src, size - 1);
+    memcpy(dest, src, length);
+    dest[length] = '\0';
+  }
+  return dest;
+}

@@ -66,6 +66,7 @@
 #endif
 
 #if USE_STD_FROM_CHARS_PARSING
+#include <cerrno>
 #include <charconv>
 #include <cstdlib>
 #include <string_view>
@@ -1611,6 +1612,42 @@ void INI::initFromINIMulti( void *what, const MultiIniFieldParse& parseTableList
 #if USE_STD_FROM_CHARS_PARSING
 
 template <typename Type>
+static std::from_chars_result scanChars(const char* first, const char* last, Type& value)
+{
+	return std::from_chars(first, last, value);
+}
+
+#ifndef __cpp_lib_to_chars
+// The standard library has no std::from_chars for floating point types, for example libc++ on macOS.
+// This gives the same results with strtof. The text must be null terminated at its end.
+static std::from_chars_result scanChars(const char* first, const char* /*last*/, Real& value)
+{
+	// Unlike std::from_chars, strtof skips leading white space, and accepts "+" and hexadecimal numbers.
+	const char* digits = first + (*first == '-');
+	if (isspace(static_cast<unsigned char>(*first)) || *first == '+')
+		return { first, std::errc::invalid_argument };
+
+	if (digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'X'))
+	{
+		value = (digits == first) ? 0.0f : -0.0f;
+		return { digits + 1, std::errc{} };
+	}
+
+	char* end;
+	errno = 0;
+	const Real result = std::strtof(first, &end);
+	if (end == first)
+		return { first, std::errc::invalid_argument };
+
+	if (errno == ERANGE)
+		return { end, std::errc::result_out_of_range };
+
+	value = result;
+	return { end, std::errc{} };
+}
+#endif
+
+template <typename Type>
 Type scanType(const char* tokenString)
 {
 	std::string_view token(tokenString);
@@ -1624,7 +1661,7 @@ Type scanType(const char* tokenString)
 
 	// Unlike sscanf, std::from_chars cannot parse "-" as unsigned integer.
 	std::conditional_t<std::is_integral_v<Type>, Int64, Type> result{};
-	const auto [ptr, ec] = std::from_chars(token.data() + tokenOffset, token.data() + token.size(), result);
+	const auto [ptr, ec] = scanChars(token.data() + tokenOffset, token.data() + token.size(), result);
 
 	// Preserve legacy range handling with defined strto* conversions.
 	if (ec == std::errc::result_out_of_range)

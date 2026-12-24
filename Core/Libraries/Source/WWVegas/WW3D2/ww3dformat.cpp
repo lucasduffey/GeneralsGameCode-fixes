@@ -36,13 +36,12 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "ww3dformat.h"
+#include "ww3d.h"
+#include "colorconvert.h"
 #include "WWMath/vector4.h"
 #include "WWDebug/wwdebug.h"
 #include "WWLib/TARGA.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
-#include "dx8caps.h"
-#include <d3d8.h>
 
  /*
 	WW3D_FORMAT_UNKNOWN=0,
@@ -127,7 +126,7 @@ unsigned char RGB_to_CIEY(Vector4 color)
 void Vector4_to_Color(unsigned int *outc,const Vector4 &inc,const WW3DFormat format)
 {
 	// convert to ARGB 32-bit
-	unsigned int color=DX8Wrapper::Convert_Color(inc);
+	unsigned int color=ColorConvertClass::Convert_Color(inc);
 	unsigned char *argb=(unsigned char*) &color;
 	unsigned char r,g,b,a,lum;
 

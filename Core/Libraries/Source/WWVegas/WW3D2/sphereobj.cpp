@@ -37,6 +37,7 @@
 
 
 #include "sphereobj.h"
+#include "colorconvert.h"
 #include "w3d_util.h"
 #include "WWDebug/wwdebug.h"
 #include "vertmaterial.h"
@@ -52,7 +53,7 @@
 #include "WWLib/wwstring.h"
 #include "camera.h"
 #include "statistics.h"
-#include "dx8wrapper.h"
+#include "rendererdefs.h"
 #include "Renderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
@@ -327,7 +328,7 @@ void SphereRenderObjClass::render_sphere()
 			vb->nz = mesh.vtx_normal[i].Z;
 
 			if (Flags & USE_ALPHA_VECTOR) {
-				vb->diffuse = DX8Wrapper::Convert_Color(mesh.dcg[i]);
+				vb->diffuse = ColorConvertClass::Convert_Color(mesh.dcg[i]);
 			} else {
 				vb->diffuse = 0xFFFFFFFF;		// TODO could combine the material color with this and turn off lighting
 			}
@@ -1234,7 +1235,7 @@ void SphereMeshClass::Generate(float radius, int slices, int stacks)
 	}
 
 	// Make Sure ptr is where I expect it to be
-	WWASSERT(((int)out) == ((int)(tri_poly + face_ct)));
+	WWASSERT(out == tri_poly + face_ct);
 
 	//
 	//	Fill in the DCG array

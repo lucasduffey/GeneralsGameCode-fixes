@@ -44,7 +44,6 @@
 #include "predlod.h"
 #include "camera.h"
 #include "scene.h"
-#include "WWLib/registry.h"
 #include "segline.h"
 #include "shader.h"
 #include "vertmaterial.h"
@@ -64,7 +63,9 @@
 #include "render2d.h"
 #include "rddesc.h"
 #include "WWMath/Vector3i.h"
-#include "dx8wrapper.h"
+#include "RenderResources.h"
+#include "dx8indexbuffer.h"
+#include "dx8vertexbuffer.h"
 #include "WWLib/TARGA.h"
 #include "sortingrenderer.h"
 #include "WWLib/thread.h"
@@ -73,13 +74,45 @@
 #include "animatedsoundmgr.h"
 #include "static_sort_list.h"
 #include "shdlib.h"
+#ifdef _WIN32
 #include "framgrab.h"
+#endif
 #include "Lib/BaseType.h"
 
 #include <algorithm>
 
 
 const char* DAZZLE_INI_FILENAME="DAZZLE.INI";
+
+// The headers of a BMP file.
+#pragma pack(push, 2)
+struct BitmapFileHeader
+{
+	unsigned short bfType;
+	unsigned int bfSize;
+	unsigned short bfReserved1;
+	unsigned short bfReserved2;
+	unsigned int bfOffBits;
+};
+#pragma pack(pop)
+
+struct BitmapInfoHeader
+{
+	unsigned int biSize;
+	int biWidth;
+	int biHeight;
+	unsigned short biPlanes;
+	unsigned short biBitCount;
+	unsigned int biCompression;
+	unsigned int biSizeImage;
+	int biXPelsPerMeter;
+	int biYPelsPerMeter;
+	unsigned int biClrUsed;
+	unsigned int biClrImportant;
+};
+
+static_assert_cpp98(sizeof(BitmapFileHeader) == 14, "The header of a BMP file must keep its size");
+static_assert_cpp98(sizeof(BitmapInfoHeader) == 40, "The header of a BMP file must keep its size");
 
 #define DEFAULT_DEBUG_SHADER_BITS	(		SHADE_CNST(\
 												ShaderClass::PASS_LEQUAL,\
@@ -173,7 +206,7 @@ unsigned													WW3D::NPatchesLevel=1;
 bool														WW3D::IsTexturingEnabled=true;
 bool										WW3D::IsColoringEnabled=false;
 
-static HWND												_Hwnd = nullptr;		// Not a member to hide windows from WW3D users
+static void *											_Hwnd = nullptr;		// Not a member to hide windows from WW3D users
 static int												_TextureReduction = 0;
 static int												_TextureMinDim = 1;
 static bool												_LargeTextureExtraReductionEnabled = false;
@@ -212,7 +245,7 @@ WW3DErrorType WW3D::Init(void *hwnd, char *defaultpal, bool lite)
 {
 	assert(IsInitted == false);
 	WWDEBUG_SAY(("WW3D::Init hwnd = %p",hwnd));
-	_Hwnd = (HWND)hwnd;
+	_Hwnd = hwnd;
 	Lite = lite;
 
 	// TheSuperHackers @refactor bobtista 07/08/2026 The renderer is initialized
@@ -316,7 +349,7 @@ WW3DErrorType WW3D::Shutdown()
 
 WW3DErrorType WW3D::Set_Render_Device( const char * dev_name, int width, int height, int bits, int windowed, bool resize_window )
 {
-	bool success = DX8Wrapper::Set_Render_Device(dev_name,width,height,bits,windowed,resize_window);
+	bool success = Renderer::Set_Render_Device(dev_name,width,height,bits,windowed,resize_window);
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -327,7 +360,7 @@ WW3DErrorType WW3D::Set_Render_Device( const char * dev_name, int width, int hei
 
 WW3DErrorType WW3D::Set_Any_Render_Device()
 {
-	bool success = DX8Wrapper::Set_Any_Render_Device();
+	bool success = Renderer::Set_Any_Render_Device();
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -338,7 +371,7 @@ WW3DErrorType WW3D::Set_Any_Render_Device()
 
 WW3DErrorType WW3D::Set_Render_Device(int dev, int width, int height, int bits, int windowed, bool resize_window, bool reset_device, bool restore_assets )
 {
-	bool success = DX8Wrapper::Set_Render_Device(dev,width,height,bits,windowed,resize_window,reset_device, restore_assets );
+	bool success = Renderer::Set_Render_Device(dev,width,height,bits,windowed,resize_window,reset_device, restore_assets );
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -349,7 +382,7 @@ WW3DErrorType WW3D::Set_Render_Device(int dev, int width, int height, int bits, 
 
 WW3DErrorType WW3D::Set_Next_Render_Device()
 {
-	bool success = DX8Wrapper::Set_Next_Render_Device();
+	bool success = Renderer::Set_Next_Render_Device();
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -371,7 +404,7 @@ bool WW3D::Is_Windowed()
 // descriptive name would be Toggle_Fullscreen.
 WW3DErrorType WW3D::Toggle_Windowed ()
 {
-	bool success = DX8Wrapper::Toggle_Windowed();
+	bool success = Renderer::Toggle_Windowed();
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -388,7 +421,7 @@ int WW3D::Get_Render_Device()
 
 const RenderDeviceDescClass & WW3D::Get_Render_Device_Desc(int deviceidx)
 {
-	return DX8Wrapper::Get_Render_Device_Desc(deviceidx);
+	return Renderer::Get_Render_Device_Desc(deviceidx);
 }
 
 
@@ -407,7 +440,7 @@ const char * WW3D::Get_Render_Device_Name(int device_index)
 
 WW3DErrorType WW3D::Set_Device_Resolution(int width,int height,int bits,int windowed, bool resize_window)
 {
-	bool success = DX8Wrapper::Set_Device_Resolution(width,height,bits,windowed,resize_window);
+	bool success = Renderer::Set_Device_Resolution(width,height,bits,windowed,resize_window);
 
 	if (success) {
 		return WW3D_ERROR_OK;
@@ -431,7 +464,7 @@ void WW3D::Get_Device_Resolution(int & set_w,int & set_h,int & set_bits,bool & s
 
 WW3DErrorType WW3D::Registry_Save_Render_Device( const char * sub_key )
 {
-	bool success = DX8Wrapper::Registry_Save_Render_Device(sub_key);
+	bool success = Renderer::Save_Render_Device_Settings(sub_key);
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -441,7 +474,7 @@ WW3DErrorType WW3D::Registry_Save_Render_Device( const char * sub_key )
 
 WW3DErrorType WW3D::Registry_Save_Render_Device( const char *sub_key, int device, int width, int height, int depth, bool windowed, int texture_depth )
 {
-	bool success = DX8Wrapper::Registry_Save_Render_Device(sub_key,device,width,height,depth,windowed,texture_depth);
+	bool success = Renderer::Save_Render_Device_Settings(sub_key,device,width,height,depth,windowed,texture_depth);
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -452,7 +485,7 @@ WW3DErrorType WW3D::Registry_Save_Render_Device( const char *sub_key, int device
 
 WW3DErrorType WW3D::Registry_Load_Render_Device( const char * sub_key, bool resize_window )
 {
-	bool success = DX8Wrapper::Registry_Load_Render_Device(sub_key,resize_window);
+	bool success = Renderer::Load_Render_Device_Settings(sub_key,resize_window);
 	if (success) {
 		return WW3D_ERROR_OK;
 	} else {
@@ -462,7 +495,7 @@ WW3DErrorType WW3D::Registry_Load_Render_Device( const char * sub_key, bool resi
 
 bool WW3D::Registry_Load_Render_Device( const char * sub_key, char *device, int device_len, int &width, int &height, int &depth, int &windowed, int &texture_depth)
 {
-	return DX8Wrapper::Registry_Load_Render_Device(sub_key,device,device_len,width,height,depth,windowed,texture_depth);
+	return Renderer::Load_Render_Device_Settings(sub_key,device,device_len,width,height,depth,windowed,texture_depth);
 }
 
 void WW3D::_Invalidate_Mesh_Cache()
@@ -512,25 +545,14 @@ WW3DErrorType WW3D::Begin_Render(bool clear,bool clearz,const Vector3 & color, f
 
 	WWPROFILE("WW3D::Begin_Render");
 	WWASSERT(IsInitted);
-	HRESULT hr;
 
 	SNAPSHOT_SAY(("=========================================="));
 	SNAPSHOT_SAY(("========== WW3D::Begin_Render ============"));
 	SNAPSHOT_SAY(("==========================================\n"));
 
-	if (DX8Wrapper::_Get_D3D_Device8() && (hr=DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+	// If the device was lost, do not render until we get it back
+	if (!Renderer::Recover_Device())
 	{
-        // If the device was lost, do not render until we get it back
-        if( D3DERR_DEVICELOST == hr )
-            return WW3D_ERROR_GENERIC;	//other app has the device
-
-        // Check if the device needs to be reset
-        if( D3DERR_DEVICENOTRESET == hr )
-        {
-            WWDEBUG_SAY(("WW3D::Begin_Render is resetting the device."));
-            DX8Wrapper::Reset_Device();
-        }
-
 		return WW3D_ERROR_GENERIC;
 	}
 
@@ -805,7 +827,7 @@ void WW3D::Sync(bool step)
 // WARNING: Not supported by all rendering devices.
 void WW3D::Set_Ext_Swap_Interval(long swap)
 {
-	DX8Wrapper::Set_Swap_Interval(swap);
+	Renderer::Set_Swap_Interval(swap);
 }
 
 
@@ -892,13 +914,13 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
 	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
 	// Originally this code took the front buffer and tried to lock it. This does not work when the
 	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass* surface = Renderer::Get_Back_Buffer();
 
 	SurfaceClass::SurfaceDescription surfaceDesc;
 	surface->Get_Description(surfaceDesc);
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+	RenderResources::Copy_Surface(surface->Peek_D3D_Surface(), nullptr, surfaceCopy->Peek_D3D_Surface(), 0, 0);
 
 	surface->Release_Ref();
 	surface = nullptr;
@@ -966,33 +988,33 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
 		break;
 		case BMP:
 			{
-				BITMAPFILEHEADER fileheader;
-				BITMAPINFOHEADER header;
-				memset(&header, 0, sizeof(BITMAPINFOHEADER));
-				header.biSize = sizeof(BITMAPINFOHEADER);
+				BitmapFileHeader fileheader;
+				BitmapInfoHeader header;
+				memset(&header, 0, sizeof(BitmapInfoHeader));
+				header.biSize = sizeof(BitmapInfoHeader);
 				header.biWidth = width;
 				header.biHeight = height;
 				header.biPlanes = 1;
 				header.biBitCount = 24;
-				header.biCompression = BI_RGB;
+				header.biCompression = 0; // Not compressed.
 				header.biXPelsPerMeter = 0xB12;
 				header.biYPelsPerMeter = 0xB12;
 				int len = ((width * 24 +31) & ~31) /8;
 
-				memset(&fileheader, 0, sizeof(BITMAPFILEHEADER));
+				memset(&fileheader, 0, sizeof(BitmapFileHeader));
 				fileheader.bfType = 19778; // BM
-				fileheader.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
-				fileheader.bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + 3 * len * height * sizeof(char);
+				fileheader.bfOffBits = sizeof(BitmapFileHeader) + sizeof(BitmapInfoHeader);
+				fileheader.bfSize = sizeof(BitmapFileHeader) + sizeof(BitmapInfoHeader) + 3 * len * height * sizeof(char);
 
 				FileClass *file = _TheWritingFileFactory->Get_File( filename );
 				if ( file ) {
 					file->Create();
 					file->Open(FileClass::WRITE);
 					int num;
-					num = file->Write(&fileheader, sizeof(BITMAPFILEHEADER));
-					WWASSERT(num == sizeof(BITMAPFILEHEADER));
-					num = file->Write(&header, sizeof(BITMAPINFOHEADER));
-					WWASSERT(num == sizeof(BITMAPINFOHEADER));
+					num = file->Write(&fileheader, sizeof(BitmapFileHeader));
+					WWASSERT(num == sizeof(BitmapFileHeader));
+					num = file->Write(&header, sizeof(BitmapInfoHeader));
+					WWASSERT(num == sizeof(BitmapInfoHeader));
 					char *temp = new char [3 * len];
 					memset(temp, 0, 3 * len * sizeof(char));
 					// invert image, pad and swap R and B
@@ -1026,7 +1048,7 @@ void WW3D::Start_Movie_Capture( const char * filename_base, float frame_rate )
 	IsCapturing = true;
 
 	RECT bounds;
-	GetWindowRect(_Hwnd,&bounds);
+	GetWindowRect((HWND)_Hwnd,&bounds);
 	int height=bounds.bottom-bounds.top;
 	int width=bounds.right-bounds.left;
 	int depth=24;
@@ -1118,13 +1140,13 @@ void WW3D::Update_Movie_Capture()
 	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
 	// Originally this code took the front buffer and tried to lock it. This does not work when the
 	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass* surface = Renderer::Get_Back_Buffer();
 
 	SurfaceClass::SurfaceDescription surfaceDesc;
 	surface->Get_Description(surfaceDesc);
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+	RenderResources::Copy_Surface(surface->Peek_D3D_Surface(), nullptr, surfaceCopy->Peek_D3D_Surface(), 0, 0);
 
 	surface->Release_Ref();
 	surface = nullptr;
@@ -1316,7 +1338,7 @@ void WW3D::Update_Pixel_Center()
 
 void WW3D::Set_Texture_Bitdepth(int bitdepth)
 {
-	DX8Wrapper::Set_Texture_Bitdepth(bitdepth);
+	Renderer::Set_Texture_Bitdepth(bitdepth);
 }
 
 int WW3D::Get_Texture_Bitdepth()
@@ -1330,19 +1352,19 @@ void WW3D::Set_MSAA_Mode(MultiSampleModeEnum mode)
 
 	default:
 	case MULTISAMPLE_MODE_NONE:
-		DX8Wrapper::Set_MSAA_Mode(D3DMULTISAMPLE_NONE);
+		Renderer::Set_Multisample_Count(1);
 		break;
 
 	case MULTISAMPLE_MODE_2X:
-		DX8Wrapper::Set_MSAA_Mode(D3DMULTISAMPLE_2_SAMPLES);
+		Renderer::Set_Multisample_Count(2);
 		break;
 
 	case MULTISAMPLE_MODE_4X:
-		DX8Wrapper::Set_MSAA_Mode(D3DMULTISAMPLE_4_SAMPLES);
+		Renderer::Set_Multisample_Count(4);
 		break;
 
 	case MULTISAMPLE_MODE_8X:
-		DX8Wrapper::Set_MSAA_Mode(D3DMULTISAMPLE_8_SAMPLES);
+		Renderer::Set_Multisample_Count(8);
 		break;
 
 	}
@@ -1350,21 +1372,19 @@ void WW3D::Set_MSAA_Mode(MultiSampleModeEnum mode)
 
 WW3D::MultiSampleModeEnum WW3D::Get_MSAA_Mode()
 {
-	D3DMULTISAMPLE_TYPE type = DX8Wrapper::Get_MSAA_Mode();
-
-	switch (type) {
+	switch (Renderer::Get_Multisample_Count()) {
 
 	default:
-	case D3DMULTISAMPLE_NONE:
+	case 1:
 		return MULTISAMPLE_MODE_NONE;
 
-	case D3DMULTISAMPLE_2_SAMPLES:
+	case 2:
 		return MULTISAMPLE_MODE_2X;
 
-	case D3DMULTISAMPLE_4_SAMPLES:
+	case 4:
 		return MULTISAMPLE_MODE_4X;
 
-	case D3DMULTISAMPLE_8_SAMPLES:
+	case 8:
 		return MULTISAMPLE_MODE_8X;
 
 	}

@@ -37,13 +37,14 @@
 #include "htree.h"
 #include "w3derr.h"
 #include "WWLib/chunkio.h"
+#include "WWLib/localdisk.h"
 #include "WWDebug/wwdebug.h"
 #include "assetmgr.h"
 #include "matinfo.h"
 #include "texture.h"
 #include "WWLib/wwstring.h"
 
-#include <windows.h>
+#include "WWLib/win.h"
 
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -343,10 +344,9 @@ AggregateDefClass::Load_Assets (const char *passet_name)
 	if (passet_name != nullptr) {
 
 		// Determine what the current working directory is
-		char path[MAX_PATH];
-		::GetCurrentDirectory (sizeof (path), path);
-
-		if (!ensureTrailingSeparatorInPath (path, ARRAY_SIZE (path)).ok) {
+		char path[_MAX_PATH];
+		if (!LocalDiskClass::Get_Current_Directory (path, sizeof (path)) ||
+		    !ensureTrailingSeparatorInPath (path, ARRAY_SIZE (path)).ok) {
 			return false;
 		}
 
@@ -355,7 +355,7 @@ AggregateDefClass::Load_Assets (const char *passet_name)
 		::lstrcat (path, ".w3d");
 
 		// If the file exists, then load it into the asset manager.
-		if (::GetFileAttributes (path) != 0xFFFFFFFF) {
+		if (LocalDiskClass::Exists (path)) {
 			retval = WW3DAssetManager::Get_Instance()->Load_3D_Assets (path);
 		}
 	}

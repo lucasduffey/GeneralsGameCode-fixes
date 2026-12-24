@@ -306,11 +306,11 @@ ParticleEmitterDefClass::Set_Texture_Filename (const char *pname)
 void
 ParticleEmitterDefClass::Normalize_Filename ()
 {
-	TCHAR path[MAX_PATH];
+	TCHAR path[_MAX_PATH];
 	::lstrcpy (path, m_Info.TextureFilename);
 
 	// Find the last occurrence of the directory deliminator
-	LPCTSTR filename = getLastPathSeparator (path);
+	const TCHAR *filename = getLastPathSeparator (path);
 	if (filename != nullptr) {
 
 		// Increment past the directory deliminator

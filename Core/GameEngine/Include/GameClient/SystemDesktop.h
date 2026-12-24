@@ -41,6 +41,9 @@ Bool isLimitedToSystemLanguageText();
 void setWindowTitle(const UnicodeString& title);
 void hideWindow();
 
+/// Returns FALSE when there is no window.
+Bool isWindowMinimized();
+
 /// The native window or null.
 void* getWindow();
 

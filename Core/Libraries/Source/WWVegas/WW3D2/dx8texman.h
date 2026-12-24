@@ -39,7 +39,6 @@
 
 #include "WWLib/always.h"
 #include "texture.h"
-#include "dx8wrapper.h"
 #include "ww3dformat.h"
 #include "dx8list.h"
 #include "WWLib/multilist.h"
@@ -97,22 +96,7 @@ public:
 	{
 	}
 
-	virtual void Recreate() const override
-	{
-		WWASSERT(Texture->Peek_D3D_Base_Texture()==nullptr);
-		Texture->Poke_Texture
-		(
-			DX8Wrapper::_Create_DX8_Texture
-			(
-				Width,
-				Height,
-				Format,
-				Mip_level_count,
-				D3DPOOL_DEFAULT,
-				RenderTarget
-			)
-		);
-	}
+	virtual void Recreate() const override;
 
 private:
 	WW3DFormat Format;
@@ -134,21 +118,7 @@ public:
 	{
 	}
 
-	virtual void Recreate() const override
-	{
-		WWASSERT(Texture->Peek_D3D_Base_Texture()==nullptr);
-		Texture->Poke_Texture
-		(
-			DX8Wrapper::_Create_DX8_ZTexture
-			(
-				Width,
-				Height,
-				ZFormat,
-				Mip_level_count,
-				D3DPOOL_DEFAULT
-			)
-		);
-	}
+	virtual void Recreate() const override;
 
 
 private:

@@ -57,6 +57,11 @@ void hideWindow()
 {
 }
 
+Bool isWindowMinimized()
+{
+	return FALSE;
+}
+
 void* getWindow()
 {
 	return nullptr;

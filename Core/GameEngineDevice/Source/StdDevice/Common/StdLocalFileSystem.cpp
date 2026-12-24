@@ -69,7 +69,7 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 		// for a relative path. The first part of a relative path is then matched like the parts after it.
 		std::filesystem::path pathFixed = path.root_path();
 		std::filesystem::path pathCurrent = path.root_path();
-		for (auto& p : path.relative_path())
+		for (const auto& p : path.relative_path())
 		{
 			std::filesystem::path pathFixedPart;
 			if (std::filesystem::exists(pathCurrent / p, ec))
@@ -100,7 +100,7 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 				// Required to allow creation of new files
 				if (!(access & File::WRITE))
 				{
-					DEBUG_LOG(("StdLocalFileSystem::fixFilenameFromWindowsPath - Error finding file %s", filename.string().c_str()));
+					DEBUG_LOG(("StdLocalFileSystem::fixFilenameFromWindowsPath - Error finding file %s", filename));
 					DEBUG_LOG(("StdLocalFileSystem::fixFilenameFromWindowsPath - Got so far %s", pathCurrent.string().c_str()));
 
 					return std::filesystem::path();

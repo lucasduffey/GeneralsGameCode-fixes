@@ -9,6 +9,7 @@ set(GAMEENGINE_SRC
     Include/Common/AudioEventInfo.h
     Include/Common/AudioEventRTS.h
     Include/Common/AudioHandleSpecialValues.h
+    Include/Common/AudioManagerDummy.h
     Include/Common/AudioRandomValue.h
     Include/Common/AudioRequest.h
     Include/Common/AudioSettings.h
@@ -577,6 +578,7 @@ set(GAMEENGINE_SRC
     Include/Precompiled/PreRTS.h
     Source/Common/AddonCompat.cpp
     Source/Common/Audio/AudioEventRTS.cpp
+    Source/Common/Audio/AudioManagerDummy.cpp
     Source/Common/Audio/AudioRequest.cpp
     Source/Common/Audio/DynamicAudioEventInfo.cpp
     Source/Common/Audio/GameAudio.cpp

@@ -52,7 +52,6 @@
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/part_emt.h"
 #include "WW3D2/vertmaterial.h"
-#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/textureloader.h"
@@ -66,6 +65,7 @@
 #include "Common/PerfTimer.h"
 #include "Common/GlobalData.h"
 #include "Common/GameCommon.h"
+#include <Utility/stringex.h>
 
 
 //---------------------------------------------------------------------
@@ -772,12 +772,12 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(
 	if (WW3D_Load_On_Demand && proto == nullptr)
 	{
 		// If we didn't find one, try to load on demand
-		char filename [MAX_PATH];
+		char filename [_MAX_PATH];
 		const char *mesh_name = strchr (name, '.');
 		if (mesh_name != nullptr)
 		{
-			lstrcpyn(filename, name, (int)(mesh_name - name) + 1);
-			lstrcat(filename, ".w3d");
+			strlcpy(filename, name, (size_t)(mesh_name - name) + 1);
+			strlcat(filename, ".w3d", ARRAY_SIZE(filename));
 		} else {
 			snprintf( filename, ARRAY_SIZE(filename), "%s.w3d", name);
 		}
@@ -1513,11 +1513,11 @@ void W3DAssetManager::Recolor_Vertices(unsigned int *color, int count, const Vec
 
 	for (i=0; i<count; i++)
 	{
-		rgba=DX8Wrapper::Convert_Color(color[i]);
+		rgba=ColorConvertClass::Convert_Color(color[i]);
 		Vector3 rgb(rgba.X,rgba.Y,rgba.Z);
 		Recolor(rgb,hsv_shift);
 		rgba.Set(rgb.X,rgb.Y,rgb.Z,rgba.W);
-		color[i]=DX8Wrapper::Convert_Color_Clamp(rgba);
+		color[i]=ColorConvertClass::Convert_Color_Clamp(rgba);
 	}
 }
 

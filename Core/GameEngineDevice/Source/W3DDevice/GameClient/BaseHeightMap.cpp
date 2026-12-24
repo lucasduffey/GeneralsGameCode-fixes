@@ -54,7 +54,6 @@
 #include <WW3D2/coltest.h>
 #include <WW3D2/rinfo.h>
 #include <WW3D2/camera.h>
-#include <d3dx8core.h>
 
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
@@ -82,7 +81,10 @@
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
+#include "WW3D2/rendererdefs.h"
+#ifdef EXTENDED_STATS
 #include "WW3D2/dx8wrapper.h"
+#endif
 #include "WW3D2/Renderer.h"
 #include "WW3D2/light.h"
 #include "WW3D2/scene.h"
@@ -308,7 +310,7 @@ BaseHeightMapRenderObjClass::BaseHeightMapRenderObjClass()
 #else
 	m_shroud = NEW W3DShroud;
 #endif
-	DX8Wrapper::SetCleanupHook(this);
+	Renderer::Set_Cleanup_Hook(this);
 }
 
 void BaseHeightMapRenderObjClass::scheduleFullUpdate()
@@ -1458,7 +1460,7 @@ RenderObjClass *	 BaseHeightMapRenderObjClass::Clone() const
 //=============================================================================
 void BaseHeightMapRenderObjClass::loadRoadsAndBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame)
 {
-	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+	if (Renderer::Get_Device_Status() == RenderDeviceStatus_NotReady)
 		return;	//device not ready to render anything
 
 #ifdef DO_ROADS
@@ -2325,7 +2327,7 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 	Renderer::Set_Transform(RenderTransform_World,Matrix3D(true));
 	//Enabled writes to destination alpha only
 	Renderer::Set_Color_Write_Mask(RenderColorWrite_Alpha);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_TEXCOORDINDEX, 0);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
 
 
 	while (j != m_numShoreLineTiles)
@@ -2511,7 +2513,7 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 	Renderer::Set_Transform(RenderTransform_World,Matrix3D(true));
 	//Enabled writes to destination alpha only
 	Renderer::Set_Color_Write_Mask(RenderColorWrite_Alpha);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_TEXCOORDINDEX, 0);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
 
 	Bool isDone=FALSE;
 	Int lastRenderedTile=0;

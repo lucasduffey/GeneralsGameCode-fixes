@@ -41,7 +41,6 @@
 #include "dx8list.h"
 #include "sortingrenderer.h"
 #include "WW3D2/mesh.h"
-#include "dx8wrapper.h"
 #include "Renderer.h"
 
 class DX8PolygonRendererClass;

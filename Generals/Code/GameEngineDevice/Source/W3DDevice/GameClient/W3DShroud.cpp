@@ -30,7 +30,7 @@
 #include "Lib/BaseType.h"
 #include "WW3D2/camera.h"
 #include "WWLib/simplevec.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WWMath/vector2i.h"
 #include "Common/MapObject.h"
 #include "Common/PerfTimer.h"
@@ -464,7 +464,7 @@ void W3DShroud::render(CameraClass *cam)
 	if (!m_shroudData)
 		return; //nothing to update from.  Must be in reset state.
 
-	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+	if (Renderer::Get_Device_Status() == RenderDeviceStatus_NotReady)
 		return;	//device not ready to render anything
 
 #if defined(RTS_DEBUG)
@@ -605,17 +605,17 @@ void W3DShroud::render(CameraClass *cam)
 		pDestSurface=m_pDstTexture->Get_Surface_Level(0);
 	}
 
-	RECT	srcRect;
-	POINT	dstPoint={1,1};	//first row/column is reserved for border.
+	IRegion2D	srcRect;
+	const ICoord2D	dstPoint={1,1};	//first row/column is reserved for border.
 
-	srcRect.left=visStartX;
-	srcRect.top=visStartY;
-	srcRect.right=visEndX;
-	srcRect.bottom=visEndY;
+	srcRect.lo.x=visStartX;
+	srcRect.lo.y=visStartY;
+	srcRect.hi.x=visEndX;
+	srcRect.hi.y=visEndY;
 
 #ifdef DO_FOG_INTERPOLATION
 	//interpolate current shroud state to the final one
-	interpolateFogLevels(&srcRect);
+	interpolateFogLevels(srcRect);
 #endif
 
 	if (m_clearDstTexture)
@@ -629,13 +629,13 @@ void W3DShroud::render(CameraClass *cam)
 
 	{
 		//USE_PERF_TIMER(shroudCopy)
-		const Int copyWidth = std::min((Int)(m_dstTextureWidth - dstPoint.x), (Int)(srcRect.right - srcRect.left));
-		const Int copyHeight = std::min((Int)(m_dstTextureHeight - dstPoint.y), (Int)(srcRect.bottom - srcRect.top));
+		const Int copyWidth = std::min(m_dstTextureWidth - dstPoint.x, srcRect.width());
+		const Int copyHeight = std::min(m_dstTextureHeight - dstPoint.y, srcRect.height());
 		Int dstPitch = 0;
 		char *dst = (char *)pDestSurface->Lock(&dstPitch, Vector2i(dstPoint.x, dstPoint.y), Vector2i(dstPoint.x + copyWidth, dstPoint.y + copyHeight));
 		if (dst != nullptr)
 		{
-			const UnsignedShort *src = &m_shroudData[srcRect.left + srcRect.top*m_numCellsX];
+			const UnsignedShort *src = &m_shroudData[srcRect.lo.x + srcRect.lo.y*m_numCellsX];
 			for (Int row = 0; row < copyHeight; ++row)
 			{
 				memcpy(dst, src, copyWidth * sizeof(UnsignedShort));
@@ -651,7 +651,7 @@ void W3DShroud::render(CameraClass *cam)
 
 #define FOG_INTERPOLATION_RATE	(255.0f/1000.0f)	//take one second to go from black to fully lit.
 //-----------------------------------------------------------------------------
-void W3DShroud::interpolateFogLevels(RECT *rect)
+void W3DShroud::interpolateFogLevels(const IRegion2D &rect)
 {
 	static UnsignedInt prevTime = timeGetTime();
 

@@ -41,6 +41,18 @@ void getArguments(int& count, char**& arguments)
 	arguments = __argv;
 }
 
+Bool getComputerName(Char* name, size_t nameSize)
+{
+	DWORD size = (DWORD)nameSize;
+	return ::GetComputerNameA(name, &size) != 0;
+}
+
+Bool getUserName(Char* name, size_t nameSize)
+{
+	DWORD size = (DWORD)nameSize;
+	return ::GetUserNameA(name, &size) != 0;
+}
+
 Bool startProgram(const Char* path)
 {
 	return _spawnl(_P_NOWAIT, path, path, nullptr) != -1;

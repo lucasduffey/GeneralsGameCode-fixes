@@ -38,8 +38,6 @@ static void drawFramerateBar();
 #include <algorithm>
 #include <functional>
 #include <stdlib.h>
-#include <windows.h>
-#include <io.h>
 #include <time.h>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -47,6 +45,9 @@ static void drawFramerateBar();
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
+#include "Common/PrecisionClock.h"
+#include "Common/SystemFiles.h"
+#include "Common/SystemProcess.h"
 #include "Common/FileSystem.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
@@ -57,11 +58,18 @@ static void drawFramerateBar();
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 
+#include "GameClient/DisplayStringManager.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/GameClient.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GraphDraw.h"
+#include "GameClient/Image.h"
+#include "GameClient/Keyboard.h"
 #include "GameClient/Line2D.h"
 #include "GameClient/Mouse.h"
+#include "GameClient/ParticleSys.h"
+#include "GameClient/SystemDesktop.h"
+#include "GameClient/TerrainVisual.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/Water.h"
 
@@ -70,7 +78,7 @@ static void drawFramerateBar();
 #include "Lib/BaseType.h"
 #include "W3DDevice/Common/W3DConvert.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
-#include "W3DDevice/GameClient/W3DGameClient.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DFileSystem.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
@@ -80,23 +88,27 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
+#include "W3DDevice/GameClient/W3DView.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DDebugDisplay.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "W3DDevice/GameClient/W3DScreenshot.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "WWMath/wwmath.h"
-#include "WWLib/registry.h"
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/predlod.h"
 #include "WW3D2/part_emt.h"
 #include "WW3D2/part_ldr.h"
-#include "WW3D2/dx8caps.h"
+#include "WW3D2/rendererdefs.h"
+#ifdef EXTENDED_STATS
+#include "WW3D2/dx8wrapper.h"
+#endif
 #include "WW3D2/ww3dformat.h"
 #include "WW3D2/agg_def.h"
 #include "WW3D2/render2dsentence.h"
 #include "WW3D2/sortingrenderer.h"
+#include "WW3D2/statistics.h"
 #include "WW3D2/textureloader.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/hlod.h"
@@ -110,8 +122,6 @@ static void drawFramerateBar();
 #ifdef DUMP_PERF_STATS
 #include "GameLogic/PartitionManager.h"
 #endif
-
-#include "WinMain.h"
 
 #include <Utility/algorithm_adapter.h>
 
@@ -152,13 +162,16 @@ protected:
 StatDumpClass::StatDumpClass( const char *fname )
 {
 	char buffer[ _MAX_PATH ];
-	GetModuleFileName( nullptr, buffer, sizeof( buffer ) );
+	if (!SystemProcess::getExecutablePath( buffer, ARRAY_SIZE( buffer ) ))
+	{
+		buffer[0] = 0;
+	}
 	if (char *pEnd = getLastPathSeparator(buffer))
 	{
-		*pEnd = 0;
+		pEnd[1] = 0;
 	}
 	// TheSuperHackers @fix Caball009 03/06/2025 Don't use AsciiString here anymore because its memory allocator may not have been initialized yet.
-	const std::string fullPath = std::string(buffer) + "\\" + fname;
+	const std::string fullPath = std::string(buffer) + fname;
 	m_fp = fopen(fullPath.c_str(), "wt");
 }
 
@@ -356,16 +369,12 @@ W3DAssetManager *W3DDisplay::m_assetManager = nullptr;
 	// only valid when "-vtune" is used... (srj)
 inline Int64 getPerformanceCounter()
 {
-	Int64 tmp;
-	QueryPerformanceCounter((LARGE_INTEGER*)&tmp);
-	return tmp;
+	return PrecisionClock::getTicks();
 }
 
 inline Int64 getPerformanceCounterFrequency()
 {
-	Int64 tmp;
-	QueryPerformanceFrequency((LARGE_INTEGER*)&tmp);
-	return tmp;
+	return PrecisionClock::getTicksPerSecond();
 }
 
 // W3DDisplay::W3DDisplay =====================================================
@@ -825,7 +834,7 @@ void W3DDisplay::init()
 		{
 			SortingRendererClass::SetMinVertexBufferSize(1);
 		}
-		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
+		if (WW3D::Init( SystemDesktop::getWindow() ) != WW3D_ERROR_OK)
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
@@ -1364,15 +1373,7 @@ void W3DDisplay::gatherDebugStats()
 		}
 
 #endif
-		// check for debug D3D
-		Bool debugD3D=false;
-		RegistryClass registry ("Software\\Microsoft\\Direct3d");
-		if (registry.Is_Valid ()) {
-			if (registry.Get_Int ("LoadDebugRuntime", 0) == 1) {
-				debugD3D = true;
-			}
-		}
-		if (debugD3D) {
+		if (Renderer::Is_Debug_Runtime()) {
 			unibuffer.concat(UNITEXT(", DEBUG D3D"));
 		}
 #ifdef RTS_DEBUG
@@ -1898,7 +1899,7 @@ void W3DDisplay::update()
 	WW3D::Sync(TheGameLogic->hasUpdated());
 
 	// update all views of the world - recomputes data which will affect drawing
-	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
+	if (Renderer::Get_Device_Status() == RenderDeviceStatus_Ready)
 	{
 		// Checking if we have the device before updating views because the heightmap crashes otherwise while
 		// trying to refresh the visible terrain geometry.
@@ -1923,8 +1924,7 @@ void W3DDisplay::draw()
 {
 	//USE_PERF_TIMER(W3DDisplay_draw)
 
-	extern HWND ApplicationHWnd;
-	if (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
+	if (SystemDesktop::isWindowMinimized()) {
 		return;
 	}
 
@@ -2055,7 +2055,7 @@ AGAIN:
 
 	do {
 
-		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
+		if (Renderer::Get_Device_Status() == RenderDeviceStatus_Ready)
 		{
 			// TheSuperHackers @info The views are updated in W3DDisplay::update, except in the repeated passes
 			// of this loop, which keep moving the camera while the time is frozen for a camera movement.
@@ -3348,7 +3348,7 @@ void W3DDisplay::dumpAssetUsage(const char* mapname)
 	while (true)
 	{
 		sprintf(buf, "AssetUsage_%s_%04d.txt",leafname,idx);
-		if (_access(buf, 0) != 0)
+		if (!SystemFiles::exists(buf))
 			break;	// it exists, we're good
 		++idx;
 	}
@@ -3385,4 +3385,11 @@ static void drawFramerateBar()
 
 	TheDisplay->drawFillRect(1, 1, width, 15, colorToUse);
 	prevTime = now;
+}
+
+/**Hack to give gameengine access to this function. It is here, because this file is always linked and
+the game engine library cannot pull in a file of the device library that nothing else uses.*/
+Bool testMinimumRequirements(ChipsetType *videoChipType, CpuType *cpuType, Int *cpuFreq, MemValueType *numRAM, Real *intBenchIndex, Real *floatBenchIndex, Real *memBenchIndex)
+{
+	return W3DShaderManager::testMinimumRequirements(videoChipType,cpuType,cpuFreq,numRAM,intBenchIndex,floatBenchIndex,memBenchIndex);
 }

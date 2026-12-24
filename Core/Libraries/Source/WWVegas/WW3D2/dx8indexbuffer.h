@@ -105,6 +105,7 @@ class DynamicIBAccessClass
 {
 	W3DMPO_CODE(DynamicIBAccessClass)
 
+	friend class Renderer;
 	friend DX8Wrapper;
 	friend SortingRendererClass;
 

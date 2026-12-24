@@ -236,16 +236,26 @@ target_compile_definitions(g_ww3d2 PRIVATE
     $<$<BOOL:${IS_VS6_BUILD}>:WINVER=0x0500>
 )
 
-target_precompile_headers(g_ww3d2 PRIVATE
-    [["Precompiled/BasePrecomp.h"]] # Must be first
-    [["dx8wrapper.h"]]
-    [["WWLib/always.h"]]
-    [["Utility/STLUtils.h"]]
-    [["WWLib/win.h"]]
-    [["WWLib/WWCommon.h"]]
-    [["WWLib/wwstring.h"]]
-    <windows.h>
-)
+if(WIN32)
+    target_precompile_headers(g_ww3d2 PRIVATE
+        [["Precompiled/BasePrecomp.h"]] # Must be first
+        [["dx8wrapper.h"]]
+        [["WWLib/always.h"]]
+        [["Utility/STLUtils.h"]]
+        [["WWLib/win.h"]]
+        [["WWLib/WWCommon.h"]]
+        [["WWLib/wwstring.h"]]
+        <windows.h>
+    )
+else()
+    target_precompile_headers(g_ww3d2 PRIVATE
+        [["Precompiled/BasePrecomp.h"]] # Must be first
+        [["WWLib/always.h"]]
+        [["Utility/STLUtils.h"]]
+        [["WWLib/WWCommon.h"]]
+        [["WWLib/wwstring.h"]]
+    )
+endif()
 
 target_link_libraries(g_ww3d2 PRIVATE
     core_wwdebug

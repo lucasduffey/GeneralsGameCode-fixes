@@ -439,6 +439,7 @@ protected:
 
 	static bool ShaderDirty;
 	static unsigned long CurrentShader;
+	static bool BackfaceCullingInverted;
 };
 
 inline void ShaderClass::Reset()

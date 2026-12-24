@@ -44,12 +44,22 @@
 #define __cdecl
 #endif
 
+// __fastcall
+#ifndef __fastcall
+#define __fastcall
+#endif
+
 // __int64
 #ifndef __int64
+// This must be the same type as int64_t, because pointers to both are mixed.
+#if defined(__LP64__) && !defined(__APPLE__)
+#define __int64 long
+#else
 #define __int64 long long
 #endif
+#endif
 #ifndef _int64
-#define _int64 long long
+#define _int64 __int64
 #endif
 
 // _fpreset

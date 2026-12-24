@@ -39,11 +39,11 @@
 #include "sortingrenderer.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
-#include "dx8wrapper.h"
+#include "renderstate.h"
 #include "Renderer.h"
 #include "vertmaterial.h"
 #include "texture.h"
-#include "d3d8.h"
+#include "ww3d.h"
 #include "statistics.h"
 #include <WWDebug/wwprofile.h>
 #include <Utility/cmath_adapter.h>
@@ -227,7 +227,7 @@ void SortingRendererClass::Insert_Triangles(
 
 	SortingNodeStruct* state=Get_Sorting_Struct();
 
-	DX8Wrapper::Get_Render_State(state->sorting_state);
+	Renderer::Get_Render_State(state->sorting_state);
 
  	WWASSERT(
 		((state->sorting_state.index_buffer_type==BUFFER_TYPE_SORTING || state->sorting_state.index_buffer_type==BUFFER_TYPE_DYNAMIC_SORTING) &&
@@ -241,7 +241,7 @@ void SortingRendererClass::Insert_Triangles(
 
 	if (bounding_sphere.Is_Valid())
 	{
-		const Matrix4x4 mtx=To_Matrix4x4(state->sorting_state.view)*To_Matrix4x4(state->sorting_state.world);
+		const Matrix4x4 mtx=state->sorting_state.view*state->sorting_state.world;
 		Matrix4x4::Transform_Vector(mtx,bounding_sphere.Center,&state->transformed_center);
 
 		Insert_To_Sorted_List(state);
@@ -397,8 +397,7 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 		Renderer::Set_Texture(i,render_state.Textures[i]);
 	}
 
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
+	Renderer::Apply_World_And_View_Transform(render_state.world,render_state.view);
 
 
 	if (!render_state.material->Get_Lighting())
@@ -406,28 +405,28 @@ static void Apply_Render_State(RenderStateStruct& render_state)
   //prevLight = render_state.lightsHash;
 
 	if (render_state.LightEnable[0]) {
-		DX8Wrapper::Set_DX8_Light(0,&render_state.Lights[0]);
+		Renderer::Apply_Light(0,&render_state.Lights[0]);
 		if (render_state.LightEnable[1]) {
-			DX8Wrapper::Set_DX8_Light(1,&render_state.Lights[1]);
+			Renderer::Apply_Light(1,&render_state.Lights[1]);
 			if (render_state.LightEnable[2]) {
-				DX8Wrapper::Set_DX8_Light(2,&render_state.Lights[2]);
+				Renderer::Apply_Light(2,&render_state.Lights[2]);
 				if (render_state.LightEnable[3]) {
-					DX8Wrapper::Set_DX8_Light(3,&render_state.Lights[3]);
+					Renderer::Apply_Light(3,&render_state.Lights[3]);
 				}
 				else {
-					DX8Wrapper::Set_DX8_Light(3,nullptr);
+					Renderer::Apply_Light(3,nullptr);
 				}
 			}
 			else {
-				DX8Wrapper::Set_DX8_Light(2,nullptr);
+				Renderer::Apply_Light(2,nullptr);
 			}
 		}
 		else {
-			DX8Wrapper::Set_DX8_Light(1,nullptr);
+			Renderer::Apply_Light(1,nullptr);
 		}
 	}
 	else {
-		DX8Wrapper::Set_DX8_Light(0,nullptr);
+		Renderer::Apply_Light(0,nullptr);
 	}
 
 
@@ -474,7 +473,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 			memcpy(dest_verts, src_verts, sizeof(VertexFormatXYZNDUV2)*state->vertex_count);
 			dest_verts += state->vertex_count;
 
-			const Matrix4x4 mtx=To_Matrix4x4(state->sorting_state.view)*To_Matrix4x4(state->sorting_state.world);
+			const Matrix4x4 mtx=state->sorting_state.view*state->sorting_state.world;
 
 			unsigned short* indices=nullptr;
 			SortingIndexBufferClass* index_buffer=static_cast<SortingIndexBufferClass*>(state->sorting_state.index_buffer);
@@ -632,18 +631,18 @@ void SortingRendererClass::Flush()
 			Insert_To_Sorting_Pool(state);
 		}
 		else {
-			DX8Wrapper::Set_Render_State(state->sorting_state);
+			Renderer::Set_Render_State(state->sorting_state);
 			Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
-			DX8Wrapper::Release_Render_State();
+			Renderer::Release_Render_State();
 			Release_Refs(state);
 			clean_list.push_front(state);
 		}
 	}
 
-	bool old_enable=DX8Wrapper::_Is_Triangle_Draw_Enabled();
-	DX8Wrapper::_Enable_Triangle_Draw(_EnableTriangleDraw);
+	bool old_enable=Renderer::Is_Triangle_Draw_Enabled();
+	Renderer::Set_Triangle_Draw_Enable(_EnableTriangleDraw);
 	Flush_Sorting_Pool();
-	DX8Wrapper::_Enable_Triangle_Draw(old_enable);
+	Renderer::Set_Triangle_Draw_Enable(old_enable);
 
 	Renderer::Set_Index_Buffer(nullptr,0);
 	Renderer::Set_Vertex_Buffer(nullptr);

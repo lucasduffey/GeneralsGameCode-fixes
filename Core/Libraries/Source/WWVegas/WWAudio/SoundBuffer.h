@@ -161,7 +161,6 @@ class StreamSoundBufferClass : public SoundBufferClass
 		//	Protected methods
 		//////////////////////////////////////////////////////////////////////
 		virtual void			Free_Buffer () override;
-		virtual bool			Load_From_File (HANDLE hfile, unsigned long size, unsigned long offset);
 
 		//////////////////////////////////////////////////////////////////////
 		//	Protected member data

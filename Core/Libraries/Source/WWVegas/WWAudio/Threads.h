@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include "windows.h"
+#include "WWLib/always.h"
 #include "WWLib/Vector.h"
 #include "WWLib/mutex.h"
 
@@ -63,9 +63,9 @@ class WWAudioThreadsClass
 		//
 		//	Delayed release mechanism
 		//
-		static HANDLE		Create_Delayed_Release_Thread (LPVOID param = nullptr);
-		static void			End_Delayed_Release_Thread (DWORD timeout = 20000);
-		static void			Add_Delayed_Release_Object (RefCountClass *object, DWORD delay = 2000);
+		static void			Create_Delayed_Release_Thread ();
+		static void			End_Delayed_Release_Thread (unsigned timeout = 20000);
+		static void			Add_Delayed_Release_Object (RefCountClass *object, unsigned delay = 2000);
 		static void			Flush_Delayed_Release_Objects ();
 
 	private:
@@ -73,7 +73,11 @@ class WWAudioThreadsClass
 		//////////////////////////////////////////////////////////////////////
 		//	Private methods
 		//////////////////////////////////////////////////////////////////////
-		static void	__cdecl Delayed_Release_Thread_Proc (LPVOID param);
+		static void			Release_Expired_Objects ();
+		static unsigned	Get_Release_Interval ();
+
+		// Runs on the delayed release thread. ThreadsWin32.cpp and ThreadsUnix.cpp implement it.
+		static void	__cdecl Delayed_Release_Thread_Proc (void *param);
 
 		//////////////////////////////////////////////////////////////////////
 		//	Private data types
@@ -81,7 +85,7 @@ class WWAudioThreadsClass
 		typedef struct _DELAYED_RELEASE_INFO
 		{
 			RefCountClass *	object;
-			DWORD					time;
+			unsigned				time;
 
 			_DELAYED_RELEASE_INFO *next;
 
@@ -92,8 +96,6 @@ class WWAudioThreadsClass
 		//////////////////////////////////////////////////////////////////////
 		//	Private member data
 		//////////////////////////////////////////////////////////////////////
-		static HANDLE						m_hDelayedReleaseThread;
-		static HANDLE						m_hDelayedReleaseEvent;
 		//static RELEASE_LIST		m_ReleaseList;
 		static CriticalSectionClass	m_CriticalSection;
 		static DELAYED_RELEASE_INFO *	m_ReleaseListHead;

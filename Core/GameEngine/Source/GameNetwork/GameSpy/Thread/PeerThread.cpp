@@ -1784,7 +1784,7 @@ void PeerThreadClass::Thread_Function()
 		Switch_Thread();
 	}
 
-	DEBUG_LOG(("voluntarily ending peer thread %d", running));
+	DEBUG_LOG(("voluntarily ending peer thread %d", (Int)running));
 	peerShutdown( peer );
 
 	} catch ( ... ) {

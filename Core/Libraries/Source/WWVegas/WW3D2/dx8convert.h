@@ -18,8 +18,11 @@
 
 #pragma once
 
+#include "WWLib/always.h"
 #include "WWMath/vector3.h"
+#include "renderstate.h"
 #include <d3d8types.h>
+#include <string.h>
 
 inline D3DVECTOR To_D3DVECTOR(const Vector3& v)
 {
@@ -38,4 +41,23 @@ inline D3DCOLORVALUE To_D3DCOLORVALUE(const Vector3& rgb, float a)
 	dxc.b = rgb.Z;
 	dxc.a = a;
 	return dxc;
+}
+
+static_assert_cpp98(sizeof(RenderLightState) == sizeof(D3DLIGHT8), "Light state size mismatch");
+static_assert_cpp98(int(RenderLightType_Point) == int(D3DLIGHT_POINT), "Light type value mismatch");
+static_assert_cpp98(int(RenderLightType_Spot) == int(D3DLIGHT_SPOT), "Light type value mismatch");
+static_assert_cpp98(int(RenderLightType_Directional) == int(D3DLIGHT_DIRECTIONAL), "Light type value mismatch");
+
+inline D3DLIGHT8 To_D3DLIGHT8(const RenderLightState& light)
+{
+	D3DLIGHT8 dxl;
+	memcpy(&dxl, &light, sizeof(dxl));
+	return dxl;
+}
+
+inline RenderLightState To_RenderLightState(const D3DLIGHT8& dxl)
+{
+	RenderLightState light;
+	memcpy(&light, &dxl, sizeof(light));
+	return light;
 }

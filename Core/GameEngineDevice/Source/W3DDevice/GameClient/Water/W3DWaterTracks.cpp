@@ -45,6 +45,7 @@
 
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DWaterTracks.h"
+#include "W3DDevice/GameClient/W3DWaterTracksInput.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "GameClient/InGameUI.h"
@@ -62,7 +63,6 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/assetmgr.h"
-#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
 
 //number of vertex pages allocated - allows double buffering of vertex updates.
@@ -315,13 +315,15 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	if (batchStart < (WATER_VB_PAGES*WATER_STRIP_X*WATER_STRIP_Y-m_x*m_y))
 	{
 		//we have room in current VB, append new verts
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(batchStart*vertexBuffer->FVF_Info().Get_FVF_Size(),m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(unsigned char**)&vb,D3DLOCK_NOOVERWRITE) != D3D_OK)
+		vb=(VertexFormatXYZDUV1 *)Renderer::Lock_Vertices(vertexBuffer,batchStart,m_x*m_y,RENDER_LOCK_NOOVERWRITE);
+		if(vb == nullptr)
 			return batchStart;
 	}
 	else
 	{
 		//ran out of room in last VB, request a substitute VB.
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(0,m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(unsigned char**)&vb,D3DLOCK_DISCARD) != D3D_OK)
+		vb=(VertexFormatXYZDUV1 *)Renderer::Lock_Vertices(vertexBuffer,0,m_x*m_y,RENDER_LOCK_DISCARD);
+		if(vb == nullptr)
 			return batchStart;
 		batchStart=0;	//reset start of page to first vertex
 	}
@@ -482,7 +484,7 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	vb->v1=1.0f;
 	vb++;
 
-	vertexBuffer->Get_DX8_Vertex_Buffer()->Unlock();
+	Renderer::Unlock_Vertices(vertexBuffer);
 
 	Int idxCount=(m_y-1)*(m_x*2+2) - 2;	//index count
 
@@ -908,7 +910,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	Renderer::Set_Shader(m_shaderClass);
 
 	Renderer::Set_Vertex_Buffer(m_vertexBuffer);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,8);
+	Renderer::Set_Z_Bias(8);
 	//Force apply of render states so we can override them.
 	Renderer::Apply_Render_State_Changes();
 
@@ -918,10 +920,7 @@ Try improving the fit to vertical surfaces like cliffs.
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 1);
 
 		//modulate with shroud texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );	//stage 1 texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );	//previous stage texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
+		Renderer::Set_Texture_Stage_Modulate(1);
 
 		//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 		//write to the zbuffer.  Change to LESSEQUAL.
@@ -944,7 +943,7 @@ Try improving the fit to vertical surfaces like cliffs.
 		mod = mod->m_nextSystem;
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
+	Renderer::Set_Z_Bias(0);
 
 	if (TheTerrainRenderObject->getShroud())
 	{
@@ -1098,8 +1097,6 @@ void WaterTracksRenderSystem::loadTracks()
 Will need to move this code to an external editor at some pont. */
 #include "GameClient/Display.h"
 
-extern HWND ApplicationHWnd;
-
 //TODO: Fix editor so it actually draws the wave segment instead of line while editing
 //Could freeze all the water while editing?  Or keep setting elapsed time on current segment.
 //Have to make it so seamless merge of segments at final position.
@@ -1109,9 +1106,9 @@ void TestWaterUpdate()
 	static WaterTracksObj *track=nullptr,*track2=nullptr;
 	static Int trackEditMode=0;
 	static waveType currentWaveType = WaveTypeOcean;
-	POINT	screenPoint;
-	POINT	endPoint;
-	static POINT	mouseAnchor;
+	ICoord2D	screenPoint;
+	ICoord2D	endPoint;
+	static ICoord2D	mouseAnchor;
 	static Int		haveStart=0;
 	static Int		haveEnd=0;
 	static Coord3D	terrainPointStart,terrainPointEnd;
@@ -1141,7 +1138,7 @@ void TestWaterUpdate()
 //		track->init(1.5f,8.0f,Vector2(139.0f,66.0f),Vector2(138.8f,67.6f),"wave2.tga");
 	}
 
-	if (GetAsyncKeyState(VK_F5) & 0x8001)	//check if F5 pressed since last call
+	if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_TOGGLE_EDITOR))
 	{
 		if (trackEditModeReset)
 		{
@@ -1179,17 +1176,15 @@ void TestWaterUpdate()
 	{
 		//we are in wave edit mode
 
-		if (GetCursorPos(&screenPoint))	//read mouse position
+		if (WaterTracksInput::getMousePosition(&screenPoint))
 		{
-			ScreenToClient( ApplicationHWnd, &screenPoint);
-
-			if (GetAsyncKeyState(VK_F6) & 0x8001)
+			if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_ADD_POINT))
 			{
 				if (addPointReset)
 				{
 					if (!haveStart)
 					{	mouseAnchor=screenPoint;
-						if (TheTacticalView->screenToTerrain( (ICoord2D *)&screenPoint, &terrainPointStart))
+						if (TheTacticalView->screenToTerrain( &screenPoint, &terrainPointStart))
 						{
 							haveStart=1;
 							UnicodeString string;
@@ -1200,7 +1195,7 @@ void TestWaterUpdate()
 					else
 					{
 						endPoint=screenPoint;
-						if (TheTacticalView->screenToTerrain( (ICoord2D *)&screenPoint, &terrainPointEnd))
+						if (TheTacticalView->screenToTerrain( &screenPoint, &terrainPointEnd))
 						{
 							haveEnd=1;
 							//Have enough info to add a wave now
@@ -1244,7 +1239,7 @@ void TestWaterUpdate()
 			else
 				addPointReset=1;
 
-			if (GetAsyncKeyState(VK_DELETE) & 0x8001)
+			if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_DELETE_TRACK))
 			{
 				//delete last segment added
 				if (deleteTrackReset && track)
@@ -1261,7 +1256,7 @@ void TestWaterUpdate()
 			else
 				deleteTrackReset=1;
 
-			if (GetAsyncKeyState(VK_INSERT) & 0x8001)
+			if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_CHANGE_TYPE))
 			{
 				//change current wave type
 				if (changeTypeReset)
@@ -1278,7 +1273,7 @@ void TestWaterUpdate()
 			else
 				changeTypeReset=1;
 
-			if (GetAsyncKeyState(VK_F7) & 0x8001)
+			if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_SAVE_TRACKS))
 			{
 				//save all segments added
 				if (saveTracksReset)
@@ -1296,7 +1291,7 @@ void TestWaterUpdate()
 			else
 				saveTracksReset=1;
 
-			if (GetAsyncKeyState(VK_F8) & 0x8001)
+			if (WaterTracksInput::isKeyPressed(WaterTracksInput::KEY_LOAD_TRACKS))
 			{
 				//load tracks for map
 				if (loadTracksReset)
@@ -1322,7 +1317,7 @@ void TestWaterUpdate()
 //			View *tacticalView = TheDisplay->getFirstView();
 //			tacticalView->worldToScreen( &m_moveHint[i].pos, &pos );
 
-			if (TheTacticalView->screenToTerrain( (ICoord2D *)&screenPoint, &terrainPointEnd))
+			if (TheTacticalView->screenToTerrain( &screenPoint, &terrainPointEnd))
 			{
 				//Check if point is within correct distance of start
 				Real xdiff=terrainPointEnd.x - terrainPointStart.x;

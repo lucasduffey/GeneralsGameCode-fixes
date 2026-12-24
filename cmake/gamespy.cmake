@@ -9,6 +9,12 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(gamespy)
 
+# The SDK detects Linux by itself, but expects the build to define _MACOSX (see gsplatform.h).
+# This is only for the SDK sources. In consumers, its headers would redefine socket functions such as bind as macros.
+if(APPLE)
+    target_compile_definitions(gsinterface INTERFACE _MACOSX)
+endif()
+
 # The SDK passes GSI_WINSOCK2 to consumers, so the GameSpy headers include winsock2.h.
 # The game code does not define WIN32_LEAN_AND_MEAN, so windows.h already includes winsock.h,
 # and winsock2.h then redefines every socket type. GS_WINSOCK2 OFF would build the SDK itself with winsock1.

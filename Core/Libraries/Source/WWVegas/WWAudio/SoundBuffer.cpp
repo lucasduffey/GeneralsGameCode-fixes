@@ -43,24 +43,6 @@
 
 
 /////////////////////////////////////////////////////////////////////////////////
-//	FileMappingClass
-/////////////////////////////////////////////////////////////////////////////////
-class FileMappingClass
-{
-public:
-	StringClass			Filename;
-	HANDLE				FileMapping;
-	int					RefCount;
-
-	bool operator== (const FileMappingClass &src)	{ return false; }
-	bool operator!= (const FileMappingClass &src)	{ return false; }
-};
-
-static DynamicVectorClass<FileMappingClass> MappingList;
-
-
-
-/////////////////////////////////////////////////////////////////////////////////
 //
 //	SoundBufferClass
 //
@@ -297,23 +279,6 @@ StreamSoundBufferClass::~StreamSoundBufferClass ()
 void
 StreamSoundBufferClass::Free_Buffer ()
 {
-}
-
-
-/////////////////////////////////////////////////////////////////////////////////
-//
-//	Load_From_File
-//
-/////////////////////////////////////////////////////////////////////////////////
-bool
-StreamSoundBufferClass::Load_From_File
-(
-	HANDLE			/*hfile*/,
-	unsigned long	/*size*/,
-	unsigned long	/*offset*/
-)
-{
-	return true;
 }
 
 

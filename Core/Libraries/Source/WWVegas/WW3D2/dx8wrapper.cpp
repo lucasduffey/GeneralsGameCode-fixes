@@ -740,10 +740,12 @@ void DX8Wrapper::Enumerate_Devices()
 
 			desc.set_driver_version(buf);
 
-			D3DInterface->GetDeviceCaps(adapter_index,WW3D_DEVTYPE,&desc.Caps);
-			D3DInterface->GetAdapterIdentifier(adapter_index,D3DENUM_NO_WHQL_LEVEL,&desc.AdapterIdentifier);
+			D3DCAPS8 caps;
+			D3DADAPTER_IDENTIFIER8 identifier;
+			D3DInterface->GetDeviceCaps(adapter_index,WW3D_DEVTYPE,&caps);
+			D3DInterface->GetAdapterIdentifier(adapter_index,D3DENUM_NO_WHQL_LEVEL,&identifier);
 
-			DX8Caps dx8caps(D3DInterface,desc.Caps,WW3D_FORMAT_UNKNOWN,desc.AdapterIdentifier);
+			DX8Caps dx8caps(D3DInterface,caps,WW3D_FORMAT_UNKNOWN,identifier);
 
 			/*
 			** Enumerate the resolutions
@@ -1822,7 +1824,7 @@ void DX8Wrapper::Clear(bool clear_color, bool clear_z_stencil, const Vector3 &co
 	if (clear_z_stencil && has_stencil) flags |= D3DCLEAR_STENCIL;
 	if (flags)
 	{
-		DX8CALL(Clear(0, nullptr, flags, Convert_Color(color,dest_alpha), z, stencil));
+		DX8CALL(Clear(0, nullptr, flags, ColorConvertClass::Convert_Color(color,dest_alpha), z, stencil));
 	}
 }
 
@@ -2219,7 +2221,8 @@ void DX8Wrapper::Apply_Render_State_Changes()
 				if (render_state.LightEnable[index]) {
 #if defined(DEBUG_CRASHING) || defined(DEBUG_LOGGING)
 					if ( WW3D::Is_Snapshot_Activated() ) {
-						D3DLIGHT8 * light = &(render_state.Lights[index]);
+						const D3DLIGHT8 dx_light = To_D3DLIGHT8(render_state.Lights[index]);
+						const D3DLIGHT8 * light = &dx_light;
 						static const char * _light_types[] = { "Unknown", "Point","Spot", "Directional" };
 						WWASSERT((light->Type >= 0) && (light->Type <= 3));
 
@@ -2234,7 +2237,8 @@ void DX8Wrapper::Apply_Render_State_Changes()
 					}
 #endif
 
-					Set_DX8_Light(index,&render_state.Lights[index]);
+					D3DLIGHT8 dx_light = To_D3DLIGHT8(render_state.Lights[index]);
+					Set_DX8_Light(index,&dx_light);
 				}
 				else {
 					Set_DX8_Light(index,nullptr);
@@ -2246,11 +2250,11 @@ void DX8Wrapper::Apply_Render_State_Changes()
 
 	if (render_state_changed&WORLD_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply world matrix"));
-		_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
+		_Set_DX8_Transform(D3DTS_WORLD,To_D3DMATRIX(render_state.world));
 	}
 	if (render_state_changed&VIEW_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply view matrix"));
-		_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
+		_Set_DX8_Transform(D3DTS_VIEW,To_D3DMATRIX(render_state.view));
 	}
 	if (render_state_changed&VERTEX_BUFFER_CHANGED) {
 		SNAPSHOT_SAY(("DX8 - apply vb change"));
@@ -2470,7 +2474,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		&texture);
 
 	if (result != D3D_OK) {
-		return MissingTexture::_Get_Missing_Texture();
+		return static_cast<IDirect3DTexture8 *>(MissingTexture::_Get_Missing_Texture());
 	}
 
 	// Make sure texture wasn't paletted!
@@ -2478,7 +2482,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	texture->GetLevelDesc(0,&desc);
 	if (desc.Format==D3DFMT_P8) {
 		texture->Release();
-		return MissingTexture::_Get_Missing_Texture();
+		return static_cast<IDirect3DTexture8 *>(MissingTexture::_Get_Missing_Texture());
 	}
 	return texture;
 }
@@ -2832,55 +2836,6 @@ IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned
 	return surface;
 }
 
-IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(const char *filename_)
-{
-	DX8_THREAD_ASSERT();
-	DX8_Assert();
-
-	// Note: Since there is no "D3DXCreateSurfaceFromFile" and no "GetSurfaceInfoFromFile" (the
-	// latter is supposed to be added to D3DX in a future version), we create a texture from the
-	// file (w/o mipmaps), check that its surface is equal to the original file data (which it
-	// will not be if the file is not in a texture-supported format or size). If so, copy its
-	// surface (we might be able to just get its surface and add a ref to it but I'm not sure so
-	// I'm not going to risk it) and release the texture. If not, create a surface according to
-	// the file data and use D3DXLoadSurfaceFromFile. This is a horrible hack, but it saves us
-	// having to write file loaders. Will fix this when D3DX provides us with the right functions.
-	// Create a surface the size of the file image data
-	IDirect3DSurface8 *surface = nullptr;
-
-	{
-
-		file_auto_ptr myfile(_TheFileFactory,filename_);
-		// If file not found, create a surface with missing texture in it
-
-		if (!myfile->Is_Available()) {
-			// If file not found, try the dds format
-			// else create a surface with missing texture in it
-			char compressed_name[200];
-			strlcpy(compressed_name,filename_, sizeof(compressed_name));
-			char *ext = strstr(compressed_name, ".");
-			if ( ext && (strlen(ext)==4) &&
-				  ( (ext[1] == 't') || (ext[1] == 'T') ) &&
-				  ( (ext[2] == 'g') || (ext[2] == 'G') ) &&
-				  ( (ext[3] == 'a') || (ext[3] == 'A') ) ) {
-				ext[1]='d';
-				ext[2]='d';
-				ext[3]='s';
-			}
-			file_auto_ptr myfile2(_TheFileFactory,compressed_name);
-			if (!myfile2->Is_Available())
-				return MissingTexture::_Create_Missing_Surface();
-		}
-	}
-
-	StringClass filename_string(filename_,true);
-	surface=TextureLoader::Load_Surface_Immediate(
-		filename_string,
-		WW3D_FORMAT_UNKNOWN,
-		true);
-	return surface;
-}
-
 
 // Copies a texture from system memory to video memory.
 void DX8Wrapper::_Update_Texture(TextureClass *system, TextureClass *video)
@@ -2904,7 +2859,7 @@ void DX8Wrapper::Compute_Caps(WW3DFormat display_format)
 void DX8Wrapper::Set_Light(unsigned index, const D3DLIGHT8* light)
 {
 	if (light) {
-		render_state.Lights[index]=*light;
+		render_state.Lights[index]=To_RenderLightState(*light);
 		render_state.LightEnable[index]=true;
 	}
 	else {
@@ -2998,7 +2953,7 @@ void DX8Wrapper::Set_Light_Environment(LightEnvironmentClass* light_env)
 	if (light_env)
 	{
 		int light_count = light_env->Get_Light_Count();
-		unsigned int color=Convert_Color(light_env->Get_Equivalent_Ambient(),0.0f);
+		unsigned int color=ColorConvertClass::Convert_Color(light_env->Get_Equivalent_Ambient(),0.0f);
 		if (RenderStates[D3DRS_AMBIENT]!=color)
 		{
 			Set_DX8_Render_State(D3DRS_AMBIENT,color);
@@ -3625,23 +3580,11 @@ void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrat
 	}
 }
 
-namespace wrapper
-{
-void D3DMatrixIdentity(D3DMATRIX* dxm)
-{
-	memset(dxm, 0, sizeof(*dxm));
-	dxm->_11 = 1.0f;
-	dxm->_22 = 1.0f;
-	dxm->_33 = 1.0f;
-	dxm->_44 = 1.0f;
-}
-} // namespace wrapper
-
 void DX8Wrapper::Set_World_Identity()
 {
 	if (render_state_changed&(unsigned)WORLD_IDENTITY)
 		return;
-	wrapper::D3DMatrixIdentity(&render_state.world);
+	render_state.world.Make_Identity();
 	render_state_changed|=(unsigned)WORLD_CHANGED|(unsigned)WORLD_IDENTITY;
 }
 
@@ -3649,7 +3592,7 @@ void DX8Wrapper::Set_View_Identity()
 {
 	if (render_state_changed&(unsigned)VIEW_IDENTITY)
 		return;
-	wrapper::D3DMatrixIdentity(&render_state.view);
+	render_state.view.Make_Identity();
 	render_state_changed|=(unsigned)VIEW_CHANGED|(unsigned)VIEW_IDENTITY;
 }
 

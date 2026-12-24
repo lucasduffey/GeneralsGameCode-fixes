@@ -83,7 +83,10 @@
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
+#include "WW3D2/rendererdefs.h"
+#if defined(EXTENDED_STATS) || defined(PRE_TRANSFORM_VERTEX)
 #include "WW3D2/dx8wrapper.h"
+#endif
 #include "WW3D2/Renderer.h"
 #include "WW3D2/light.h"
 #include "WW3D2/scene.h"
@@ -1964,11 +1967,11 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 				Renderer::Set_Shader(ShaderClass::_PresetOpaqueSolidShader);
 				devicePasses=1;	//one pass solid, next in wireframe.
 				Renderer::Apply_Render_State_Changes();
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR );
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR,0xff808080);
+				Renderer::Set_Texture_Color_Arg2_Constant(0);
+				Renderer::Set_Constant_Color(0xff808080);
 				doMultiPassWireFrame=TRUE;
 				renderTerrainPass(&rinfo.Camera);
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR,0xff008000);
+				Renderer::Set_Constant_Color(0xff008000);
 				return;
 			}
 	}

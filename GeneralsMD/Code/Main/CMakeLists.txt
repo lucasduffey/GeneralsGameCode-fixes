@@ -14,11 +14,16 @@ set_target_file_info(z_generals
     VERSION_HEADERS
 )
 
+if(WIN32)
+    target_link_libraries(z_generals PRIVATE
+        comctl32
+        imm32
+        vfw32
+        winmm
+    )
+endif()
+
 target_link_libraries(z_generals PRIVATE
-    comctl32
-    imm32
-    vfw32
-    winmm
     z_gameenginedevice
     zi_always
 )
@@ -31,10 +36,16 @@ target_include_directories(z_generals PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_sources(z_generals PRIVATE
-    WinMain.cpp
-    WinMain.h
-)
+if(WIN32)
+    target_sources(z_generals PRIVATE
+        WinMain.cpp
+        WinMain.h
+    )
+else()
+    target_sources(z_generals PRIVATE
+        MainUnix.cpp
+    )
+endif()
 
 # RTS.RC is optional for MinGW builds
 # Icon: LoadIcon() handles missing resource gracefully (uses default system icon)

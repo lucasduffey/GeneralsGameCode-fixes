@@ -51,8 +51,12 @@
 #include "Common/GlobalData.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/MapObject.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/dx8fvf.h"
+#include "WW3D2/dx8indexbuffer.h"
+#include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/Renderer.h"
+#include "WW3D2/rendererdefs.h"
+#include "WW3D2/shader.h"
 
 #if defined(RTS_DEBUG)
 

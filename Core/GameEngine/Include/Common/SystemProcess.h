@@ -18,7 +18,7 @@
 
 #pragma once
 
-// Information about the running game process. These work before main and do not use the memory manager of the game.
+// Information about the running game process and who runs it. These work before main and do not use the memory manager of the game.
 namespace SystemProcess
 {
 
@@ -36,6 +36,11 @@ Bool getExecutablePath(WideChar* path, size_t pathSize);
 
 /// Gives the command line arguments. The first one is the executable.
 void getArguments(int& count, char**& arguments);
+
+/// The name of the computer in the network, and of the user who runs the game.
+/// They return FALSE when the name is unknown or does not fit the buffer.
+Bool getComputerName(Char* name, size_t nameSize);
+Bool getUserName(Char* name, size_t nameSize);
 
 /// Starts another program without arguments and does not wait for it.
 Bool startProgram(const Char* path);
