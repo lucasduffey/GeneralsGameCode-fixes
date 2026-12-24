@@ -345,6 +345,31 @@ TEST_F(MiniaudioManagerTest, LoopsUntilStopped)
 	EXPECT_FALSE(m_audio->isCurrentlyPlaying(handle));
 }
 
+TEST_F(MiniaudioManagerTest, WaitsBetweenLoops)
+{
+	writeSound("Audio/Sounds/bird.wav", 200, 8192);
+	AudioEventInfo *info = addInfo("Bird", AT_SoundEffect, "bird");
+	info->m_control = AC_LOOP;
+	info->m_loopCount = 3;
+	info->m_delayMin = info->m_delayMax = 100; // Three frames of the game
+	info->m_attackSounds.push_back("bird");
+
+	// The time goes on for longer than the sound before the game updates again.
+	play("Bird");
+	Int loudFrames = 0;
+	Int playCount = 0;
+	for (Int i = 0; i < 40; ++i)
+	{
+		const Int count = countLoudFrames(mix(400));
+		loudFrames += count;
+		playCount += count != 0;
+		m_audio->update();
+	}
+	EXPECT_EQ(3, playCount);
+	EXPECT_NEAR(3 * 200, loudFrames, 10);
+	EXPECT_EQ(2u, m_audio->getNumAvailable2DSamples());
+}
+
 TEST_F(MiniaudioManagerTest, PausesAndResumes)
 {
 	writeSound("Audio/Sounds/tone.wav", 1000, 8192);
