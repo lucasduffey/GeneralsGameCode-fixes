@@ -343,6 +343,8 @@ TEST_F(W3DProjectedShadowTest, DrawsDecalsOfTwoKinds)
     Renderer::Begin_Scene();
     EXPECT_EQ(Draw_Shadows(), 2);
     Expect_Color(Finish(4), RED);
+    // The last triangles of the second decal are here.
+    Expect_Color(Finish(4, SIZE / 2 - 1), RED);
     Expect_Color(Finish(), GROUND);
     Expect_Color(Finish(12), GROUND + 0x20);
     Renderer::End_Scene(false);
