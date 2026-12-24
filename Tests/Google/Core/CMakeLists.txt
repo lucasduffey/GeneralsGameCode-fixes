@@ -44,6 +44,7 @@ if(NOT WIN32)
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
         Libraries/WWVegas/WW3D2/GPUDeviceTest.cpp
         Libraries/WWVegas/WW3D2/GlyphRasterizerTest.cpp
+        Libraries/WWVegas/WW3D2/RendererTest.cpp
     )
 endif()
 

@@ -22,22 +22,26 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: light, fog, specular color, the stencil buffer, drawing to a texture, cube, volume and bump
+// Not supported yet: the stencil buffer, drawing to a texture, cube, volume and bump
 // textures, generated texture coordinates, border colors, gamma, and anti-aliasing. The first use of each is written
 // to the debug log.
 
 #include "GPUBackend.h"
 
+#include "FixedFunctionLight.h"
 #include "GPUDevice.h"
 #include "ImageConversion.h"
 #include "MemoryResources.h"
 
 #include "WW3D2/Renderer.h"
 
+#include "WW3D2/colorconvert.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
+#include "WW3D2/lightenvironment.h"
 #include "WW3D2/rddesc.h"
 #include "WW3D2/render2d.h"
+#include "WW3D2/renderlight.h"
 #include "WW3D2/renderstate.h"
 #include "WW3D2/RenderResources.h"
 #include "WW3D2/RenderSubsystems.h"
@@ -104,6 +108,7 @@ struct DrawState : RenderStateStruct
         index_base_offset = 0;
         for (unsigned i = 0; i < ARRAY_SIZE(LightEnable); ++i)
         {
+            Lights[i] = RenderLightState();
             LightEnable[i] = false;
         }
         world.Make_Identity();
@@ -120,6 +125,7 @@ enum ChangeMask_ : ChangeMask
     Change_Shader = 1 << 0,
     Change_Material = 1 << 1,
     Change_Texture0 = 1 << 2, // Followed by the other stages.
+    Change_Light0 = Change_Texture0 << MAX_TEXTURE_STAGES, // Followed by the other lights.
     Change_All = ~0u
 };
 
@@ -131,6 +137,9 @@ std::unique_ptr<GPUDevice> Device;
 void * Window = nullptr;
 Matrix4x4 Applied_World(true);
 Matrix4x4 Applied_View(true);
+RenderLightState Applied_Lights[LIGHT_COUNT];
+bool Applied_Light_Enable[LIGHT_COUNT] = {};
+unsigned Ambient_Color = 0; // ARGB
 IDirect3DBaseTexture8 * Bound_Textures[STAGE_COUNT] = {}; // Holds references.
 SamplerState Samplers[STAGE_COUNT];
 
@@ -152,6 +161,15 @@ void Copy_Matrix(float (&destination)[4][4], const Matrix4x4 & source)
         {
             destination[row][column] = source[row][column];
         }
+    }
+}
+
+void Copy_Color(float (&destination)[4], unsigned argb)
+{
+    for (unsigned channel = 0; channel < 4; ++channel)
+    {
+        const unsigned shift = channel < 3 ? 16 - channel * 8 : 24;
+        destination[channel] = float(argb >> shift & 0xff) / 255.0f;
     }
 }
 
@@ -205,9 +223,17 @@ VertexLayout Get_Vertex_Layout(const FVFInfoClass & info)
     layout.size = info.Get_FVF_Size();
     layout.position = info.Get_Location_Offset();
     layout.position_has_w = (format & VERTEX_FORMAT_POSITION_MASK) == VERTEX_FORMAT_XYZRHW;
+    if ((format & VERTEX_FORMAT_NORMAL) != 0)
+    {
+        layout.normal = info.Get_Normal_Offset();
+    }
     if ((format & VERTEX_FORMAT_DIFFUSE) != 0)
     {
         layout.diffuse = info.Get_Diffuse_Offset();
+    }
+    if ((format & VERTEX_FORMAT_SPECULAR) != 0)
+    {
+        layout.specular = info.Get_Specular_Offset();
     }
     const unsigned texcoord_count = (format & VERTEX_FORMAT_TEXCOUNT_MASK) >> VERTEX_FORMAT_TEXCOUNT_SHIFT;
     for (unsigned i = 0; i < std::min(texcoord_count, TEXCOORD_COUNT); ++i)
@@ -215,6 +241,17 @@ VertexLayout Get_Vertex_Layout(const FVFInfoClass & info)
         layout.texcoord[i] = info.Get_Tex_Offset(i);
     }
     return layout;
+}
+
+// A material that takes a color from vertices without that color uses its own one.
+void Limit_Color_Source(std::int32_t & source, const VertexLayout & layout)
+{
+    const bool is_missing = (source == RenderMaterialColorSource_Color1 && layout.diffuse == NO_VERTEX_ATTRIBUTE)
+        || (source == RenderMaterialColorSource_Color2 && layout.specular == NO_VERTEX_ATTRIBUTE);
+    if (is_missing)
+    {
+        source = RenderMaterialColorSource_Material;
+    }
 }
 
 // Draws with the applied state.
@@ -241,6 +278,17 @@ void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * ve
     draw.vertex_state = GPUBackend::Vertex;
     draw.vertex_state.position_in_pixels = layout.position_has_w ? 1.0f : 0.0f;
     Copy_Matrix(draw.vertex_state.world_view_projection, Projection * Applied_View * Applied_World);
+    Set_World_View(draw.vertex_state, Applied_View * Applied_World);
+    if (draw.vertex_state.lighting_enable != 0)
+    {
+        for (unsigned i = 0; i < LIGHT_COUNT; ++i)
+        {
+            draw.vertex_state.light[i] = Applied_Light_Enable[i] ? Make_Light(Applied_Lights[i], Applied_View) : Light();
+        }
+        Limit_Color_Source(draw.vertex_state.material.ambient_source, layout);
+        Limit_Color_Source(draw.vertex_state.material.diffuse_source, layout);
+        Limit_Color_Source(draw.vertex_state.material.emissive_source, layout);
+    }
     draw.pixel_state = GPUBackend::Pixel;
     if (!GPUBackend::Alpha_Test_Enabled)
     {
@@ -371,6 +419,8 @@ PipelineState GPUBackend::Pipeline;
 VertexState GPUBackend::Vertex = {};
 PixelState GPUBackend::Pixel;
 bool GPUBackend::Alpha_Test_Enabled = false;
+bool GPUBackend::Scene_Fog_Enabled = false;
+unsigned GPUBackend::Scene_Fog_Color = 0;
 
 bool Renderer::Init(void * window, bool /*lite*/)
 {
@@ -488,7 +538,7 @@ bool Renderer::Set_Next_Render_Device()
 
 bool Renderer::Set_Render_Device(const char * /*device_name*/, int width, int height, int bits, int windowed, bool resize_window)
 {
-    return Set_Render_Device(0, width, height, bits, windowed, resize_window);
+    return Set_Render_Device(0, width, height, bits, windowed, resize_window, false, true);
 }
 
 bool Renderer::Set_Render_Device(int /*device*/, int width, int height, int bits, int windowed, bool resize_window, bool /*reset_device*/, bool /*restore_assets*/)
@@ -821,8 +871,17 @@ void Renderer::Set_Material(const VertexMaterialClass * material)
     Changes |= Change_Material;
 }
 
-void Renderer::Apply_Material_State(const RenderMaterialState & /*material*/) {}
-void Renderer::Set_Material_Color_Source(RenderMaterialColorSource /*ambient_source*/, RenderMaterialColorSource /*diffuse_source*/, RenderMaterialColorSource /*emissive_source*/) {}
+void Renderer::Apply_Material_State(const RenderMaterialState & material)
+{
+    GPUBackend::Vertex.material.color = material;
+}
+
+void Renderer::Set_Material_Color_Source(RenderMaterialColorSource ambient_source, RenderMaterialColorSource diffuse_source, RenderMaterialColorSource emissive_source)
+{
+    GPUBackend::Vertex.material.ambient_source = ambient_source;
+    GPUBackend::Vertex.material.diffuse_source = diffuse_source;
+    GPUBackend::Vertex.material.emissive_source = emissive_source;
+}
 
 void Renderer::Set_Texture(unsigned stage, TextureBaseClass * texture)
 {
@@ -880,6 +939,13 @@ void Renderer::Apply_Render_State_Changes()
             VertexMaterialClass::Apply_Null();
         }
     }
+    for (unsigned i = 0; i < LIGHT_COUNT; ++i)
+    {
+        if ((Changes & (Change_Light0 << i)) != 0)
+        {
+            Apply_Light(i, State.LightEnable[i] ? &State.Lights[i] : nullptr);
+        }
+    }
     Applied_World = State.world;
     Applied_View = State.view;
     Changes = 0;
@@ -915,21 +981,19 @@ void Renderer::Release_Render_State()
 
 void Renderer::Set_Lighting_Enable(bool enable)
 {
-    if (enable)
-    {
-        Report_Missing("Light");
-    }
+    GPUBackend::Vertex.lighting_enable = enable;
 }
 
 void Renderer::Set_Specular_Enable(bool enable)
 {
-    if (enable)
-    {
-        Report_Missing("Specular color");
-    }
+    GPUBackend::Vertex.specular_enable = enable;
 }
 
-void Renderer::Set_Normalize_Normals_Enable(bool /*enable*/) {}
+void Renderer::Set_Normalize_Normals_Enable(bool enable)
+{
+    GPUBackend::Vertex.normalize_normals = enable;
+}
+
 void Renderer::Set_Depth_Compare(RenderCompare compare)
 {
     GPUBackend::Pipeline.depth_compare = compare;
@@ -1250,11 +1314,7 @@ void Renderer::Set_Texture_Color_Arg2_Constant(unsigned stage)
 
 void Renderer::Set_Constant_Color(unsigned argb)
 {
-    for (unsigned channel = 0; channel < 4; ++channel)
-    {
-        const unsigned shift = channel < 3 ? 16 - channel * 8 : 24;
-        GPUBackend::Pixel.constant_color[channel] = float(argb >> shift & 0xff) / 255.0f;
-    }
+    Copy_Color(GPUBackend::Pixel.constant_color, argb);
 }
 
 void Renderer::Set_Texture_Bump_Matrix(unsigned /*stage*/, float /*m00*/, float /*m01*/, float /*m10*/, float /*m11*/) {}
@@ -1283,19 +1343,82 @@ void Renderer::Set_Projection_Transform_With_Z_Bias(const Matrix4x4 & matrix, fl
     Projection = matrix;
 }
 
-// The draw state keeps all lights off, because nothing reads them back.
-void Renderer::Set_Ambient(const Vector3 & /*color*/) {}
-void Renderer::Set_Light_Environment(LightEnvironmentClass * /*light_env*/) {}
-void Renderer::Set_Light(unsigned /*index*/, const LightClass & /*light*/) {}
-void Renderer::Clear_Light(unsigned /*index*/) {}
-void Renderer::Apply_Light(unsigned /*index*/, const RenderLightState * /*light*/) {}
-void Renderer::Set_Fog(bool /*enable*/, const Vector3 & /*color*/, float /*start*/, float /*end*/) {}
-void Renderer::Set_Fog_Enable(bool enable)
+void Renderer::Set_Ambient(const Vector3 & color)
 {
-    if (enable)
+    // Direct3D 8 keeps the color with 8 bits per channel.
+    Ambient_Color = ColorConvertClass::Convert_Color(color, 0.0f);
+    Copy_Color(GPUBackend::Vertex.ambient, Ambient_Color);
+}
+
+void Renderer::Set_Light_Environment(LightEnvironmentClass * light_env)
+{
+    // Without an environment the lights stay as they are.
+    if (light_env == nullptr)
     {
-        Report_Missing("Fog");
+        return;
+    }
+
+    const unsigned old_ambient = Ambient_Color;
+    Set_Ambient(light_env->Get_Equivalent_Ambient());
+    if (Ambient_Color != old_ambient)
+    {
+        // As with Direct3D, this also undoes the changes that were made to the state of the material directly.
+        Changes |= Change_Material;
+    }
+
+    const unsigned light_count = light_env->Get_Light_Count();
+    for (unsigned i = 0; i < LIGHT_COUNT; ++i)
+    {
+        State.LightEnable[i] = i < light_count;
+        if (State.LightEnable[i])
+        {
+            State.Lights[i] = Make_Render_Light(*light_env, i);
+        }
+        Changes |= Change_Light0 << i;
     }
 }
 
-void Renderer::Set_Fog_Color(unsigned /*argb*/) {}
+void Renderer::Set_Light(unsigned index, const LightClass & light)
+{
+    WWASSERT(index < LIGHT_COUNT);
+    State.Lights[index] = Make_Render_Light(light);
+    State.LightEnable[index] = true;
+    Changes |= Change_Light0 << index;
+}
+
+void Renderer::Clear_Light(unsigned index)
+{
+    WWASSERT(index < LIGHT_COUNT);
+    State.LightEnable[index] = false;
+    Changes |= Change_Light0 << index;
+}
+
+void Renderer::Apply_Light(unsigned index, const RenderLightState * light)
+{
+    WWASSERT(index < LIGHT_COUNT);
+    Applied_Light_Enable[index] = light != nullptr;
+    if (light != nullptr)
+    {
+        Applied_Lights[index] = *light;
+    }
+}
+
+void Renderer::Set_Fog(bool enable, const Vector3 & color, float start, float end)
+{
+    GPUBackend::Scene_Fog_Enabled = enable;
+    GPUBackend::Scene_Fog_Color = ColorConvertClass::Convert_Color(color, 0.0f);
+    GPUBackend::Vertex.fog_start = start;
+    GPUBackend::Vertex.fog_end = end;
+    // The next shader applies the change.
+    ShaderClass::Invalidate();
+}
+
+void Renderer::Set_Fog_Enable(bool enable)
+{
+    GPUBackend::Vertex.fog_enable = enable;
+}
+
+void Renderer::Set_Fog_Color(unsigned argb)
+{
+    Copy_Color(GPUBackend::Pixel.fog_color, argb);
+}

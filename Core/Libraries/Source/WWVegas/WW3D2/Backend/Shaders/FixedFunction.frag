@@ -1,6 +1,6 @@
 #version 450
 
-// The texture stages and the alpha test of Direct3D 8. See FixedFunctionState.h for the values.
+// The texture stages, the specular color, the fog and the alpha test of Direct3D 8. See FixedFunctionState.h for the values.
 
 const int OP_DISABLE = 0;
 const int OP_SELECT_ARG1 = 1;
@@ -44,12 +44,14 @@ layout(set = 3, binding = 0) uniform PixelState
     ivec4 color_stage[4];
     ivec4 alpha_stage[4];
     vec4 constant_color;
+    vec4 fog_color;
     // x: comparison. y: reference from 0 to 255.
     ivec4 alpha_test;
 };
 
 layout(location = 0) in vec4 in_diffuse;
 layout(location = 1) in vec4 in_texcoord[4];
+layout(location = 5) in vec4 in_specular_fog;
 
 layout(location = 0) out vec4 out_color;
 
@@ -128,5 +130,6 @@ void main()
     {
         discard;
     }
-    out_color = current;
+    vec3 color = min(current.rgb + in_specular_fog.rgb, 1.0);
+    out_color = vec4(mix(fog_color.rgb, color, in_specular_fog.a), current.a);
 }

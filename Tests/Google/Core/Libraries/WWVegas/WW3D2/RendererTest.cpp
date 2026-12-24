@@ -1,0 +1,214 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#include <gtest/gtest.h>
+
+#include "WW3D2/Renderer.h"
+
+#include "WW3D2/dx8fvf.h"
+#include "WW3D2/dx8indexbuffer.h"
+#include "WW3D2/dx8vertexbuffer.h"
+#include "WW3D2/light.h"
+#include "WW3D2/lightenvironment.h"
+#include "WW3D2/shader.h"
+#include "WW3D2/surfaceclass.h"
+#include "WW3D2/vertmaterial.h"
+
+#include <SDL3/SDL.h>
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+namespace
+{
+
+const int SIZE = 16;
+const std::uint32_t BLACK = 0xff000000;
+
+} // namespace
+
+// Draws a surface that faces the camera as the engine does, and reads the picture back. The window has no screen.
+class RendererTest : public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "cocoa,offscreen", SDL_HINT_OVERRIDE);
+        const bool has_video = SDL_InitSubSystem(SDL_INIT_VIDEO);
+        SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+        if (has_video)
+        {
+            m_window = SDL_CreateWindow("Test", SIZE, SIZE, SDL_WINDOW_HIDDEN);
+        }
+        if (m_window == nullptr || !Renderer::Init(m_window, false))
+        {
+            ASSERT_EQ(std::getenv("GENERALS_TEST_REQUIRES_GPU"), nullptr) << SDL_GetError();
+            GTEST_SKIP() << "There is no graphics driver: " << SDL_GetError();
+        }
+        m_is_ready = true;
+        ASSERT_TRUE(Renderer::Set_Render_Device(Renderer::Get_Render_Device_Name(0), SIZE, SIZE, 32, 1, false));
+
+        m_vertices = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZN, 4));
+        m_indices = NEW_REF(DX8IndexBufferClass, (6));
+        const Vector3 corners[4] = {Vector3(-20, -20, -10), Vector3(20, -20, -10), Vector3(-20, 20, -10), Vector3(20, 20, -10)};
+        const Vector3 normals[4] = {Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1)};
+        unsigned short indices[6] = {0, 1, 2, 2, 1, 3};
+        m_vertices->Copy(corners, normals, 0, 4);
+        m_indices->IndexBufferClass::Copy(indices, 0, 6);
+
+        m_material = NEW_REF(VertexMaterialClass, ());
+        m_material->Set_Lighting(true);
+        m_material->Set_Ambient(1.0f, 1.0f, 1.0f);
+        m_material->Set_Diffuse(1.0f, 1.0f, 1.0f);
+        m_shader = ShaderClass::_PresetOpaqueShader;
+        m_shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
+        m_shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
+
+        // Every test starts from the same state, whatever ran before.
+        Renderer::Set_Ambient(Vector3(0, 0, 0));
+        Renderer::Set_Fog(false, Vector3(0, 0, 0), 0.0f, 1.0f);
+        for (unsigned i = 0; i < 4; ++i)
+        {
+            Renderer::Clear_Light(i);
+        }
+    }
+
+    void TearDown() override
+    {
+        REF_PTR_RELEASE(m_material);
+        REF_PTR_RELEASE(m_vertices);
+        REF_PTR_RELEASE(m_indices);
+        if (m_is_ready)
+        {
+            Renderer::Shutdown();
+        }
+        if (m_window != nullptr)
+        {
+            SDL_DestroyWindow(m_window);
+        }
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
+
+    std::uint32_t Draw()
+    {
+        Renderer::Begin_Scene();
+        Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+        Matrix4x4 projection(true);
+        projection.Init_Perspective(1.0f, 1.0f, 1.0f, 100.0f);
+        Renderer::Set_Transform(RenderTransform_Projection, projection);
+        Renderer::Set_Transform(RenderTransform_World, Matrix4x4(true));
+        Renderer::Set_Transform(RenderTransform_View, Matrix4x4(true));
+        Renderer::Set_Shader(m_shader);
+        Renderer::Set_Material(m_material);
+        Renderer::Set_Texture(0, nullptr);
+        Renderer::Set_Vertex_Buffer(m_vertices);
+        Renderer::Set_Index_Buffer(m_indices, 0);
+        Renderer::Draw_Triangles(0, 2, 0, 4);
+        SurfaceClass * picture = Renderer::Get_Back_Buffer();
+        Renderer::End_Scene(false);
+
+        int pitch = 0;
+        const unsigned char * bytes = static_cast<const unsigned char *>(picture->Lock(&pitch));
+        std::uint32_t color = 0;
+        std::memcpy(&color, bytes + SIZE / 2 * pitch + SIZE / 2 * 4, sizeof(color));
+        picture->Unlock();
+        REF_PTR_RELEASE(picture);
+        return color | 0xff000000;
+    }
+
+    static void Expect_Color(std::uint32_t actual, std::uint32_t expected)
+    {
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            EXPECT_NEAR(int(actual >> shift & 255), int(expected >> shift & 255), 2) << std::hex << actual << " instead of " << expected;
+        }
+    }
+
+    SDL_Window * m_window = nullptr;
+    bool m_is_ready = false;
+    DX8VertexBufferClass * m_vertices = nullptr;
+    DX8IndexBufferClass * m_indices = nullptr;
+    VertexMaterialClass * m_material = nullptr;
+    ShaderClass m_shader;
+};
+
+TEST_F(RendererTest, SceneLightsStayUntilCleared)
+{
+    Expect_Color(Draw(), BLACK);
+    Renderer::Set_Ambient(Vector3(0.0f, 0.0f, 0.4f));
+    LightClass * sun = NEW_REF(LightClass, (LightClass::DIRECTIONAL));
+    sun->Set_Spot_Direction(Vector3(0, 0, -1));
+    sun->Set_Ambient(Vector3(0, 0, 0));
+    sun->Set_Diffuse(Vector3(1.0f, 0.5f, 0.0f));
+    sun->Set_Intensity(0.8f);
+    Renderer::Set_Light(0, *sun);
+    REF_PTR_RELEASE(sun);
+    Expect_Color(Draw(), 0xffcc6666);
+    Expect_Color(Draw(), 0xffcc6666);
+    Renderer::Clear_Light(0);
+    Expect_Color(Draw(), 0xff000066);
+}
+
+TEST_F(RendererTest, LightEnvironmentReplacesLights)
+{
+    LightClass * sun = NEW_REF(LightClass, (LightClass::DIRECTIONAL));
+    sun->Set_Spot_Direction(Vector3(0, 0, -1));
+    sun->Set_Diffuse(Vector3(1, 1, 1));
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        Renderer::Set_Light(i, *sun);
+    }
+    REF_PTR_RELEASE(sun);
+    Expect_Color(Draw(), 0xffffffff);
+
+    LightClass * lamp = NEW_REF(LightClass, (LightClass::DIRECTIONAL));
+    Matrix3D transform(true);
+    transform.Rotate_X(WWMATH_PI); // The light goes along the z axis of the object.
+    lamp->Set_Transform(transform);
+    lamp->Set_Ambient(Vector3(0, 0, 0));
+    lamp->Set_Diffuse(Vector3(0.0f, 0.6f, 0.0f));
+    LightEnvironmentClass environment;
+    environment.Reset(Vector3(0, 0, -10), Vector3(0.2f, 0.0f, 0.0f));
+    environment.Add_Light(*lamp);
+    REF_PTR_RELEASE(lamp);
+    environment.Pre_Render_Update(Matrix3D(true));
+    Renderer::Set_Light_Environment(&environment);
+    Expect_Color(Draw(), 0xff339900);
+    Renderer::Set_Light_Environment(nullptr);
+    Expect_Color(Draw(), 0xff339900);
+}
+
+// The shader of the mesh decides how the fog of the scene looks.
+TEST_F(RendererTest, ShaderSelectsFog)
+{
+    m_material->Set_Lighting(false); // White
+    // The surface is near the middle of the fog, which leaves half of it visible.
+    Renderer::Set_Fog(true, Vector3(1.0f, 0.0f, 0.0f), -10000.0f, 10020.0f);
+    m_shader.Set_Fog_Func(ShaderClass::FOG_DISABLE);
+    Expect_Color(Draw(), 0xffffffff);
+    m_shader.Set_Fog_Func(ShaderClass::FOG_ENABLE);
+    Expect_Color(Draw(), 0xffff8080);
+    m_shader.Set_Fog_Func(ShaderClass::FOG_SCALE_FRAGMENT);
+    Expect_Color(Draw(), 0xff808080);
+    m_shader.Set_Fog_Func(ShaderClass::FOG_WHITE);
+    Expect_Color(Draw(), 0xffffffff);
+    m_shader.Set_Fog_Func(ShaderClass::FOG_ENABLE);
+    Renderer::Set_Fog(false, Vector3(1.0f, 0.0f, 0.0f), -10000.0f, 10020.0f);
+    Expect_Color(Draw(), 0xffffffff);
+}
