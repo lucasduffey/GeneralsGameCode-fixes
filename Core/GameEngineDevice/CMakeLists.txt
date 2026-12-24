@@ -212,7 +212,7 @@ else()
         Source/StdDevice/GameClient/StdMouse.cpp
         Source/W3DDevice/GameClient/W3DShaderManagerGPU.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
-        Source/W3DDevice/GameClient/Water/W3DWaterSeaNull.cpp
+        Source/W3DDevice/GameClient/Water/W3DWaterSeaGPU.cpp
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )

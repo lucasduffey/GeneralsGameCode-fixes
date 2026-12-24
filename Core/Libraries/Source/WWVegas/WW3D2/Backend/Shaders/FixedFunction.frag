@@ -34,6 +34,11 @@ const int COMPARE_NOT_EQUAL = 5;
 const int COMPARE_GREATER_EQUAL = 6;
 const int COMPARE_ALWAYS = 7;
 
+// See PixelProgram.h.
+const int PROGRAM_NONE = 0;
+const int PROGRAM_RIVER_WATER = 1;
+const int PROGRAM_LAKE_WATER = 2;
+
 layout(set = 2, binding = 0) uniform sampler2D texture0;
 layout(set = 2, binding = 1) uniform sampler2D texture1;
 layout(set = 2, binding = 2) uniform sampler2D texture2;
@@ -46,7 +51,7 @@ layout(set = 3, binding = 0) uniform PixelState
     ivec4 alpha_stage[4];
     vec4 constant_color;
     vec4 fog_color;
-    // x: comparison. y: reference from 0 to 255.
+    // x: comparison. y: reference from 0 to 255. z: pixel program.
     ivec4 alpha_test;
 };
 
@@ -95,6 +100,31 @@ vec4 combine(ivec4 stage, vec4 current, vec4 texel)
     return clamp(result, 0.0, 1.0);
 }
 
+vec4 run_stages(vec4 texels[4])
+{
+    vec4 current = in_diffuse;
+    for (int stage = 0; stage < 4 && color_stage[stage].x != OP_DISABLE; ++stage)
+    {
+        vec3 color = combine(color_stage[stage], current, texels[stage]).rgb;
+        float alpha = combine(alpha_stage[stage], current, texels[stage]).a;
+        current = vec4(color, alpha);
+    }
+    return vec4(min(current.rgb + in_specular_fog.rgb, 1.0), current.a);
+}
+
+vec4 river_water(vec4 texels[4])
+{
+    vec3 sparkles = texels[1].rgb * texels[2].rgb;
+    vec3 color = in_diffuse.rgb * texels[0].rgb + (sparkles + texels[3].rgb) * in_diffuse.a;
+    return vec4(color, texels[0].a * texels[3].a);
+}
+
+vec4 lake_water(vec4 texels[4])
+{
+    vec3 sparkles = texels[1].rgb * texels[2].rgb;
+    return vec4((in_diffuse.rgb * texels[0].rgb + sparkles) * texels[3].rgb, in_diffuse.a * texels[0].a);
+}
+
 bool passes_alpha_test(float alpha)
 {
     int value = int(alpha * 255.0 + 0.5);
@@ -120,18 +150,17 @@ void main()
     texels[2] = texture(texture2, in_texcoord[2].xy / in_texcoord[2].w);
     texels[3] = texture(texture3, in_texcoord[3].xy / in_texcoord[3].w);
 
-    vec4 current = in_diffuse;
-    for (int stage = 0; stage < 4 && color_stage[stage].x != OP_DISABLE; ++stage)
+    vec4 color;
+    switch (alpha_test.z)
     {
-        vec3 color = combine(color_stage[stage], current, texels[stage]).rgb;
-        float alpha = combine(alpha_stage[stage], current, texels[stage]).a;
-        current = vec4(color, alpha);
+    case PROGRAM_RIVER_WATER: color = min(river_water(texels), 1.0); break;
+    case PROGRAM_LAKE_WATER: color = min(lake_water(texels), 1.0); break;
+    default: color = run_stages(texels); break;
     }
 
-    if (!passes_alpha_test(current.a))
+    if (!passes_alpha_test(color.a))
     {
         discard;
     }
-    vec3 color = min(current.rgb + in_specular_fog.rgb, 1.0);
-    out_color = vec4(mix(fog_color.rgb, color, in_specular_fog.a), current.a);
+    out_color = vec4(mix(fog_color.rgb, color.rgb, in_specular_fog.a), color.a);
 }

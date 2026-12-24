@@ -16,17 +16,21 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// What W3DWaterSea.cpp does on platforms without Direct3D 8. There is no reflecting sea, so water type 2 looks like type 0,
-// and there are no pixel shaders, so water has no sparkles, as on graphics cards without them.
+// What W3DWaterSea.cpp does on platforms without Direct3D 8. There is no reflecting sea, so water type 2 looks like type 0.
 
 #include "W3DDevice/GameClient/W3DWater.h"
+#include "WW3D2/PixelProgram.h"
 
 void WaterRenderObjClass::createDeviceResources()
 {
+	m_riverWaterPixelShader = PixelProgram::RiverWater;
+	m_trapezoidWaterPixelShader = PixelProgram::LakeWater;
 }
 
 void WaterRenderObjClass::releaseDeviceResources()
 {
+	m_riverWaterPixelShader = 0;
+	m_trapezoidWaterPixelShader = 0;
 }
 
 void WaterRenderObjClass::releaseBumpTextures()
@@ -35,6 +39,7 @@ void WaterRenderObjClass::releaseBumpTextures()
 
 void WaterRenderObjClass::bindPixelShader(DWORD pixelShader)
 {
+	PixelProgram::Set(static_cast<PixelProgram::Type>(pixelShader));
 }
 
 void WaterRenderObjClass::setTimeOfDay(TimeOfDay tod)
