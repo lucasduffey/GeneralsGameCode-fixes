@@ -1317,8 +1317,7 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 */
 Bool WorldHeightMap::ParseObjectDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
 {
-	WorldHeightMap *pThis = (WorldHeightMap *)file.m_userData;
-	return pThis->ParseObjectData(file, info, userData, info->version >= K_OBJECTS_VERSION_2);
+	return ParseObjectData(file, info, userData, info->version >= K_OBJECTS_VERSION_2);
 }
 
 /**

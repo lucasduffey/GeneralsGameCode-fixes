@@ -84,6 +84,11 @@ jobs:
         timeout-minutes: 3
         run: Tests/StandInData/boot-test.sh "$BUILD_DIR/GeneralsMD/generalszh" 10
 
+      # Plays a match on this system, and the replay of the same match from another system.
+      - name: Play a Match and Its Replays on Stand-In Data
+        timeout-minutes: 6
+        run: Tests/StandInData/match-test.sh "$BUILD_DIR/GeneralsMD/generalszh"
+
       # The macOS runners have a screen. The Ubuntu runners need a virtual one, and draw with the processor.
       - name: Open the Main Menu of Zero Hour
         timeout-minutes: 3

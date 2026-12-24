@@ -1,4 +1,5 @@
 set(GAMEENGINE_SRC
+    Include/Common/AIMatchSimulation.h
     Include/Common/AcademyStats.h
 #    Include/Common/ActionManager.h
     Include/Common/AddonCompat.h
@@ -578,6 +579,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/udp.h
     Include/GameNetwork/User.h
     Include/Precompiled/PreRTS.h
+    Source/Common/AIMatchSimulation.cpp
     Source/Common/AddonCompat.cpp
     Source/Common/Audio/AudioEventRTS.cpp
     Source/Common/Audio/AudioManagerDummy.cpp
