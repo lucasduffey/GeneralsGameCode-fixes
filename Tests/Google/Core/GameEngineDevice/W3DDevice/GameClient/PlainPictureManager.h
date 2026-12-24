@@ -21,18 +21,40 @@
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "WW3D2/texture.h"
 
-// Every picture is the same plain one.
+#include <map>
+#include <string>
+
+// Every picture is the same plain one, except for those that a test sets.
 class PlainPictureManager : public W3DAssetManager
 {
 public:
     explicit PlainPictureManager(TextureClass * picture) : m_picture(picture) {}
-    ~PlainPictureManager() override { REF_PTR_RELEASE(m_picture); }
-    TextureClass * Get_Texture(const char *, MipCountType, WW3DFormat, bool, TextureBaseClass::TexAssetType, bool) override
+    ~PlainPictureManager() override
     {
-        m_picture->Add_Ref();
-        return m_picture;
+        REF_PTR_RELEASE(m_picture);
+        for (auto & picture : m_pictures)
+        {
+            REF_PTR_RELEASE(picture.second);
+        }
+    }
+
+    // Takes over the reference. Only later calls of Get_Texture return the picture.
+    void Set_Picture(const std::string & name, TextureClass * picture)
+    {
+        TextureClass *& old_picture = m_pictures[name];
+        REF_PTR_RELEASE(old_picture);
+        old_picture = picture;
+    }
+
+    TextureClass * Get_Texture(const char * name, MipCountType, WW3DFormat, bool, TextureBaseClass::TexAssetType, bool) override
+    {
+        const auto found = m_pictures.find(name);
+        TextureClass * picture = found != m_pictures.end() ? found->second : m_picture;
+        picture->Add_Ref();
+        return picture;
     }
 
 private:
     TextureClass * m_picture;
+    std::map<std::string, TextureClass *> m_pictures;
 };

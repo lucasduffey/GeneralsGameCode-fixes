@@ -47,6 +47,7 @@
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/PixelProgram.h"
 #include "WW3D2/VertexSway.h"
 #include "WW3D2/ww3d.h"
 #include "Lib/BaseType.h"
@@ -368,7 +369,8 @@ void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * ve
     {
         draw.pixel_state.alpha_compare = RenderCompare_Always;
     }
-    for (unsigned stage = 0; stage < STAGE_COUNT && draw.pixel_state.color_stage[stage].operation != StageOperation_Disable; ++stage)
+    const bool uses_all_textures = draw.pixel_state.program != PixelProgram::None;
+    for (unsigned stage = 0; stage < STAGE_COUNT && (uses_all_textures || draw.pixel_state.color_stage[stage].operation != StageOperation_Disable); ++stage)
     {
         draw.textures[stage] = Get_GPU_Texture(Bound_Textures[stage]);
         draw.samplers[stage] = Samplers[stage];
@@ -1803,4 +1805,9 @@ void VertexSway::Set(const Vector3 * offsets, unsigned count)
 void VertexSway::Clear()
 {
     GPUBackend::Vertex.sway_enable = false;
+}
+
+void PixelProgram::Set(Type type)
+{
+    GPUBackend::Pixel.program = type;
 }

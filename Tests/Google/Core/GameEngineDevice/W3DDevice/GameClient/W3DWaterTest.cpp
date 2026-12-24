@@ -35,6 +35,8 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/ww3d.h"
 
+#include <cmath>
+
 namespace
 {
 
@@ -65,9 +67,12 @@ class W3DWaterTest : public RendererTest
 {
 protected:
     static constexpr std::uint32_t WHITE = 0xffffffff;
-    // The picture 00ff8040 in the color ffff80, half transparent over white.
+    // The picture ffff8040 in the color ffff80, half transparent over white.
     static constexpr std::uint32_t WATER = 0xffffbf8f;
+    // The same with the water as bright as SHROUD_LEVEL.
+    static constexpr std::uint32_t SHADED_WATER = 0xffc1a187;
     static constexpr W3DShroudLevel SHROUD_LEVEL = 132; // The shroud has 16 bit colors, which can be this bright.
+    static constexpr float PIXEL_WIDTH = 3.414f; // 2 * 50 * tan(0.5) / 16
     static constexpr int NEAR_SIDE = 5;
     static constexpr int FAR_SIDE = 11;
 
@@ -101,7 +106,8 @@ protected:
             return;
         }
         W3DShaderManager::init();
-        m_pictures = NEW PlainPictureManager(Create_Plain_Texture(0x00ff8040));
+        m_pictures = NEW PlainPictureManager(Create_Plain_Texture(0xffff8040));
+        Set_Sparkles(0xff000000, 0xffffffff, 0x80000000);
         m_scene = NEW_REF(RTS3DScene, ());
         m_camera = NEW_REF(CameraClass, ());
         m_camera->Set_Transform(Matrix3D(Vector3(CENTER, CENTER, 50)));
@@ -150,6 +156,14 @@ protected:
 
     bool Init_Renderer() override { return WW3D::Init(m_window) == WW3D_ERROR_OK; }
     void Shutdown_Renderer() override { WW3D::Shutdown(); }
+
+    // The alpha of the edge makes a river transparent.
+    void Set_Sparkles(std::uint32_t sparkles, std::uint32_t noise, std::uint32_t river_edge)
+    {
+        m_pictures->Set_Picture("WaterSurfaceBubbles.tga", Create_Plain_Texture(sparkles));
+        m_pictures->Set_Picture("Noise0000.tga", Create_Plain_Texture(noise));
+        m_pictures->Set_Picture("TWAlphaEdge.tga", Create_Plain_Texture(river_edge));
+    }
 
     static void Create_Area(bool is_river)
     {
@@ -270,7 +284,6 @@ TEST_F(W3DWaterTest, GridHasWaves)
     EXPECT_NE(Finish(8, 8), Finish(NEAR_SIDE, NEAR_SIDE));
 }
 
-// The shroud also makes the ground below the water darker.
 TEST_F(W3DWaterTest, ShroudDarkensWater)
 {
     Create_Area(false);
@@ -282,8 +295,8 @@ TEST_F(W3DWaterTest, ShroudDarkensWater)
 
     m_terrain->Create_Shroud(SHROUD_LEVEL, *m_camera);
     Draw_Water();
-    Expect_Color(Finish(8, 8), 0xff84634a);
-    Expect_Color(Finish(2, 8), WHITE);
+    // The water is darker, not the ground below.
+    Expect_Water(SHADED_WATER);
 }
 
 TEST_F(W3DWaterTest, ShroudDarkensRiver)
@@ -292,8 +305,7 @@ TEST_F(W3DWaterTest, ShroudDarkensRiver)
     Create_Water();
     m_terrain->Create_Shroud(SHROUD_LEVEL, *m_camera);
     Draw_Water();
-    // The water is darker, not the ground below.
-    Expect_Color(Finish(8, 8), 0xffdfcec1);
+    Expect_Water(SHADED_WATER);
 }
 
 TEST_F(W3DWaterTest, ShroudDarkensGrid)
@@ -301,7 +313,89 @@ TEST_F(W3DWaterTest, ShroudDarkensGrid)
     Create_Grid(4);
     m_terrain->Create_Shroud(SHROUD_LEVEL, *m_camera);
     Draw_Water();
-    Expect_Color(Finish(8, 8), 0xffc1a187);
+    Expect_Water(SHADED_WATER);
+}
+
+// Half of the sparkles 404040 pass the noise, which adds 202020 to the color of the water.
+TEST_F(W3DWaterTest, LakeSparkles)
+{
+    Set_Sparkles(0xff404040, 0xff808080, 0x80000000);
+    Create_Area(false);
+    Create_Water();
+    Draw_Water();
+    Expect_Water(0xffffcf9f);
+
+    // The fog of war covers the sparkles too. Red is above 1 before it: 1.125 * 0.514, half transparent on white.
+    m_terrain->Create_Shroud(SHROUD_LEVEL, *m_camera);
+    Draw_Water();
+    Expect_Water(0xffc9a990);
+}
+
+TEST_F(W3DWaterTest, GridSparkles)
+{
+    Set_Sparkles(0xff404040, 0xff808080, 0x80000000);
+    Create_Grid(4);
+    Draw_Water();
+    Expect_Water(0xffffcf9f);
+}
+
+// The river is half transparent, and so are its sparkles and the color of its edge. Together they add 202020.
+TEST_F(W3DWaterTest, RiverSparkles)
+{
+    Set_Sparkles(0xff404040, 0xff808080, 0x80202020);
+    Create_Area(true);
+    Create_Water();
+    Draw_Water();
+    Expect_Water(0xffffcf9f);
+}
+
+// The noise is black on one half and white on the other. It repeats every 16 units on the ground, whatever the shape of the water.
+// The transparency of a river halves its sparkles once more.
+TEST_F(W3DWaterTest, NoiseLiesOnGround)
+{
+    TextureClass * noise = NEW_REF(TextureClass, (64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    Fill(noise, [](std::uint32_t x, std::uint32_t) { return x < 32 ? 0xff000000 : 0xffffffff; });
+    Set_Sparkles(0xff404040, 0xffffffff, 0x80000000);
+    m_pictures->Set_Picture("Noise0000.tga", noise);
+    Create_Water();
+    for (bool is_river : {false, true})
+    {
+        PolygonTrigger::deleteTriggers();
+        Create_Area(is_river);
+        Draw_Water();
+        for (int x = NEAR_SIDE; x <= FAR_SIDE; ++x)
+        {
+            const float place = CENTER + (x - 8) * PIXEL_WIDTH;
+            const bool has_sparkles = std::fmod(place, 16.0f) >= 8.0f;
+            SCOPED_TRACE(x);
+            Expect_Color(Finish(x, 7), !has_sparkles ? WATER : is_river ? 0xffffcf9f : 0xffffdfaf);
+        }
+    }
+}
+
+// The picture of the edge goes once across the river, here from left to right. One half of it is transparent.
+TEST_F(W3DWaterTest, RiverHasTransparentEdge)
+{
+    TextureClass * edge = NEW_REF(TextureClass, (64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    Fill(edge, [](std::uint32_t x, std::uint32_t) { return x < 32 ? 0x00000000 : 0x80000000; });
+    m_pictures->Set_Picture("TWAlphaEdge.tga", edge);
+    Create_Area(true);
+    Create_Water();
+    Draw_Water();
+    for (int y : {NEAR_SIDE, 8, FAR_SIDE})
+    {
+        Expect_Color(Finish(NEAR_SIDE, y), WHITE);
+        Expect_Color(Finish(FAR_SIDE, y), WATER);
+    }
+}
+
+TEST_F(W3DWaterTest, NoiseHidesSparkles)
+{
+    Set_Sparkles(0xffffffff, 0xff000000, 0x80000000);
+    Create_Area(false);
+    Create_Water();
+    Draw_Water();
+    Expect_Water(WATER);
 }
 
 // Bright water adds its color to the ground.

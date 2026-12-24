@@ -135,7 +135,8 @@ struct PixelState
     float fog_color[4] = {}; // RGBA, but the alpha is not used.
     std::int32_t alpha_compare = RenderCompare_Always;
     std::int32_t alpha_reference = 0;
-    std::int32_t unused[2] = {};
+    std::int32_t program = 0; // PixelProgram::Type. Without one, the stages apply.
+    std::int32_t unused = 0;
 };
 
 static_assert(sizeof(Light) == 7 * 16, "The shader has another layout");
