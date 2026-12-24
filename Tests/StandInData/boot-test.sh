@@ -1,13 +1,20 @@
 #!/bin/sh
-# Starts Zero Hour without a window on the stand-in data, lets it run, and asks it to quit.
+# Starts Zero Hour on the stand-in data, lets it run, and asks it to quit.
 # Fails when the game stops by itself, crashes, or does not quit normally.
-# Usage: boot-test.sh <path to generalszh> [seconds to run]
+# Usage: boot-test.sh [--window] <path to generalszh> [seconds to run]
+# With --window the game opens a window, which needs a screen. Otherwise it runs headless.
 
 set -u
 
+mode=-headless
+if [ "$1" = "--window" ]; then
+	mode=-win
+	shift
+fi
+
 game=$1
 seconds=${2:-5}
-data=$(cd "$(dirname "$0")" && pwd)/Data
+source=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -21,10 +28,10 @@ fail()
 
 # The game looks for its data in the folder of the program. Its own home folder keeps it away from the files of the user.
 cp "$game" "$work/generalszh" || exit 1
-cp -R "$data" "$work/Data" || exit 1
+cp -R "$source/Data" "$source/Window" "$work" || exit 1
 mkdir "$work/home"
 
-HOME="$work/home" XDG_DATA_HOME= "$work/generalszh" -headless > "$work/output.txt" 2>&1 &
+HOME="$work/home" XDG_DATA_HOME= "$work/generalszh" "$mode" > "$work/output.txt" 2>&1 &
 pid=$!
 
 sleep "$seconds"
@@ -41,4 +48,4 @@ status=$?
 kill "$watchdog" 2> /dev/null
 
 [ "$status" -eq 0 ] || fail "The game quit with exit code $status"
-echo "PASSED: The game ran for $seconds seconds and quit normally"
+echo "PASSED: The game ran with $mode for $seconds seconds and quit normally"

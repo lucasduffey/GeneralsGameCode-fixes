@@ -38,7 +38,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y libicu-dev ninja-build
+          sudo apt-get -o Acquire::Retries=3 install -y libicu-dev ninja-build xvfb \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev libegl-dev
 
       # Generals has no entry point for these platforms yet, so this only builds Zero Hour.
       - name: Configure with CMake
@@ -79,6 +81,16 @@ jobs:
       - name: Boot Zero Hour on Stand-In Data
         timeout-minutes: 3
         run: Tests/StandInData/boot-test.sh "$BUILD_DIR/GeneralsMD/generalszh" 10
+
+      # The macOS runners have a screen. The Ubuntu runners need a virtual one.
+      - name: Open the Window of Zero Hour
+        timeout-minutes: 3
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 10
+          else
+            Tests/StandInData/boot-test.sh --window "$BUILD_DIR/GeneralsMD/generalszh" 10
+          fi
 
       - name: Run Tests
         if: ${{ !cancelled() }}
