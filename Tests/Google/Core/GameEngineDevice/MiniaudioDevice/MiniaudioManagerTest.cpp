@@ -352,6 +352,11 @@ TEST_F(MiniaudioManagerTest, MufflesSoundsOffScreen)
 	EXPECT_NEAR(middle * std::sqrt(0.5), playTone(1000.0f), middle * 0.02);
 	EXPECT_LT(playTone(3000.0f), high * 0.05);
 
+	// The pitch also raises the frequencies that can be heard.
+	info->m_pitchShiftMin = info->m_pitchShiftMax = 2.0f;
+	EXPECT_NEAR(low, playTone(500.0f), low * 0.05);
+	info->m_pitchShiftMin = info->m_pitchShiftMax = 1.0f;
+
 	// The channel that was muffled plays the next sound in full.
 	m_view.m_seesEverything = TRUE;
 	EXPECT_NEAR(high, playTone(3000.0f), high * 0.01);
