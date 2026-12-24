@@ -27,6 +27,9 @@ public:
 	virtual void update() override;
 	virtual void serviceWindowsOS() override;
 
+	/// Makes the engine quit at its next update. A signal handler can call this.
+	static void requestQuit();
+
 protected:
 	virtual GameLogic *createGameLogic() override;
 	virtual GameClient *createGameClient() override;

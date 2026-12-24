@@ -34,6 +34,11 @@ static void getLastErrorText(UnicodeString* errorText)
 	}
 }
 
+FILE* open(const Char* path, const Char* mode)
+{
+	return fopen(path, mode);
+}
+
 Bool exists(const Char* path)
 {
 	return _access(path, 0) == 0;

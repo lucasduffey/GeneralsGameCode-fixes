@@ -31,6 +31,7 @@
 #include "BuildVersion.h"
 #include "GeneratedVersion.h"
 
+#include <signal.h>
 #include <stdio.h>
 
 const Char *g_strFile = "data\\Generals.str";
@@ -39,6 +40,22 @@ const char *gAppPrefix = ""; /// So WB can have a different debug log file name.
 
 // Necessary to allow memory managers and such to have useful critical sections
 static CriticalSection critSec1, critSec2, critSec3, critSec4;
+
+static void onQuitSignal(int)
+{
+	StdGameEngine::requestQuit();
+}
+
+// Ctrl+C and a normal kill shut the game down like a quit from the menu. The second signal ends it at once.
+static void installQuitSignals()
+{
+	struct sigaction action = {};
+	action.sa_handler = onQuitSignal;
+	action.sa_flags = SA_RESETHAND | SA_RESTART;
+	sigemptyset(&action.sa_mask);
+	sigaction(SIGINT, &action, nullptr);
+	sigaction(SIGTERM, &action, nullptr);
+}
 
 static Int runGame()
 {
@@ -63,6 +80,8 @@ static Int runGame()
 	if (rts::ClientInstance::initialize())
 	{
 		DEBUG_LOG(("CRC message is %d", GameMessage::MSG_LOGIC_CRC));
+
+		installQuitSignals();
 
 		// run the game main loop
 		exitcode = GameMain();

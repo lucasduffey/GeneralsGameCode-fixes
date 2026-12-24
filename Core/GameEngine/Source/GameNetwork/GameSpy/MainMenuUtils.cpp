@@ -36,6 +36,7 @@
 //#include "Common/Registry.h"
 #include "Common/UserPreferences.h"
 #include "Common/version.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/GameText.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/Shell.h"
@@ -147,7 +148,7 @@ static Bool hasWriteAccess()
 
 	remove(filename);
 
-	FILE* file = fopen(filename, "wb");
+	FILE* file = SystemFiles::open(filename, "wb");
 	if (file == nullptr)
 	{
 		return false;
@@ -377,7 +378,7 @@ static GHTTPBool configCallback( GHTTPRequest request, GHTTPResult result,
 
 	AsciiString fname;
 	fname.format("%sGeneralsOnline\\Config.txt", TheGlobalData->getPath_UserData().str());
-	FILE *fp = fopen(fname.str(), "wb");
+	FILE *fp = SystemFiles::open(fname.str(), "wb");
 	if (fp)
 	{
 		fwrite(configBuffer, bufferLen, 1, fp);
@@ -432,7 +433,7 @@ static GHTTPBool configHeadCallback( GHTTPRequest request, GHTTPResult result,
 				Int fileLen = 0;
 				AsciiString fname;
 				fname.format("%sGeneralsOnline\\Config.txt", TheGlobalData->getPath_UserData().str());
-				FILE *fp = fopen(fname.str(), "rb");
+				FILE *fp = SystemFiles::open(fname.str(), "rb");
 				if (fp)
 				{
 					fseek(fp, 0, SEEK_END);
@@ -456,7 +457,7 @@ static GHTTPBool configHeadCallback( GHTTPRequest request, GHTTPResult result,
 
 					AsciiString fname;
 					fname.format("%sGeneralsOnline\\Config.txt", TheGlobalData->getPath_UserData().str());
-					FILE *fp = fopen(fname.str(), "rb");
+					FILE *fp = SystemFiles::open(fname.str(), "rb");
 					if (fp)
 					{
 						configBuffer = NEW char[fileLen];

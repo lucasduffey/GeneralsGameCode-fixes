@@ -34,6 +34,7 @@
 #include "Common/XferDeepCRC.h"
 #include "Common/crc.h"
 #include "Common/Snapshot.h"
+#include "Common/SystemFiles.h"
 #if RETAIL_COMPATIBLE_CRC
 #include "Utility/endian_compat.h"
 #endif
@@ -228,7 +229,7 @@ void XferDeepCRC::open( AsciiString identifier )
 	Xfer::open( identifier );
 
 	// open the file
-	m_fileFP = fopen( identifier.str(), "w+b" );
+	m_fileFP = SystemFiles::open( identifier.str(), "w+b" );
 	if( m_fileFP == nullptr )
 	{
 

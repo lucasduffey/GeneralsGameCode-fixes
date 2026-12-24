@@ -76,6 +76,10 @@ jobs:
           fi
           test "$status" -eq 1
 
+      - name: Boot Zero Hour on Stand-In Data
+        timeout-minutes: 3
+        run: Tests/StandInData/boot-test.sh "$BUILD_DIR/GeneralsMD/generalszh" 10
+
       - name: Run Tests
         if: ${{ !cancelled() }}
         run: |

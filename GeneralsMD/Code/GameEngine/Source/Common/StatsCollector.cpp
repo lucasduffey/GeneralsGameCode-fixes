@@ -57,6 +57,7 @@
 #include "Common/Player.h"
 #include "Common/GlobalData.h"
 #include "Common/Money.h"
+#include "Common/SystemFiles.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/MapUtil.h"
@@ -216,7 +217,7 @@ void StatsCollector::incrementMoveCount()
 void StatsCollector::writeFileEnd()
 {
 	//open the file
-	FILE *f = fopen(m_statsFileName.str(), "a");
+	FILE *f = SystemFiles::open(m_statsFileName.str(), "a");
 	if(!f)
 	{
 		DEBUG_ASSERTCRASH(f, ("Unable to open file %s to write", m_statsFileName.str()));
@@ -357,7 +358,7 @@ void StatsCollector::createFileName()
 void StatsCollector::writeInitialFileInfo()
 {
 	//open the file
-	FILE *f = fopen(m_statsFileName.str(), "w");
+	FILE *f = SystemFiles::open(m_statsFileName.str(), "w");
 	if(!f)
 	{
 		DEBUG_ASSERTCRASH(f, ("Unable to open file %s to write", m_statsFileName.str()));
@@ -395,7 +396,7 @@ void StatsCollector::writeInitialFileInfo()
 void StatsCollector::writeStatInfo()
 {
 	//open the file
-	FILE *f = fopen(m_statsFileName.str(), "a");
+	FILE *f = SystemFiles::open(m_statsFileName.str(), "a");
 	if(!f)
 	{
 		DEBUG_ASSERTCRASH(f, ("Unable to open file %s to write", m_statsFileName.str()));

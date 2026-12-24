@@ -37,6 +37,7 @@
 #include "Common/CommandLine.h"
 #include "Common/Debug.h"
 #include "Common/CRCDebug.h"
+#include "Common/SystemFiles.h"
 #include "Common/UnicodeString.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/GameText.h"
@@ -233,6 +234,8 @@ void ReleaseCrash(const char *reason)
 	strlcat(prevbuf, RELEASECRASH_FILE_NAME_PREV, ARRAY_SIZE(prevbuf));
 	strlcpy(curbuf, TheGlobalData->getPath_UserData().str(), ARRAY_SIZE(curbuf));
 	strlcat(curbuf, RELEASECRASH_FILE_NAME, ARRAY_SIZE(curbuf));
+	SystemFiles::makeNativePath(prevbuf);
+	SystemFiles::makeNativePath(curbuf);
 
  	remove(prevbuf);
 	if (rename(curbuf, prevbuf) != 0)
@@ -331,6 +334,8 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 	strlcat(prevbuf, RELEASECRASH_FILE_NAME_PREV, ARRAY_SIZE(prevbuf));
 	strlcpy(curbuf, TheGlobalData->getPath_UserData().str(), ARRAY_SIZE(curbuf));
 	strlcat(curbuf, RELEASECRASH_FILE_NAME, ARRAY_SIZE(curbuf));
+	SystemFiles::makeNativePath(prevbuf);
+	SystemFiles::makeNativePath(curbuf);
 
  	remove(prevbuf);
 	if (rename(curbuf, prevbuf) != 0)

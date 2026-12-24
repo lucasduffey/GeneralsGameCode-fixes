@@ -100,7 +100,7 @@ static FILE* openStatsLogFile()
 	AsciiString statsFile = TheGlobalData->m_baseStatsDir;
 	statsFile.concat(computerName);
 	statsFile.concat(".txt");
-	return fopen(statsFile.str(), "a+");
+	return SystemFiles::open(statsFile.str(), "a+");
 }
 #endif
 
@@ -270,7 +270,7 @@ void RecorderClass::cleanUpReplayFile()
 		debugFname.truncateBy(3);
 		debugFname.concat("txt");
 		UnsignedInt fileSize = 0;
-		FILE *fp = fopen(logFileName, "rb");
+		FILE *fp = SystemFiles::open(logFileName, "rb");
 		if (fp)
 		{
 			fseek(fp, 0, SEEK_END);
@@ -289,8 +289,8 @@ void RecorderClass::cleanUpReplayFile()
 		else
 		{
 			DEBUG_LOG(("manual copy of %s", logFileName));
-			FILE *ifp = fopen(logFileName, "rb");
-			FILE *ofp = fopen(debugFname.str(), "wb");
+			FILE *ifp = SystemFiles::open(logFileName, "rb");
+			FILE *ofp = SystemFiles::open(debugFname.str(), "wb");
 			if (ifp && ofp)
 			{
 				fseek(ifp, fileSize-MAX_DEBUG_SIZE, SEEK_SET);
@@ -1698,7 +1698,7 @@ AsciiString RecorderClass::getLastReplayFileName()
 			testString.format("%s%s%s", getReplayDir().str(), full.str(), replayExtention);
 
 			FILE *fp;
-			fp = fopen(testString.str(), "rb");
+			fp = SystemFiles::open(testString.str(), "rb");
 			if (fp)
 			{
 				fclose(fp);
@@ -1712,7 +1712,7 @@ AsciiString RecorderClass::getLastReplayFileName()
 			{
 				fullPlusNum.format("%s_%d", full.str(), test);
 				testString.format("%s%s%s", getReplayDir().str(), fullPlusNum.str(), replayExtention);
-				fp = fopen(testString.str(), "rb");
+				fp = SystemFiles::open(testString.str(), "rb");
 				if (fp)
 				{
 					fclose(fp);
