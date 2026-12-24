@@ -25,12 +25,9 @@
 #include "Common/GlobalData.h"
 #include "GameClient/CommandXlat.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
-#include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/W3DFixedFunctionShaders.h"
 
-TextureClass *W3DShaderManager::m_Textures[8];
-W3DShaderManager::ShaderTypes W3DShaderManager::m_currentShader=ST_INVALID;
 FilterTypes W3DShaderManager::m_currentFilter=FT_NULL_FILTER;
-Int W3DShaderManager::m_currentShaderPass=0;
 ChipsetType W3DShaderManager::m_currentChipset=DC_UNKNOWN;
 GraphicsVenderID W3DShaderManager::m_currentVendor;
 __int64 W3DShaderManager::m_driverVersion=0;
@@ -62,17 +59,18 @@ W3DShaderManager::W3DShaderManager()
 
 void W3DShaderManager::init()
 {
-	DEBUG_LOG(("Custom shaders and screen filters are not supported on this platform"));
+	W3DShaderInterface *const shaders[] = {&terrainShader2Stage, &flatTerrainShader2Stage, &shroudTextureShader, &cloudTextureShader, &roadShader2Stage};
+	for (W3DShaderInterface *shader : shaders)
+	{
+		shader->init();
+	}
+	DEBUG_LOG(("Screen filters are not supported on this platform"));
 }
 
 void W3DShaderManager::shutdown()
 {
 	m_currentShader=ST_INVALID;
 	m_currentFilter=FT_NULL_FILTER;
-}
-
-void W3DShaderManager::updateCloud()
-{
 }
 
 ChipsetType W3DShaderManager::getChipset()
@@ -82,25 +80,6 @@ ChipsetType W3DShaderManager::getChipset()
 		return (ChipsetType)TheGlobalData->m_chipSetType;
 
 	return DC_UNKNOWN;
-}
-
-Int W3DShaderManager::getShaderPasses(ShaderTypes shader)
-{
-	return 0;
-}
-
-Int W3DShaderManager::setShader(ShaderTypes shader, Int pass)
-{
-	return FALSE;
-}
-
-Int W3DShaderManager::setShroudTex(Int stage)
-{
-	return FALSE;
-}
-
-void W3DShaderManager::resetShader(ShaderTypes shader)
-{
 }
 
 HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const DWORD* pDeclaration, DWORD Usage, Bool ShaderType, DWORD* pHandle)

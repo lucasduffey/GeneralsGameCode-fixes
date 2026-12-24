@@ -125,6 +125,24 @@ enum RenderTexcoordSource
     RenderTexcoordSource_CameraSpaceReflection
 };
 
+// How a texture stage combines its two arguments.
+enum RenderStageOp
+{
+    RenderStageOp_Disable, // For the color, this also turns off all later stages.
+    RenderStageOp_SelectArg1,
+    RenderStageOp_SelectArg2,
+    RenderStageOp_Modulate,
+    RenderStageOp_BlendCurrentAlpha // Mixes both by the alpha of the previous stage, where 1 is all of the first.
+};
+
+enum RenderStageArg
+{
+    RenderStageArg_Current, // The result of the previous stage. In stage 0 this is the diffuse color.
+    RenderStageArg_Diffuse,
+    RenderStageArg_DiffuseAlpha, // The alpha of the diffuse color in all channels.
+    RenderStageArg_Texture
+};
+
 enum RenderCompare
 {
     RenderCompare_Never,
@@ -407,6 +425,11 @@ public:
     static void Set_Texture_Address(unsigned stage, RenderTextureAddress u_address, RenderTextureAddress v_address);
     // Texture coordinates outside the texture read the given color.
     static void Set_Texture_Border_Address(unsigned stage, unsigned argb);
+    // These override what the applied shader does in a stage, so the caller invalidates the shader after drawing.
+    static void Set_Texture_Stage_Color_Op(unsigned stage, RenderStageOp op);
+    static void Set_Texture_Stage_Color_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2);
+    static void Set_Texture_Stage_Alpha_Op(unsigned stage, RenderStageOp op);
+    static void Set_Texture_Stage_Alpha_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2);
     // Multiplies the texture of the stage with the result of the previous stage.
     static void Set_Texture_Stage_Modulate(unsigned stage);
     // Makes the constant color the second color argument of the stage.
