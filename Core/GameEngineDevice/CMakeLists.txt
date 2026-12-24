@@ -211,7 +211,6 @@ else()
         Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
         # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/Shadow/W3DProjectedShadowNull.cpp
-        Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadowNull.cpp
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
         Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp

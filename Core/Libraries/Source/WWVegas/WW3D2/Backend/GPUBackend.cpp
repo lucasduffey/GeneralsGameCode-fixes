@@ -1059,6 +1059,22 @@ void Renderer::Set_Z_Bias(unsigned bias)
     GPUBackend::Pipeline.depth_bias = bias;
 }
 
+void Renderer::Set_Cull_Mode(RenderCullMode mode)
+{
+    switch (mode)
+    {
+    case RenderCullMode_None:
+        GPUBackend::Pipeline.cull_mode = CullMode_None;
+        break;
+    case RenderCullMode_Clockwise:
+        GPUBackend::Pipeline.cull_mode = CullMode_Clockwise;
+        break;
+    case RenderCullMode_CounterClockwise:
+        GPUBackend::Pipeline.cull_mode = CullMode_CounterClockwise;
+        break;
+    }
+}
+
 void Renderer::Set_Fill_Mode(RenderFillMode mode)
 {
     // Modern graphics cards do not draw the points of a triangle, so those become lines.
@@ -1166,6 +1182,17 @@ void * Renderer::Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex,
 void Renderer::Unlock_Vertices(DX8VertexBufferClass * vb)
 {
     RenderResources::Unlock_Vertex_Buffer(vb->Get_DX8_Vertex_Buffer());
+}
+
+unsigned short * Renderer::Lock_Indices(DX8IndexBufferClass * ib, unsigned start_index, unsigned index_count, RenderLockFlags flags)
+{
+    return static_cast<unsigned short *>(RenderResources::Lock_Index_Buffer(
+        ib->Get_DX8_Index_Buffer(), start_index * sizeof(unsigned short), index_count * sizeof(unsigned short), flags));
+}
+
+void Renderer::Unlock_Indices(DX8IndexBufferClass * ib)
+{
+    RenderResources::Unlock_Index_Buffer(ib->Get_DX8_Index_Buffer());
 }
 
 void Renderer::Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream)

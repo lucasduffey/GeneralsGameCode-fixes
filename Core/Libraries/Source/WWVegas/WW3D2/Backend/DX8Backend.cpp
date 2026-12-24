@@ -194,6 +194,21 @@ static D3DSTENCILOP To_D3D_Stencil_Op(RenderStencilOp op)
     return D3DSTENCILOP_KEEP;
 }
 
+static D3DCULL To_D3D_Cull_Mode(RenderCullMode mode)
+{
+    switch (mode)
+    {
+    case RenderCullMode_None:
+        return D3DCULL_NONE;
+    case RenderCullMode_Clockwise:
+        return D3DCULL_CW;
+    case RenderCullMode_CounterClockwise:
+        return D3DCULL_CCW;
+    }
+    WWASSERT(0);
+    return D3DCULL_NONE;
+}
+
 static D3DTRANSFORMSTATETYPE To_D3D_Transform(RenderTransform transform)
 {
     switch (transform)
@@ -744,6 +759,11 @@ void Renderer::Set_Z_Bias(unsigned bias)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS, bias);
 }
 
+void Renderer::Set_Cull_Mode(RenderCullMode mode)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, To_D3D_Cull_Mode(mode));
+}
+
 void Renderer::Set_Fill_Mode(RenderFillMode mode)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE, To_D3D_Fill_Mode(mode));
@@ -877,6 +897,21 @@ void * Renderer::Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex,
 void Renderer::Unlock_Vertices(DX8VertexBufferClass * vb)
 {
     vb->Get_DX8_Vertex_Buffer()->Unlock();
+}
+
+unsigned short * Renderer::Lock_Indices(DX8IndexBufferClass * ib, unsigned start_index, unsigned index_count, RenderLockFlags flags)
+{
+    BYTE * indices = nullptr;
+    if (ib->Get_DX8_Index_Buffer()->Lock(start_index * sizeof(unsigned short), index_count * sizeof(unsigned short), &indices, flags) != D3D_OK)
+    {
+        return nullptr;
+    }
+    return reinterpret_cast<unsigned short *>(indices);
+}
+
+void Renderer::Unlock_Indices(DX8IndexBufferClass * ib)
+{
+    ib->Get_DX8_Index_Buffer()->Unlock();
 }
 
 void Renderer::Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream)
