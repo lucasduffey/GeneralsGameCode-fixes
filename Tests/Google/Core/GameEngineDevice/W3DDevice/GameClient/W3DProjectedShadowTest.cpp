@@ -331,6 +331,23 @@ TEST_F(W3DProjectedShadowTest, AddsDecalToGround)
     Expect_Quarters(0xff8080a0, 0xff8080a0, 0xff8080a0, 0xff8080a0);
 }
 
+// Decals of different kinds are drawn one after the other from the same buffers.
+TEST_F(W3DProjectedShadowTest, DrawsDecalsOfTwoKinds)
+{
+    Shadow * left = Add_Decal(SHADOW_ALPHA_DECAL, "white", 0xff0000);
+    left->setSize(14, 14);
+    left->setPosition(-14, 0, 0);
+    Shadow * right = Add_Decal(SHADOW_ADDITIVE_DECAL, "white", 0x000020);
+    right->setSize(8, 8);
+    right->setPosition(14, 0, 0);
+    Renderer::Begin_Scene();
+    EXPECT_EQ(Draw_Shadows(), 2);
+    Expect_Color(Finish(4), RED);
+    Expect_Color(Finish(), GROUND);
+    Expect_Color(Finish(12), GROUND + 0x20);
+    Renderer::End_Scene(false);
+}
+
 // The lowest row of the picture of a shadow is the farthest one.
 TEST_F(W3DProjectedShadowTest, DarkensGroundUnderObject)
 {
