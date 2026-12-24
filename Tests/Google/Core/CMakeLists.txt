@@ -40,6 +40,7 @@ endif()
 if(NOT WIN32)
     list(APPEND COREI_GOOGLETEST_SRC
         GameEngine/GameClient/AppWindowTest.cpp
+        GameEngine/GameClient/CursorFileTest.cpp
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
         Libraries/WWVegas/WW3D2/GPUDeviceTest.cpp
         Libraries/WWVegas/WW3D2/GlyphRasterizerTest.cpp

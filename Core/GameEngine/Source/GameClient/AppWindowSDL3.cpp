@@ -400,6 +400,45 @@ void setCursorVisible(Bool visible)
 		SDL_HideCursor();
 }
 
+Cursor* createCursor(const CursorAnimation& animation)
+{
+	if (s_window == nullptr || animation.images.empty() || animation.steps.empty())
+		return nullptr;
+
+	// The surfaces only point to the pixels. SDL makes a copy of them for the cursor.
+	std::vector<SDL_Surface*> surfaces;
+	for (const CursorImage& image : animation.images)
+		surfaces.push_back(SDL_CreateSurfaceFrom(image.width, image.height, SDL_PIXELFORMAT_ARGB8888, const_cast<UnsignedInt*>(image.pixels.data()), image.width * 4));
+
+	std::vector<SDL_CursorFrameInfo> frames;
+	for (const CursorStep& step : animation.steps)
+	{
+		const SDL_CursorFrameInfo frame = { surfaces[step.image], step.milliseconds };
+		frames.push_back(frame);
+	}
+
+	const ICoord2D& hotSpot = animation.images[animation.steps[0].image].hotSpot;
+	SDL_Cursor* cursor = SDL_CreateAnimatedCursor(frames.data(), int(frames.size()), hotSpot.x, hotSpot.y);
+	if (cursor == nullptr)
+		DEBUG_LOG(("AppWindow::createCursor - cannot create the cursor: %s", SDL_GetError()));
+
+	for (SDL_Surface* surface : surfaces)
+		SDL_DestroySurface(surface);
+	return reinterpret_cast<Cursor*>(cursor);
+}
+
+void destroyCursor(Cursor* cursor)
+{
+	if (s_window != nullptr)
+		SDL_DestroyCursor(reinterpret_cast<SDL_Cursor*>(cursor));
+}
+
+void setCursor(Cursor* cursor)
+{
+	if (s_window != nullptr)
+		SDL_SetCursor(cursor != nullptr ? reinterpret_cast<SDL_Cursor*>(cursor) : SDL_GetDefaultCursor());
+}
+
 Bool isCapsLockOn()
 {
 	return s_window != nullptr && (SDL_GetModState() & SDL_KMOD_CAPS) != 0;

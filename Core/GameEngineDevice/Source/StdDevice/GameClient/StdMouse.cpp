@@ -16,7 +16,12 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "Common/file.h"
+#include "Common/FileSystem.h"
+#include "Common/GlobalData.h"
 #include "StdDevice/GameClient/StdMouse.h"
+
+#include <algorithm>
 
 static MouseIO makeEvent(const ICoord2D& pos)
 {
@@ -29,9 +34,39 @@ static MouseIO makeEvent(const ICoord2D& pos)
 	return event;
 }
 
-StdMouse::StdMouse()
-	: m_eventsThisUpdate(0)
+static AppWindow::Cursor* loadCursor(const AsciiString& path)
 {
+	File* file = TheFileSystem->openFile(path.str(), File::READ | File::BINARY);
+	if (file == nullptr)
+		return nullptr;
+
+	const Int size = file->size();
+	const char* data = file->readEntireAndClose();
+	CursorAnimation animation;
+	const Bool isValid = readCursorFile(data, size, animation);
+	delete[] data;
+
+	if (!isValid)
+	{
+		DEBUG_LOG(("StdMouse - cannot read the cursor '%s'", path.str()));
+		return nullptr;
+	}
+	return AppWindow::createCursor(animation);
+}
+
+StdMouse::StdMouse()
+	: m_cursors()
+	, m_eventsThisUpdate(0)
+{
+}
+
+StdMouse::~StdMouse()
+{
+	for (Int cursor = 0; cursor < NUM_MOUSE_CURSORS; ++cursor)
+	{
+		for (Int direction = 0; direction < MAX_2D_CURSOR_DIRECTIONS; ++direction)
+			AppWindow::destroyCursor(m_cursors[cursor][direction]);
+	}
 }
 
 void StdMouse::init()
@@ -42,14 +77,50 @@ void StdMouse::init()
 	m_inputMovesAbsolute = TRUE;
 }
 
-// TheSuperHackers @todo Load the animated cursors of the game. Until then the cursor is the arrow of the system.
+// Uses the same files as Win32Mouse. A cursor without a file is the arrow of the system.
 void StdMouse::initCursorResources()
 {
+	for (Int cursor = FIRST_CURSOR; cursor < NUM_MOUSE_CURSORS; ++cursor)
+	{
+		const CursorInfo& info = m_cursorInfo[cursor];
+		if (info.textureName.isEmpty())
+			continue;
+
+		const Int directions = std::min(info.numDirections, MAX_2D_CURSOR_DIRECTIONS);
+		for (Int direction = 0; direction < directions; ++direction)
+		{
+			if (m_cursors[cursor][direction] != nullptr)
+				continue;
+
+			AsciiString path;
+			if (info.numDirections > 1)
+				path.format("Data\\Cursors\\%s%d.ANI", info.textureName.str(), direction);
+			else
+				path.format("Data\\Cursors\\%s.ANI", info.textureName.str());
+
+			// A mod can replace a cursor.
+			if (TheGlobalData->m_modDir.isNotEmpty())
+			{
+				AsciiString modPath = TheGlobalData->m_modDir;
+				modPath.concat(path);
+				m_cursors[cursor][direction] = loadCursor(modPath);
+			}
+
+			if (m_cursors[cursor][direction] == nullptr)
+				m_cursors[cursor][direction] = loadCursor(path);
+
+			if (m_cursors[cursor][direction] == nullptr)
+				DEBUG_LOG(("StdMouse - no cursor '%s'", path.str()));
+		}
+	}
 }
 
 // The window system draws the cursor itself. The game draws the text next to it.
 void StdMouse::draw()
 {
+	// The direction of the cursor follows the scrolling.
+	StdMouse::setCursor(getMouseCursor());
+
 	drawCursorText();
 	if (m_visible)
 		drawTooltip();
@@ -59,7 +130,11 @@ void StdMouse::setCursor(MouseCursor cursor)
 {
 	Mouse::setCursor(cursor);
 	m_currentCursor = cursor;
-	AppWindow::setCursorVisible(cursor != NONE && m_visible);
+
+	const Bool isVisible = cursor != NONE && m_visible;
+	if (isVisible)
+		AppWindow::setCursor(m_cursors[cursor][std::min(getCursorDirection(cursor), MAX_2D_CURSOR_DIRECTIONS - 1)]);
+	AppWindow::setCursorVisible(isVisible);
 }
 
 void StdMouse::setVisibility(Bool visible)

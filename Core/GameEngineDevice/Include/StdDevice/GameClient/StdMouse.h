@@ -28,6 +28,7 @@ class StdMouse : public Mouse
 {
 public:
 	StdMouse();
+	virtual ~StdMouse() override;
 
 	virtual void init() override;
 	virtual void initCursorResources() override;
@@ -46,6 +47,7 @@ protected:
 	virtual UnsignedByte getMouseEvent(MouseIO *result, Bool flush) override;
 
 private:
+	AppWindow::Cursor* m_cursors[NUM_MOUSE_CURSORS][MAX_2D_CURSOR_DIRECTIONS]; ///< Null where the game has no file
 	std::deque<MouseIO> m_waitingEvents;
 	Int m_eventsThisUpdate;
 };
