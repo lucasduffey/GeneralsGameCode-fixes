@@ -143,6 +143,7 @@ TEST(UDP, GamesOnOneComputerHearEachOther)
 	ASSERT_TRUE(games[0]->queueSend(INADDR_BROADCAST, LOBBY_PORT, (const UnsignedByte*)&message, sizeof(message)));
 	ASSERT_TRUE(games[0]->update());
 
+	// The buffers are packed, so their numbers can't be passed to the checks as references.
 	for (Int i = 1; i < 3; ++i)
 	{
 		SCOPED_TRACE(i);
@@ -151,10 +152,10 @@ TEST(UDP, GamesOnOneComputerHearEachOther)
 			games[i]->update();
 			std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		}
-		ASSERT_EQ(games[i]->m_inBuffer[0].length, (Int)sizeof(message));
-		EXPECT_EQ(games[i]->m_inBuffer[0].addr, loopback + 2);
+		ASSERT_EQ((Int)games[i]->m_inBuffer[0].length, (Int)sizeof(message));
+		EXPECT_EQ((UnsignedInt)games[i]->m_inBuffer[0].addr, loopback + 2);
 		EXPECT_EQ(memcmp(games[i]->m_inBuffer[0].data, &message, sizeof(message)), 0);
-		EXPECT_EQ(games[i]->m_inBuffer[1].length, 0);
+		EXPECT_EQ((Int)games[i]->m_inBuffer[1].length, 0);
 	}
 }
 #endif
