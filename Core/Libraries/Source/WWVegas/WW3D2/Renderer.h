@@ -252,6 +252,21 @@ struct RenderScreenVertex
     }
 };
 
+// As above, with coordinates for the textures of stage 0 and 1.
+struct RenderScreenTexturedVertex
+{
+    float x;
+    float y;
+    float z;
+    float rhw;
+    unsigned int color;
+    struct
+    {
+        float u;
+        float v;
+    } uv[2];
+};
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -350,6 +365,12 @@ public:
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
     static bool Is_Render_To_Texture();
+    // For effects on the whole picture: a render target texture of the size and format of the screen. Returns a reference
+    // that the caller releases, or null when the device cannot draw to one with the depth buffer of the screen.
+    static TextureClass * Create_Screen_Render_Target();
+    // Draws to such a texture in place of the screen, with the depth buffer of the screen. The picture that the texture
+    // holds stays. Null is the screen. The viewport becomes the whole target. Is_Render_To_Texture does not report this.
+    static bool Set_Screen_Render_Target(TextureClass * texture);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
@@ -435,6 +456,7 @@ public:
 
     // Draws a triangle strip with the applied shader and textures. The caller applies the render state changes.
     static void Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count);
+    static void Draw_Screen_Space_Strip(const RenderScreenTexturedVertex * vertices, unsigned int vertex_count);
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);

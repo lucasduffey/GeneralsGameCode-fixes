@@ -150,6 +150,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/W3DPoly.cpp
     Source/W3DDevice/GameClient/W3DPropBuffer.cpp
     Source/W3DDevice/GameClient/W3DScorch.cpp
+    Source/W3DDevice/GameClient/W3DScreenFilters.cpp
     Source/W3DDevice/GameClient/W3DRoadBuffer.cpp
 #    Source/W3DDevice/GameClient/W3DScene.cpp
 #    Source/W3DDevice/GameClient/W3DShroud.cpp
@@ -209,12 +210,12 @@ else()
         Source/StdDevice/Common/StdGameEngine.cpp
         Source/StdDevice/GameClient/StdKeyboard.cpp
         Source/StdDevice/GameClient/StdMouse.cpp
+        Source/W3DDevice/GameClient/W3DShaderManagerGPU.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterSeaNull.cpp
         # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
-        Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )
 endif()

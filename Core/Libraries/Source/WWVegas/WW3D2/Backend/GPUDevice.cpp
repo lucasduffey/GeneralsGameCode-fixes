@@ -867,10 +867,19 @@ std::shared_ptr<GPUTexture> GPUDevice::Create_Target_Texture(const GPUImage & im
     return texture;
 }
 
-bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture)
+bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture, bool use_picture_depth)
 {
     Data::Target target = m_data->picture;
-    if (texture != nullptr)
+    const bool has_own_depth = texture != nullptr && !use_picture_depth;
+    if (texture != nullptr && use_picture_depth)
+    {
+        if (target.color == nullptr || target.color->Get_Width() != texture->Get_Width() || target.color->Get_Height() != texture->Get_Height())
+        {
+            return false;
+        }
+        target.color = texture;
+    }
+    if (has_own_depth)
     {
         std::shared_ptr<GPUTexture> & depth = m_data->texture_depth;
         if (depth == nullptr || depth->Get_Width() != texture->Get_Width() || depth->Get_Height() != texture->Get_Height())
@@ -891,7 +900,7 @@ bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture)
     }
 
     Set_Viewport({0, 0, target.color->Get_Width(), target.color->Get_Height(), 0.0f, 1.0f});
-    m_data->Add_Pass().clear.depth = texture != nullptr;
+    m_data->Add_Pass().clear.depth = has_own_depth;
     return true;
 }
 

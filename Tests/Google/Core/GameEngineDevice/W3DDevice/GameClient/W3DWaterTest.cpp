@@ -18,6 +18,7 @@
 
 #include "../../../Libraries/WWVegas/WW3D2/RendererTestFixture.h"
 #include "PlainMap.h"
+#include "PlainPictureManager.h"
 
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
@@ -26,7 +27,6 @@
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/SidesList.h"
 #include "W3DDevice/GameClient/FlatHeightMap.h"
-#include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
@@ -55,22 +55,6 @@ public:
         m_shroud->fillShroudData(level);
         m_shroud->render(&camera);
     }
-};
-
-// Every picture is the same plain one.
-class PlainPictureManager : public W3DAssetManager
-{
-public:
-    explicit PlainPictureManager(TextureClass * picture) : m_picture(picture) {}
-    ~PlainPictureManager() override { REF_PTR_RELEASE(m_picture); }
-    TextureClass * Get_Texture(const char *, MipCountType, WW3DFormat, bool, TextureBaseClass::TexAssetType, bool) override
-    {
-        m_picture->Add_Ref();
-        return m_picture;
-    }
-
-private:
-    TextureClass * m_picture;
 };
 
 } // namespace
@@ -152,6 +136,10 @@ protected:
         REF_PTR_RELEASE(m_terrain);
         REF_PTR_RELEASE(m_camera);
         REF_PTR_RELEASE(m_scene);
+        if (m_pictures != nullptr)
+        {
+            W3DShaderManager::shutdown();
+        }
         delete m_pictures;
         if (m_is_ready)
         {

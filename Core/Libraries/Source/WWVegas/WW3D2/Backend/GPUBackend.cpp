@@ -89,6 +89,7 @@ int Swap_Interval = 0;
 int Multisample_Count = 1;
 Resolution Device_Resolution;
 TextureClass * Render_Target = nullptr; // Holds a reference. Null is the picture for the window.
+TextureClass * Screen_Render_Target = nullptr; // Holds a reference. Takes the place of the picture until it is null.
 Matrix4x4 Projection(true);
 
 struct DrawState : RenderStateStruct
@@ -538,6 +539,7 @@ void Renderer::Shutdown()
         Bind_Texture(stage, nullptr);
     }
     REF_PTR_RELEASE(Render_Target);
+    REF_PTR_RELEASE(Screen_Render_Target);
     Device.reset();
     Window = nullptr;
     Initialized = false;
@@ -967,19 +969,35 @@ void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * 
 
 void Renderer::Set_Default_Render_Target()
 {
-    if (Render_Target != nullptr)
+    if (Render_Target != Screen_Render_Target)
     {
-        REF_PTR_RELEASE(Render_Target);
-        if (Device != nullptr)
+        Set_Screen_Render_Target(Screen_Render_Target);
+    }
+}
+
+TextureClass * Renderer::Create_Screen_Render_Target()
+{
+    return Create_Render_Target(Device_Resolution.width, Device_Resolution.height);
+}
+
+bool Renderer::Set_Screen_Render_Target(TextureClass * texture)
+{
+    if (Device != nullptr)
+    {
+        const std::shared_ptr<GPUTexture> gpu_texture = texture != nullptr ? Get_GPU_Texture(texture->Peek_D3D_Base_Texture()) : nullptr;
+        if ((texture != nullptr && gpu_texture == nullptr) || !Device->Set_Target(gpu_texture, true))
         {
-            Device->Set_Target(nullptr);
+            return false;
         }
     }
+    REF_PTR_SET(Render_Target, texture);
+    REF_PTR_SET(Screen_Render_Target, texture);
+    return true;
 }
 
 bool Renderer::Is_Render_To_Texture()
 {
-    return Render_Target != nullptr;
+    return Render_Target != Screen_Render_Target;
 }
 
 void Renderer::Set_Shader(const ShaderClass & shader)
@@ -1467,6 +1485,22 @@ void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsi
     layout.position = offsetof(RenderScreenVertex, x);
     layout.position_has_w = 1;
     layout.diffuse = offsetof(RenderScreenVertex, color);
+    Submit(layout, true, reinterpret_cast<const unsigned char *>(vertices), vertex_count, nullptr, 0, 0);
+}
+
+void Renderer::Draw_Screen_Space_Strip(const RenderScreenTexturedVertex * vertices, unsigned int vertex_count)
+{
+    if (Device == nullptr || !Triangle_Draw_Enabled)
+    {
+        return;
+    }
+    VertexLayout layout;
+    layout.size = sizeof(RenderScreenTexturedVertex);
+    layout.position = offsetof(RenderScreenTexturedVertex, x);
+    layout.position_has_w = 1;
+    layout.diffuse = offsetof(RenderScreenTexturedVertex, color);
+    layout.texcoord[0] = offsetof(RenderScreenTexturedVertex, uv);
+    layout.texcoord[1] = offsetof(RenderScreenTexturedVertex, uv) + sizeof(vertices->uv[0]);
     Submit(layout, true, reinterpret_cast<const unsigned char *>(vertices), vertex_count, nullptr, 0, 0);
 }
 

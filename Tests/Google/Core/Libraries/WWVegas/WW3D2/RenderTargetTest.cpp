@@ -284,3 +284,55 @@ TEST_F(RenderTargetTest, CopiesBackBuffer)
     EXPECT_FALSE(Renderer::Copy_Back_Buffer(plain)) << "It is no render target";
     REF_PTR_RELEASE(plain);
 }
+
+// Effects on the whole picture draw the scene to a texture first.
+TEST_F(RenderTargetTest, ScreenTargetTakesPlaceOfScreen)
+{
+    TextureClass * picture = Renderer::Create_Screen_Render_Target();
+    ASSERT_NE(picture, nullptr);
+    EXPECT_EQ(picture->Get_Width(), SIZE);
+    EXPECT_EQ(picture->Get_Height(), SIZE);
+
+    Clear(GREEN);
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(picture));
+    EXPECT_FALSE(Renderer::Is_Render_To_Texture());
+    Clear(RED);
+    // A shadow that is drawn during the scene.
+    Draw_Corners();
+    EXPECT_FALSE(Renderer::Is_Render_To_Texture());
+    Clear_Part(0, 0, SIZE / 2, BLUE);
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(nullptr));
+    Expect_Color(Finish(2, 2), GREEN);
+    Expect_Color(Finish(12, 12), GREEN);
+
+    picture->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    picture->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    Draw_Screen(picture);
+    Expect_Color(Finish(2, 2), BLUE);
+    Expect_Color(Finish(12, 2), RED);
+    Expect_Color(Finish(12, 12), RED);
+
+    // The picture is still there the next time.
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(picture));
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(nullptr));
+    Clear(GREEN);
+    Draw_Screen(picture);
+    Expect_Color(Finish(2, 2), BLUE);
+    REF_PTR_RELEASE(picture);
+}
+
+TEST_F(RenderTargetTest, ScreenTargetSharesDepth)
+{
+    TextureClass * picture = Renderer::Create_Screen_Render_Target();
+    ASSERT_NE(picture, nullptr);
+    Draw_Corners();
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(picture));
+    Clear(BLACK);
+    Draw_Screen(m_target, 0.3f);
+    ASSERT_TRUE(Renderer::Set_Screen_Render_Target(nullptr));
+    Draw_Screen(m_target, 0.5f); // Behind
+    Expect_Color(Finish(2, 2), BLACK);
+    Draw_Screen(m_target, 0.1f);
+    Expect_Color(Finish(2, 2), RED);
+    REF_PTR_RELEASE(picture);
+}

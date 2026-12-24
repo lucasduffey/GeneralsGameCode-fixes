@@ -736,6 +736,56 @@ void Renderer::Set_Default_Render_Target()
     DX8Wrapper::Set_Render_Target(static_cast<IDirect3DSurface8 *>(nullptr));
 }
 
+TextureClass * Renderer::Create_Screen_Render_Target()
+{
+    IDirect3DSurface8 * screen = nullptr;
+    DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(&screen);
+    if (screen == nullptr)
+    {
+        return nullptr;
+    }
+    D3DSURFACE_DESC description;
+    screen->GetDesc(&description);
+    screen->Release();
+    // Direct3D 8 does not allow a depth buffer with multisampling together with a target without it.
+    if (description.MultiSampleType != D3DMULTISAMPLE_NONE)
+    {
+        return nullptr;
+    }
+    TextureClass * texture = NEW_REF(TextureClass, (description.Width, description.Height, D3DFormat_To_WW3DFormat(description.Format), MIP_LEVELS_1, TextureClass::POOL_DEFAULT, true));
+    if (texture->Peek_D3D_Base_Texture() == nullptr)
+    {
+        REF_PTR_RELEASE(texture);
+    }
+    return texture;
+}
+
+bool Renderer::Set_Screen_Render_Target(TextureClass * texture)
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    IDirect3DSurface8 * target = nullptr;
+    if (texture != nullptr)
+    {
+        target = texture->Get_D3D_Surface_Level();
+    }
+    else
+    {
+        device->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &target);
+    }
+    IDirect3DSurface8 * depth = nullptr;
+    device->GetDepthStencilSurface(&depth);
+    const bool success = target != nullptr && depth != nullptr && SUCCEEDED(device->SetRenderTarget(target, depth));
+    if (depth != nullptr)
+    {
+        depth->Release();
+    }
+    if (target != nullptr)
+    {
+        target->Release();
+    }
+    return success;
+}
+
 bool Renderer::Is_Render_To_Texture()
 {
     return DX8Wrapper::Is_Render_To_Texture();
@@ -1041,6 +1091,16 @@ void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsi
     if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
     {
         device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, vertex_count - 2, vertices, sizeof(RenderScreenVertex));
+    }
+}
+
+void Renderer::Draw_Screen_Space_Strip(const RenderScreenTexturedVertex * vertices, unsigned int vertex_count)
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    device->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX2);
+    if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+    {
+        device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, vertex_count - 2, vertices, sizeof(RenderScreenTexturedVertex));
     }
 }
 
