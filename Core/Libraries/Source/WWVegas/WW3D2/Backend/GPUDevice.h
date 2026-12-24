@@ -61,6 +61,7 @@ struct GPUDraw
     const unsigned short * indices; // Null draws the vertices in order.
     unsigned index_count;
     int index_offset; // Added to every index.
+    unsigned stencil_reference;
 };
 
 class GPUDevice
@@ -86,8 +87,8 @@ public:
     std::shared_ptr<GPUTexture> Create_Texture(GPUTextureFormat format, const std::vector<GPUImage> & levels);
 
     void Set_Viewport(const RenderViewport & viewport);
-    // Clears the viewport. The color is RGBA.
-    void Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth);
+    // Clears the viewport. The color is RGBA. The stencil buffer is cleared together with the depth.
+    void Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil);
     void Draw(const GPUDraw & draw);
 
     // Draws everything since the last call.

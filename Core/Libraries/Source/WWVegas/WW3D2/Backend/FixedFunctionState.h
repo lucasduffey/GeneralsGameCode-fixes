@@ -153,6 +153,8 @@ struct VertexLayout
     std::uint32_t texcoord[TEXCOORD_COUNT] = {NO_VERTEX_ATTRIBUTE, NO_VERTEX_ATTRIBUTE};
 };
 
+const std::uint32_t STENCIL_MASK = 0xff; // The stencil buffer has 8 bits.
+
 enum CullMode : std::uint32_t
 {
     CullMode_None,
@@ -177,9 +179,16 @@ struct PipelineState
     std::uint32_t depth_write = 1;
     std::uint32_t depth_compare = RenderCompare_LessEqual;
     std::uint32_t depth_bias = 0;
+    std::uint32_t stencil_enable = 0;
+    std::uint32_t stencil_compare = RenderCompare_Always; // Compares the reference with the value in the picture.
+    std::uint32_t stencil_fail = RenderStencilOp_Keep;
+    std::uint32_t stencil_depth_fail = RenderStencilOp_Keep;
+    std::uint32_t stencil_pass = RenderStencilOp_Keep;
+    std::uint32_t stencil_read_mask = STENCIL_MASK;
+    std::uint32_t stencil_write_mask = STENCIL_MASK;
 };
 
-static_assert(sizeof(PipelineState) == 20 * 4, "The structure has padding");
+static_assert(sizeof(PipelineState) == 27 * 4, "The structure has padding");
 
 struct SamplerState
 {

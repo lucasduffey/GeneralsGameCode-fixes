@@ -136,6 +136,29 @@ SDL_GPUBlendOp To_SDL_Blend_Op(std::uint32_t op)
     }
 }
 
+SDL_GPUStencilOp To_SDL_Stencil_Op(std::uint32_t op)
+{
+    switch (op)
+    {
+    case RenderStencilOp_Zero:
+        return SDL_GPU_STENCILOP_ZERO;
+    case RenderStencilOp_Replace:
+        return SDL_GPU_STENCILOP_REPLACE;
+    case RenderStencilOp_IncrementSaturate:
+        return SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP;
+    case RenderStencilOp_DecrementSaturate:
+        return SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP;
+    case RenderStencilOp_Invert:
+        return SDL_GPU_STENCILOP_INVERT;
+    case RenderStencilOp_Increment:
+        return SDL_GPU_STENCILOP_INCREMENT_AND_WRAP;
+    case RenderStencilOp_Decrement:
+        return SDL_GPU_STENCILOP_DECREMENT_AND_WRAP;
+    default:
+        return SDL_GPU_STENCILOP_KEEP;
+    }
+}
+
 SDL_GPUFilter To_SDL_Filter(std::uint32_t filter)
 {
     return filter >= RenderTextureFilter_Linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
@@ -214,6 +237,7 @@ struct GPUDevice::Data
         bool depth = false;
         SDL_FColor color_value = {};
         float depth_value = 1.0f;
+        Uint8 stencil_value = 0;
     };
 
     struct DrawCommand
@@ -230,6 +254,7 @@ struct GPUDevice::Data
         Uint32 index_start = 0; // In bytes.
         Uint32 index_count = 0;
         Sint32 index_offset = 0;
+        Uint8 stencil_reference = 0;
     };
 
     // Clears the whole picture as asked and then draws.
@@ -446,6 +471,15 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
     info.depth_stencil_state.enable_depth_test = state.depth_test != 0;
     info.depth_stencil_state.enable_depth_write = state.depth_test != 0 && state.depth_write != 0;
     info.depth_stencil_state.compare_op = To_SDL_Compare(state.depth_compare);
+    info.depth_stencil_state.enable_stencil_test = state.stencil_enable != 0;
+    info.depth_stencil_state.compare_mask = Uint8(state.stencil_read_mask);
+    info.depth_stencil_state.write_mask = Uint8(state.stencil_write_mask);
+    SDL_GPUStencilOpState & stencil = info.depth_stencil_state.front_stencil_state;
+    stencil.compare_op = To_SDL_Compare(state.stencil_compare);
+    stencil.fail_op = To_SDL_Stencil_Op(state.stencil_fail);
+    stencil.depth_fail_op = To_SDL_Stencil_Op(state.stencil_depth_fail);
+    stencil.pass_op = To_SDL_Stencil_Op(state.stencil_pass);
+    info.depth_stencil_state.back_stencil_state = stencil;
     info.target_info.color_target_descriptions = &color_target_description;
     info.target_info.num_color_targets = 1;
     info.target_info.depth_stencil_format = depth_format;
@@ -600,6 +634,7 @@ void GPUDevice::Data::Render_Draw(SDL_GPUCommandBuffer * commands, SDL_GPURender
     SDL_BindGPUGraphicsPipeline(render_pass, draw.pipeline);
     SDL_SetGPUViewport(render_pass, &draw.viewport);
     SDL_SetGPUScissor(render_pass, &draw.scissor);
+    SDL_SetGPUStencilReference(render_pass, draw.stencil_reference);
     SDL_PushGPUVertexUniformData(commands, 0, &draw.vertex_state, sizeof(draw.vertex_state));
     SDL_PushGPUFragmentUniformData(commands, 0, &draw.pixel_state, sizeof(draw.pixel_state));
 
@@ -643,6 +678,7 @@ bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
     depth.clear_depth = pass.clear.depth_value;
     depth.load_op = pass.clear.depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     depth.store_op = SDL_GPU_STOREOP_STORE;
+    depth.clear_stencil = pass.clear.stencil_value;
     depth.stencil_load_op = depth.load_op;
     depth.stencil_store_op = SDL_GPU_STOREOP_STORE;
 
@@ -729,7 +765,7 @@ bool GPUDevice::Set_Size(unsigned width, unsigned height)
     // New textures hold random values.
     m_data->frame.passes.clear();
     Set_Viewport({0, 0, width, height, 0.0f, 1.0f});
-    Clear(true, true, {0.0f, 0.0f, 0.0f, 0.0f}, 1.0f);
+    Clear(true, true, {0.0f, 0.0f, 0.0f, 0.0f}, 1.0f, 0);
     return true;
 }
 
@@ -797,7 +833,7 @@ void GPUDevice::Set_Viewport(const RenderViewport & viewport)
     current.height = std::min(viewport.height, m_data->height - current.y);
 }
 
-void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth)
+void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil)
 {
     if (!clear_color && !clear_depth)
     {
@@ -811,6 +847,7 @@ void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4
         pass.clear.depth = clear_depth;
         pass.clear.color_value = {color[0], color[1], color[2], color[3]};
         pass.clear.depth_value = depth;
+        pass.clear.stencil_value = Uint8(stencil);
         m_data->frame.passes.push_back(std::move(pass));
         return;
     }
@@ -841,6 +878,9 @@ void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4
     draw.pipeline.color_write_mask = clear_color ? RenderColorWrite_RGB | RenderColorWrite_Alpha : RenderColorWrite_None;
     draw.pipeline.depth_write = clear_depth;
     draw.pipeline.depth_compare = RenderCompare_Always;
+    draw.pipeline.stencil_enable = clear_depth;
+    draw.pipeline.stencil_pass = clear_depth ? RenderStencilOp_Replace : RenderStencilOp_Keep;
+    draw.stencil_reference = stencil;
     draw.vertex_state.position_in_pixels = 1.0f;
     draw.vertices = vertices;
     draw.vertex_count = ARRAY_SIZE(vertices);
@@ -885,6 +925,7 @@ void GPUDevice::Draw(const GPUDraw & draw)
     command.vertex_state.pixel_size[0] = 2.0f / command.viewport.w;
     command.vertex_state.pixel_size[1] = 2.0f / command.viewport.h;
     command.pixel_state = draw.pixel_state;
+    command.stencil_reference = Uint8(draw.stencil_reference);
 
     Data::Frame & frame = m_data->frame;
     if (frame.vertex_data.empty())

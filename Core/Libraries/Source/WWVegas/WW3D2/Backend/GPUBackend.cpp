@@ -22,7 +22,7 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: the stencil buffer, drawing to a texture, cube, volume and bump
+// Not supported yet: drawing to a texture, cube, volume and bump
 // textures, generated texture coordinates, border colors, gamma, and anti-aliasing. The first use of each is written
 // to the debug log.
 
@@ -140,6 +140,7 @@ Matrix4x4 Applied_View(true);
 RenderLightState Applied_Lights[LIGHT_COUNT];
 bool Applied_Light_Enable[LIGHT_COUNT] = {};
 unsigned Ambient_Color = 0; // ARGB
+unsigned Stencil_Reference = 0;
 IDirect3DBaseTexture8 * Bound_Textures[STAGE_COUNT] = {}; // Holds references.
 SamplerState Samplers[STAGE_COUNT];
 
@@ -275,6 +276,16 @@ void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * ve
         draw.pipeline.blend_destination = RenderBlend_Zero;
         draw.pipeline.blend_operation = RenderBlendOp_Add;
     }
+    if (draw.pipeline.stencil_enable == 0)
+    {
+        const PipelineState unused;
+        draw.pipeline.stencil_compare = unused.stencil_compare;
+        draw.pipeline.stencil_fail = unused.stencil_fail;
+        draw.pipeline.stencil_depth_fail = unused.stencil_depth_fail;
+        draw.pipeline.stencil_pass = unused.stencil_pass;
+        draw.pipeline.stencil_read_mask = unused.stencil_read_mask;
+        draw.pipeline.stencil_write_mask = unused.stencil_write_mask;
+    }
     draw.vertex_state = GPUBackend::Vertex;
     draw.vertex_state.position_in_pixels = layout.position_has_w ? 1.0f : 0.0f;
     Copy_Matrix(draw.vertex_state.world_view_projection, Projection * Applied_View * Applied_World);
@@ -304,6 +315,7 @@ void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * ve
     draw.indices = indices;
     draw.index_count = index_count;
     draw.index_offset = index_offset;
+    draw.stencil_reference = Stencil_Reference;
     Device->Draw(draw);
 }
 
@@ -810,11 +822,11 @@ void Renderer::End_Scene(bool flip_frame)
 
 void Renderer::Flip_To_Primary() {}
 
-void Renderer::Clear(bool clear_color, bool clear_z_stencil, const Vector3 & color, float dest_alpha, float z, unsigned int /*stencil*/)
+void Renderer::Clear(bool clear_color, bool clear_z_stencil, const Vector3 & color, float dest_alpha, float z, unsigned int stencil)
 {
     if (Device != nullptr && !Render_To_Texture)
     {
-        Device->Clear(clear_color, clear_z_stencil, {color.X, color.Y, color.Z, dest_alpha}, z);
+        Device->Clear(clear_color, clear_z_stencil, {color.X, color.Y, color.Z, dest_alpha}, z, stencil);
     }
 }
 
@@ -1048,19 +1060,44 @@ void Renderer::Set_Blend_Op(RenderBlendOp op)
 
 void Renderer::Set_Stencil_Enable(bool enable)
 {
-    if (enable)
-    {
-        Report_Missing("The stencil buffer");
-    }
+    GPUBackend::Pipeline.stencil_enable = enable;
 }
 
-void Renderer::Set_Stencil_Compare(RenderCompare /*compare*/) {}
-void Renderer::Set_Stencil_Ref(unsigned /*ref*/) {}
-void Renderer::Set_Stencil_Mask(unsigned /*mask*/) {}
-void Renderer::Set_Stencil_Write_Mask(unsigned /*mask*/) {}
-void Renderer::Set_Stencil_Fail_Op(RenderStencilOp /*op*/) {}
-void Renderer::Set_Stencil_ZFail_Op(RenderStencilOp /*op*/) {}
-void Renderer::Set_Stencil_Pass_Op(RenderStencilOp /*op*/) {}
+void Renderer::Set_Stencil_Compare(RenderCompare compare)
+{
+    GPUBackend::Pipeline.stencil_compare = compare;
+}
+
+void Renderer::Set_Stencil_Ref(unsigned ref)
+{
+    Stencil_Reference = ref;
+}
+
+void Renderer::Set_Stencil_Mask(unsigned mask)
+{
+    GPUBackend::Pipeline.stencil_read_mask = mask & STENCIL_MASK;
+}
+
+void Renderer::Set_Stencil_Write_Mask(unsigned mask)
+{
+    GPUBackend::Pipeline.stencil_write_mask = mask & STENCIL_MASK;
+}
+
+void Renderer::Set_Stencil_Fail_Op(RenderStencilOp op)
+{
+    GPUBackend::Pipeline.stencil_fail = op;
+}
+
+void Renderer::Set_Stencil_ZFail_Op(RenderStencilOp op)
+{
+    GPUBackend::Pipeline.stencil_depth_fail = op;
+}
+
+void Renderer::Set_Stencil_Pass_Op(RenderStencilOp op)
+{
+    GPUBackend::Pipeline.stencil_pass = op;
+}
+
 void Renderer::Set_Alpha_Test_Enable(bool enable)
 {
     GPUBackend::Alpha_Test_Enabled = enable;
@@ -1162,7 +1199,7 @@ void Renderer::Draw_Strip(unsigned int start_index, unsigned int polygon_count, 
 
 void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count)
 {
-    if (Device == nullptr)
+    if (Device == nullptr || !Triangle_Draw_Enabled)
     {
         return;
     }
