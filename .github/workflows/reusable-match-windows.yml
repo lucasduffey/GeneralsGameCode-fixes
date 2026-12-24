@@ -1,0 +1,42 @@
+name: Match Windows
+
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read - required for all builds.
+
+on:
+  workflow_call:
+
+jobs:
+  match:
+    name: win32
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set Up VC2022 Environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x86
+
+      # Without retail compatibility the game uses deterministic math, as it does on macOS and Linux.
+      - name: Configure with CMake
+        shell: bash
+        run: |
+          cmake --preset win32 \
+            -DRTS_BUILD_GENERALS=OFF \
+            -DRTS_BUILD_CORE_TOOLS=OFF \
+            -DRTS_BUILD_ZEROHOUR_TOOLS=OFF \
+            -DRTS_BUILD_OPTION_RETAIL_COMPATIBLE_GAME=OFF
+
+      - name: Build Zero Hour
+        shell: bash
+        run: cmake --build --preset win32 --target z_generals
+
+      # Plays a match on this system, and the replay of the same match from another system.
+      - name: Play a Match and Its Replays on Stand-In Data
+        shell: bash
+        timeout-minutes: 6
+        run: Tests/StandInData/match-test.sh build/win32/GeneralsMD/Release/generalszh.exe

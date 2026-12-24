@@ -28,6 +28,9 @@ Tests/StandInData/match-test.sh build/native/GeneralsMD/generalszh
 One is the replay of that match. The other, `Replays/StandInMatch.rep`, was recorded on Linux with an x64 processor.
 A replay holds check sums of the whole match, so the test fails on a system that calculates anything differently.
 
+The test also runs on Windows, in Git Bash. The program must be built with `-DRTS_BUILD_OPTION_RETAIL_COMPATIBLE_GAME=OFF`,
+because the default there calculates like the original game. The two replays then stay in the replay folder of the user.
+
 A change of the game logic, the units or the map can make the recorded replay useless. When such a change is intended,
 record it again:
 
