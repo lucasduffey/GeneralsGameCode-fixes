@@ -48,6 +48,7 @@ if(NOT WIN32)
         GameEngineDevice/W3DDevice/GameClient/W3DSnowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DTreeShaderTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DVolumetricShadowTest.cpp
+        GameEngineDevice/W3DDevice/GameClient/W3DWaterTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DFixedFunctionShadersTest.cpp
         Libraries/WWVegas/WW3D2/GPUDeviceTest.cpp
         Libraries/WWVegas/WW3D2/GlyphRasterizerTest.cpp

@@ -200,7 +200,7 @@ TEST_F(RenderTargetTest, KeepsAlphaOnlyIfFormatHasIt)
     EXPECT_EQ(Read_Target(3, 3), RED & 0x00ffffff);
 
     REF_PTR_RELEASE(m_target);
-    m_target = Renderer::Create_Render_Target(TARGET_SIZE, TARGET_SIZE);
+    m_target = Renderer::Create_Render_Target(TARGET_SIZE, TARGET_SIZE, WW3D_FORMAT_X8R8G8B8);
     ASSERT_NE(m_target, nullptr);
     TextureClass * clear_green = Create_Plain_Texture(GREEN & 0x00ffffff);
     Renderer::Set_Render_Target_With_Z(m_target);

@@ -762,7 +762,7 @@ bool Renderer::Has_Stencil()
 
 WW3DFormat Renderer::Get_Back_Buffer_Format()
 {
-    return WW3D_FORMAT_X8R8G8B8;
+    return WW3D_FORMAT_A8R8G8B8; // The soft edge of water needs the alpha.
 }
 
 SurfaceClass * Renderer::Get_Back_Buffer()

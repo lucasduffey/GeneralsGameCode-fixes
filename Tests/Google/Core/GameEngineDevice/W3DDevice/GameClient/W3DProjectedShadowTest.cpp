@@ -17,6 +17,7 @@
 */
 
 #include "../../../Libraries/WWVegas/WW3D2/RendererTestFixture.h"
+#include "PlainMap.h"
 
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
@@ -29,7 +30,6 @@
 #include "W3DDevice/GameClient/FlatHeightMap.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
-#include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/matpass.h"
@@ -41,33 +41,6 @@ extern const FrustumClass * shadowCameraFrustum;
 
 namespace
 {
-
-constexpr int MAP_WIDTH = 21;
-
-// The point (0, 0) is in the middle of the map.
-class PlainMap : public WorldHeightMap
-{
-public:
-    PlainMap()
-    {
-        m_numEdgeTextureClasses = 0;
-        m_numEdgeTiles = 0;
-        m_alphaEdgeTex = nullptr;
-        m_width = MAP_WIDTH;
-        m_height = MAP_WIDTH;
-        m_borderSize = MAP_WIDTH / 2;
-        m_dataSize = m_width * m_height;
-        m_data = MSGNEW("WorldHeightMap") UnsignedByte[m_dataSize];
-        m_flipStateWidth = (m_width + 7) / 8;
-        m_cellFlipState = MSGNEW("WorldHeightMap") UnsignedByte[m_flipStateWidth * m_height];
-        std::memset(m_cellFlipState, 0x55, m_flipStateWidth * m_height);
-        m_drawWidthX = m_width;
-        m_drawHeightY = m_height;
-        Set_Height(0);
-    }
-
-    void Set_Height(UnsignedByte height) { std::memset(m_data, height, m_dataSize); }
-};
 
 class ShadowTerrain : public FlatHeightMapRenderObjClass
 {
