@@ -524,6 +524,7 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/WeaponSetFlags.h
 #    Include/GameLogic/WeaponSetType.h
 #    Include/GameLogic/WeaponStatus.h
+    Include/GameNetwork/BroadcastReceiver.h
     Include/GameNetwork/Connection.h
     Include/GameNetwork/ConnectionManager.h
     Include/GameNetwork/DisconnectManager.h
@@ -1192,6 +1193,7 @@ if(WIN32)
         Source/GameClient/ClientInstanceWin32.cpp
         Source/GameClient/GUI/IMEManager.cpp
         Source/GameClient/SystemDesktopWin32.cpp
+        Source/GameNetwork/BroadcastReceiverWin32.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressWin32.cpp
         Source/GameNetwork/GameSpy/Thread/PingWin32.cpp
         Source/GameNetwork/IPEnumerationWin32.cpp
@@ -1211,6 +1213,7 @@ else()
         Source/GameClient/GUI/IMEManagerUnix.cpp
         Source/GameClient/Input/CursorFile.cpp
         Source/GameClient/SystemDesktopUnix.cpp
+        Source/GameNetwork/BroadcastReceiverUnix.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
         Source/GameNetwork/GameSpy/Thread/PingUnix.cpp
         Source/GameNetwork/IPEnumerationUnix.cpp

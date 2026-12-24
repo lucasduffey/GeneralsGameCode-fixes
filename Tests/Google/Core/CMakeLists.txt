@@ -24,6 +24,8 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INITest.cpp
     GameEngine/GameClient/DisplayStringDummyTest.cpp
     GameEngine/GameLogic/PathfindTieBreakingTest.cpp
+    GameEngine/GameNetwork/NetPacketTest.cpp
+    GameEngine/GameNetwork/UDPTest.cpp
     GameEngineDevice/StdDevice/Common/StdLocalFileSystemTest.cpp
     Libraries/WWVegas/WW3D2/GammaRampTest.cpp
     Libraries/WWVegas/WW3D2/TextureAtlasTest.cpp
