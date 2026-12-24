@@ -107,8 +107,13 @@ public:
 
     // Draws everything since the last call.
     bool End_Frame();
+    // Changes the colors that the window shows, but not the picture. The ramp has 256 values from 0 to 65535, for the color
+    // values 0 to 255. Null shows the colors of the picture.
+    void Set_Gamma_Ramp(const unsigned short * ramp);
     // Shows the picture in the window.
     bool Present();
+    // Reads what Present shows in a window of this size, in the same way as Read_Pixels.
+    bool Read_Presented_Pixels(unsigned width, unsigned height, std::vector<unsigned char> & pixels);
     // Reads the picture back, as BGRA with 4 bytes per pixel and without gaps. This waits for the graphics card.
     bool Read_Pixels(std::vector<unsigned char> & pixels);
     // As above, for a texture that Create_Target_Texture made.

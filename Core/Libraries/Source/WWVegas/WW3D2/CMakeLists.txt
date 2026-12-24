@@ -62,6 +62,8 @@ set(WW3D2_SRC
     dynamesh.h
     font3d.cpp
     font3d.h
+    gammaramp.cpp
+    gammaramp.h
     glyphrasterizer.h
     hanim.cpp
     hanim.h
@@ -264,6 +266,7 @@ else()
         Backend/MemoryResources.cpp
         Backend/MemoryResources.h
         Backend/Shaders/FixedFunctionShaders.h
+        Backend/Shaders/PresentShaders.h
         glyphrasterizerfreetype.cpp
         PixelProgram.h
         VertexSway.h
