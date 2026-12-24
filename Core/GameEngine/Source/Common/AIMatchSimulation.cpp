@@ -31,6 +31,8 @@
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
 #include "Common/SystemFiles.h"
+#include "Common/ThingFactory.h"
+#include "Common/ThingTemplate.h"
 #include "GameClient/ChallengeGenerals.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
@@ -290,6 +292,32 @@ void updateResult(AIMatchResult &result, size_t numPlayers)
 	}
 }
 
+// Prints what every computer player has achieved. The scores are gone when the game is cleared.
+void printScores(size_t numPlayers)
+{
+	for (size_t i = 0; i < numPlayers; ++i)
+	{
+		const Int slotIndex = static_cast<Int>(i) + 1;
+		Player *player = ThePlayerList->getPlayerFromSlotIndex(slotIndex);
+		if (player == nullptr)
+			continue;
+
+		ScoreKeeper *score = player->getScoreKeeper();
+		printf("AI Match Score: Player %d built %d units and %d buildings, destroyed %d units and %d buildings, earned %d money\n", slotIndex,
+			score->getTotalUnitsBuilt(), score->getTotalBuildingsBuilt(),
+			score->getTotalUnitsDestroyed(), score->getTotalBuildingsDestroyed(), score->getTotalMoneyEarned());
+
+		printf("AI Match Built: Player %d", slotIndex);
+		for (const ThingTemplate *thing = TheThingFactory->firstTemplate(); thing != nullptr; thing = thing->friend_getNextTemplate())
+		{
+			if (score->getTotalObjectsBuilt(thing) > 0)
+				printf(" %s", thing->getName().str());
+		}
+		printf("\n");
+	}
+	fflush(stdout);
+}
+
 void printTimes(UnsignedInt frame, DWORD startTimeMillis)
 {
 	const UnsignedInt gameTimeSec = frame / LOGICFRAMES_PER_SECOND;
@@ -513,6 +541,8 @@ int AIMatchSimulation::simulateMatch()
 
 			if (hasRequestedExit)
 			{
+				printScores(players.size());
+
 				// This appends the Clear Game Data message, which ends the replay and the game in the next update.
 				TheGameLogic->exitGame();
 			}

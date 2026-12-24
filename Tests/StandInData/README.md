@@ -6,8 +6,9 @@ engine can be tested without a copy of the game. Nothing here comes from the ori
 The engine stops during startup when one of these files is missing. Most of them only have to exist.
 The menu layouts in `Window` are only used when the game opens a window.
 The only sound is the click of a button, and the only movie is a logo that `make-movie.py` has written. There are two
-sides with a command center and tanks, and a map for them that `make-map.py` has written. They have no pictures or
-models, so a match only works without a window.
+sides, and a map for them that `make-map.py` has written. Each side has a command center, a power plant, a mint that
+earns money, a factory, a dozer, tanks, riflemen and helicopters. They have no pictures or models, so a match only works
+without a window.
 
 `boot-test.sh` starts the game with this data, lets it run for a few seconds, and asks it to quit:
 
@@ -19,7 +20,8 @@ Tests/StandInData/boot-test.sh --window build/native/GeneralsMD/generalszh
 With `--window`, the variable `SCREENSHOT` can name a PNG file for a picture of the screen. `check-menu.py` checks
 that such a picture, converted to BMP, shows the main menu.
 
-`match-test.sh` lets two computer players fight on the map until one of them wins, and then plays two replays:
+`match-test.sh` lets two computer players build, earn money, train units and fight on the map until one of them wins,
+and then plays two replays:
 
 ```sh
 Tests/StandInData/match-test.sh build/native/GeneralsMD/generalszh

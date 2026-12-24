@@ -31,7 +31,7 @@ echo %errorlevel%
 
 All computer players are enemies of each other. The local player is an observer.
 
-The exit code is 0 when the match ended with a winner or a draw, 2 when it reached the time limit, and 1 on errors. The log contains lines such as `AI Match Result: Winner Player 1 FactionAmerica Hard`, `AI Match End Frame`, `AI Match Last CRC` and `AI Match Replay`.
+The exit code is 0 when the match ended with a winner or a draw, 2 when it reached the time limit, and 1 on errors. The log contains lines such as `AI Match Result: Winner Player 1 FactionAmerica Hard`, `AI Match End Frame`, `AI Match Last CRC` and `AI Match Replay`. `AI Match Score` and `AI Match Built` say what each player has built, destroyed and earned.
 
 The same executable, game data, options and seed give the same match, so two runs must print the same result, end frame and CRC. The recorded replay must also pass the replay test above:
 ```
