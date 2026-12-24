@@ -298,6 +298,8 @@ Int UDP::Read(unsigned char *msg,UnsignedInt len,sockaddr_in *from)
 			}
 		}
   }
+  if (retval == 0)
+    retval = m_broadcastReceiver.read(msg, len, from);
   return(retval);
 }
 
@@ -523,8 +525,13 @@ Int UDP::AllowBroadcasts(Bool status)
 	int retval;
 	BOOL val = status;
 	retval = setsockopt(fd, SOL_SOCKET, SO_BROADCAST, (char *)&val, sizeof(BOOL));
-	if (retval == 0)
-		return TRUE;
-	else
+	if (retval != 0)
 		return FALSE;
+
+	if (!status)
+	{
+		m_broadcastReceiver.close();
+		return TRUE;
+	}
+	return m_broadcastReceiver.open(myIP, myPort);
 }

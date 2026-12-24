@@ -25,6 +25,7 @@
 #pragma once
 
 #include <Utility/socket_compat.h>
+#include "GameNetwork/BroadcastReceiver.h"
 #ifdef _WIN32
 #include <io.h>
 #else
@@ -79,6 +80,7 @@ class UDP
   Int           SetBlocking(Int block);
 
 	Int m_lastError;
+	BroadcastReceiver m_broadcastReceiver;
 
  public:
                    UDP();
