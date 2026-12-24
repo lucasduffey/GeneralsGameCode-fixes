@@ -19,11 +19,14 @@
 #include <gtest/gtest.h>
 
 #include "WW3D2/Backend/GPUDevice.h"
+#include "WW3D2/Backend/ImageConversion.h"
+#include "WW3D2/RenderResources.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <ostream>
 #include <vector>
@@ -405,6 +408,45 @@ TEST_F(GPUDeviceTest, StagesFollowEachOther)
     draw.pixel_state.alpha_stage[1] = {StageOperation_SelectArg2, StageArgument_Texture, StageArgument_Current, StageArgument_Current};
     Draw_Picture(draw, WHITE);
     Expect_Color(At(Finish(), 5, 5), 0xff814223);
+}
+
+// Every format of the engine arrives with the right colors.
+TEST_F(GPUDeviceTest, ConvertsTextureFormats)
+{
+    const struct
+    {
+        WW3DFormat format;
+        std::uint32_t texel;
+        std::uint32_t expected;
+    } cases[] = {
+        {WW3D_FORMAT_R8G8B8, 0x123456, 0xff123456},
+        {WW3D_FORMAT_A8R8G8B8, 0x78123456, 0x78123456},
+        {WW3D_FORMAT_X8R8G8B8, 0x00123456, 0xff123456},
+        {WW3D_FORMAT_R5G6B5, 0xfc10, 0xffff8284},
+        {WW3D_FORMAT_X1R5G5B5, 0x7c10, 0xffff0084},
+        {WW3D_FORMAT_A1R5G5B5, 0x03e0, 0x0000ff00},
+        {WW3D_FORMAT_A1R5G5B5, 0xfc00, 0xffff0000},
+        {WW3D_FORMAT_A4R4G4B4, 0x8f41, 0x88ff4411},
+        {WW3D_FORMAT_X4R4G4B4, 0x0f41, 0xffff4411},
+        {WW3D_FORMAT_A8, 0x42, 0x42000000},
+        {WW3D_FORMAT_L8, 0x42, 0xff424242},
+        {WW3D_FORMAT_A8L8, 0x4221, 0x42212121},
+        {WW3D_FORMAT_A4L4, 0x8f, 0x88ffffff},
+    };
+    for (const auto & test : cases)
+    {
+        IDirect3DBaseTexture8 * texture = RenderResources::Create_Texture(1, 1, test.format, MIP_LEVELS_1);
+        RenderLockedImage image;
+        RenderResources::Lock_Texture(texture, 0, image);
+        std::memcpy(image.bits, &test.texel, Get_Bytes_Per_Pixel(test.format));
+        RenderResources::Unlock_Texture(texture, 0);
+
+        EXPECT_TRUE(ImageConversion::Is_Supported(*m_device, test.format));
+        Clear(BLACK);
+        Draw_Picture(Make_Textured_Draw(ImageConversion::Create_GPU_Texture(*m_device, *texture)), WHITE);
+        Expect_Color(At(Finish(), 3, 3), test.expected);
+        RenderResources::Release_Texture(texture);
+    }
 }
 
 // A program may keep a texture longer than the device.

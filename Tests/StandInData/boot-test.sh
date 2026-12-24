@@ -3,6 +3,7 @@
 # Fails when the game stops by itself, crashes, or does not quit normally.
 # Usage: boot-test.sh [--window] <path to generalszh> [seconds to run]
 # With --window the game opens a window, which needs a screen. Otherwise it runs headless.
+# SCREENSHOT can name a PNG file for a picture of the whole screen, taken just before the game quits.
 
 set -u
 
@@ -35,6 +36,15 @@ HOME="$work/home" XDG_DATA_HOME= "$work/generalszh" "$mode" > "$work/output.txt"
 pid=$!
 
 sleep "$seconds"
+
+if [ -n "${SCREENSHOT:-}" ]; then
+	if [ "$(uname)" = "Darwin" ]; then
+		screencapture -x "$SCREENSHOT"
+	else
+		import -window root "$SCREENSHOT"
+	fi || echo "Failed to take a screenshot"
+fi
+
 if ! kill -TERM "$pid" 2> /dev/null; then
 	wait "$pid"
 	fail "The game stopped by itself with exit code $?"
