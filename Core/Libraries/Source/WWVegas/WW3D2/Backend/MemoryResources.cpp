@@ -22,6 +22,7 @@
 #include "WWDebug/wwdebug.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 
 using namespace MemoryResources;
@@ -117,6 +118,73 @@ RenderRect Whole_Image(const Image & image)
     rect.right = int(image.width);
     rect.bottom = int(image.height);
     return rect;
+}
+
+struct ColorMasks
+{
+    std::uint32_t channels[4];
+};
+
+bool Get_Color_Masks(WW3DFormat format, ColorMasks & masks)
+{
+    switch (format)
+    {
+    case WW3D_FORMAT_A8R8G8B8:
+    case WW3D_FORMAT_X8R8G8B8:
+        masks = {{0xff000000, 0x00ff0000, 0x0000ff00, 0x000000ff}};
+        return true;
+    case WW3D_FORMAT_R5G6B5:
+        masks = {{0, 0xf800, 0x07e0, 0x001f}};
+        return true;
+    case WW3D_FORMAT_A1R5G5B5:
+    case WW3D_FORMAT_X1R5G5B5:
+        masks = {{0x8000, 0x7c00, 0x03e0, 0x001f}};
+        return true;
+    case WW3D_FORMAT_A4R4G4B4:
+    case WW3D_FORMAT_X4R4G4B4:
+        masks = {{0xf000, 0x0f00, 0x00f0, 0x000f}};
+        return true;
+    default:
+        return false;
+    }
+}
+
+std::uint32_t Get_Average(const std::uint32_t (&pixels)[4], const ColorMasks & masks)
+{
+    std::uint32_t average = 0;
+    for (std::uint64_t mask : masks.channels)
+    {
+        const std::uint64_t lowest_bit = mask & (~mask + 1);
+        std::uint64_t sum = 2 * lowest_bit; // Rounds to the nearest value.
+        for (std::uint32_t pixel : pixels)
+        {
+            sum += pixel & mask;
+        }
+        average |= std::uint32_t(sum / 4 & mask);
+    }
+    return average;
+}
+
+// An image with a width or height of 1 uses the same column or row twice.
+void Halve_Image(Image & source, Image & destination, const ColorMasks & masks)
+{
+    const unsigned size = source.Block_Size();
+    for (unsigned y = 0; y < destination.height; ++y)
+    {
+        for (unsigned x = 0; x < destination.width; ++x)
+        {
+            std::uint32_t pixels[4] = {};
+            for (unsigned i = 0; i < 4; ++i)
+            {
+                const unsigned source_x = std::min(x * 2 + (i & 1), source.width - 1);
+                const unsigned source_y = std::min(y * 2 + (i >> 1), source.height - 1);
+                std::memcpy(&pixels[i], source.Pixels_At(source_x, source_y), size);
+            }
+            const std::uint32_t average = Get_Average(pixels, masks);
+            std::memcpy(destination.Pixels_At(x, y), &average, size);
+        }
+    }
+    ++destination.revision;
 }
 
 template<typename Buffer>
@@ -250,6 +318,11 @@ unsigned RenderResources::Get_Texture_Level_Count(IDirect3DBaseTexture8 * textur
     return texture->level_count;
 }
 
+void RenderResources::Set_Texture_First_Level(IDirect3DBaseTexture8 * texture, unsigned level)
+{
+    texture->first_level = std::min(level, texture->level_count - 1);
+}
+
 void RenderResources::Get_Texture_Description(IDirect3DBaseTexture8 * texture, unsigned level, RenderImageDescription & description)
 {
     texture->Get_Image(TextureKind_Flat, 0, level).Get_Description(description);
@@ -263,6 +336,20 @@ void RenderResources::Lock_Texture(IDirect3DBaseTexture8 * texture, unsigned lev
 void RenderResources::Unlock_Texture(IDirect3DBaseTexture8 * texture, unsigned level)
 {
     ++texture->Get_Image(TextureKind_Flat, 0, level).revision;
+}
+
+void RenderResources::Generate_Texture_Levels(IDirect3DBaseTexture8 * texture)
+{
+    ColorMasks masks;
+    if (!Get_Color_Masks(texture->Get_Image(TextureKind_Flat, 0, 0).format, masks))
+    {
+        WWASSERT_PRINT(0, "The format is not supported");
+        return;
+    }
+    for (unsigned level = 1; level < texture->level_count; ++level)
+    {
+        Halve_Image(texture->Get_Image(TextureKind_Flat, 0, level - 1), texture->Get_Image(TextureKind_Flat, 0, level), masks);
+    }
 }
 
 IDirect3DSurface8 * RenderResources::Get_Texture_Surface(IDirect3DBaseTexture8 * texture, unsigned level)

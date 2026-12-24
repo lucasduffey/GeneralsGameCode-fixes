@@ -130,7 +130,7 @@ std::shared_ptr<GPUTexture> ImageConversion::Create_GPU_Texture(GPUDevice & devi
     const GPUTextureFormat gpu_format = Get_GPU_Format(format);
     std::vector<std::vector<std::uint32_t>> decoded(texture.images.size());
     std::vector<GPUImage> levels;
-    for (std::size_t level = 0; level < texture.images.size(); ++level)
+    for (std::size_t level = texture.first_level; level < texture.images.size(); ++level)
     {
         Image & image = *texture.images[level];
         const unsigned char * source = image.Pixels_At(0, 0);

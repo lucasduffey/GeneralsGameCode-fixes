@@ -107,11 +107,15 @@ public:
     static unsigned Get_Texture_Priority(IDirect3DBaseTexture8 * texture);
     static unsigned Set_Texture_Priority(IDirect3DBaseTexture8 * texture, unsigned priority);
     static unsigned Get_Texture_Level_Count(IDirect3DBaseTexture8 * texture);
+    // Draws with the given level as the largest one. The larger levels keep their pixels.
+    static void Set_Texture_First_Level(IDirect3DBaseTexture8 * texture, unsigned level);
 
     // Each kind of texture has its own functions. Calling the wrong kind is an error.
     static void Get_Texture_Description(IDirect3DBaseTexture8 * texture, unsigned level, RenderImageDescription & description);
     static void Lock_Texture(IDirect3DBaseTexture8 * texture, unsigned level, RenderLockedImage & image);
     static void Unlock_Texture(IDirect3DBaseTexture8 * texture, unsigned level);
+    // Makes every level from the one before it, by averaging blocks of 2x2 pixels. Compressed formats are not supported.
+    static void Generate_Texture_Levels(IDirect3DBaseTexture8 * texture);
     static IDirect3DSurface8 * Get_Texture_Surface(IDirect3DBaseTexture8 * texture, unsigned level);
 
     static void Get_Cube_Texture_Description(IDirect3DBaseTexture8 * texture, unsigned level, RenderImageDescription & description);

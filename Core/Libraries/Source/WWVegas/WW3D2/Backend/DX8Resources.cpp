@@ -271,6 +271,11 @@ unsigned RenderResources::Get_Texture_Level_Count(IDirect3DBaseTexture8 * textur
     return texture->GetLevelCount();
 }
 
+void RenderResources::Set_Texture_First_Level(IDirect3DBaseTexture8 * texture, unsigned level)
+{
+    As_Texture(texture)->SetLOD(level);
+}
+
 void RenderResources::Get_Texture_Description(IDirect3DBaseTexture8 * texture, unsigned level, RenderImageDescription & description)
 {
     D3DSURFACE_DESC desc;
@@ -290,6 +295,11 @@ void RenderResources::Lock_Texture(IDirect3DBaseTexture8 * texture, unsigned lev
 void RenderResources::Unlock_Texture(IDirect3DBaseTexture8 * texture, unsigned level)
 {
     DX8_ErrorCode(As_Texture(texture)->UnlockRect(level));
+}
+
+void RenderResources::Generate_Texture_Levels(IDirect3DBaseTexture8 * texture)
+{
+    DX8_ErrorCode(D3DXFilterTexture(As_Texture(texture), nullptr, 0, D3DX_FILTER_BOX));
 }
 
 IDirect3DSurface8 * RenderResources::Get_Texture_Surface(IDirect3DBaseTexture8 * texture, unsigned level)

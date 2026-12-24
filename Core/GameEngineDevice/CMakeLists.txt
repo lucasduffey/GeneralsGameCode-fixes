@@ -130,6 +130,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp
 #    Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
     Source/W3DDevice/GameClient/TileData.cpp
+    Source/W3DDevice/GameClient/TerrainTex.cpp
 #    Source/W3DDevice/GameClient/W3DAssetManager.cpp
 #    Source/W3DDevice/GameClient/W3DBibBuffer.cpp
 #    Source/W3DDevice/GameClient/W3DBridgeBuffer.cpp
@@ -182,7 +183,6 @@ if(WIN32)
         Include/Win32Device/GameClient/Win32Mouse.h
         Source/MilesAudioDevice/MilesAudioManager.cpp
         Source/VideoDevice/Bink/BinkVideoPlayer.cpp
-        Source/W3DDevice/GameClient/TerrainTex.cpp
         Source/W3DDevice/GameClient/W3DMouse.cpp
         Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
         Source/W3DDevice/GameClient/W3DScreenshot.cpp
@@ -210,7 +210,6 @@ else()
         # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/Shadow/W3DProjectedShadowNull.cpp
         Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadowNull.cpp
-        Source/W3DDevice/GameClient/TerrainTexNull.cpp
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
         Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
