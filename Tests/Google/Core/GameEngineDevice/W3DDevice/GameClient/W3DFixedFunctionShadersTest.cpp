@@ -47,6 +47,10 @@ protected:
         {
             REF_PTR_RELEASE(texture);
         }
+        if (m_ground != nullptr)
+        {
+            W3DShaderManager::shutdown();
+        }
         REF_PTR_RELEASE(m_ground);
         RendererTest::TearDown();
     }

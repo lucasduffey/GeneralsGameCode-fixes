@@ -136,6 +136,10 @@ protected:
         REF_PTR_RELEASE(m_terrain);
         REF_PTR_RELEASE(m_camera);
         REF_PTR_RELEASE(m_scene);
+        if (m_pictures != nullptr)
+        {
+            W3DShaderManager::shutdown();
+        }
         delete m_pictures;
         if (m_is_ready)
         {

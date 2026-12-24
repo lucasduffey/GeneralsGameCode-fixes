@@ -296,7 +296,7 @@ TEST_F(W3DScreenFiltersTest, MotionBlur)
     EXPECT_FALSE(m_skipped);
     Expect_Color(Finish(), WHITE);
     Expect_Color(Finish(0, 0), BLACK);
-    const int near_block = Finish(5, 8) & 255;
+    Expect_Color(Finish(3, 8), BLACK);
     Renderer::End_Scene(false);
 
     // The next frames only change the picture that is still in the texture, once for every frame of the game logic.
@@ -312,7 +312,10 @@ TEST_F(W3DScreenFiltersTest, MotionBlur)
         Renderer::End_Scene(false);
     }
     EXPECT_EQ(frames, 12); // The effect has 60 steps and takes 5 of them each time.
-    EXPECT_GT(int(Finish(5, 8) & 255), near_block);
+    // The block is now three times as wide.
+    Expect_Color(Finish(3, 8), WHITE);
+    // The streaks of the 30 copies drawn over it reach the edge of the picture. The value was calculated separately.
+    Expect_Color(Finish(0, 8), 0xff8c8c8c);
 }
 
 TEST_F(W3DScreenFiltersTest, CrossFade)
