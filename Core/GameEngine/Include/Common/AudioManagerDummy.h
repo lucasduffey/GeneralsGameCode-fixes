@@ -87,7 +87,7 @@ public:
 	virtual void processRequestList() override;
 
 	// Returns 0 like the Miles audio manager does for a file that it cannot open. Scripts then see a sound as completed
-	// right away. A map whose scripts wait for a sound does not stay in sync with a computer that knows the real length.
+	// right away. The scripts are part of the CRC computation, so a platform that can read sound files must override this.
 	virtual Real getFileLengthMS(AsciiString strToLoad) const override { return 0.0f; }
 
 	virtual void closeAnySamplesUsingFile(const void *fileToClose) override {}
