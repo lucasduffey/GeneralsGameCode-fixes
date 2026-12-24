@@ -70,6 +70,18 @@ public:
 	virtual Bool shouldPlayLocally(const AudioEventRTS *) override { return TRUE; }
 };
 
+// A camera that sees everything or nothing.
+class TestView : public ViewDummy
+{
+public:
+	virtual WorldToScreenReturn worldToScreenTriReturn(const Coord3D *, ICoord2D *) override
+	{
+		return m_seesEverything ? WTS_INSIDE_FRUSTUM : WTS_OUTSIDE_FRUSTUM;
+	}
+
+	Bool m_seesEverything = TRUE;
+};
+
 struct Level
 {
 	float left;
@@ -198,6 +210,29 @@ protected:
 		return { samples[samples.size() - 2], samples[samples.size() - 1] };
 	}
 
+	// Plays a tone in front of the listener and returns its level in the mix.
+	double playTone(Real frequency)
+	{
+		std::vector<short> wave(8000);
+		for (size_t i = 0; i < wave.size(); ++i)
+			wave[i] = static_cast<short>(16384 * std::sin(2.0 * PI * frequency * i / RATE));
+		const std::string name = "tone" + std::to_string(static_cast<Int>(frequency));
+		writeLooseFile(("Audio/Sounds/" + name + ".wav").c_str(), makeWav(1, RATE, wave));
+
+		AudioEventInfo *info = m_audio->findAudioEventInfo("Tone");
+		info->m_sounds.assign(1, name.c_str());
+		const AudioHandle handle = playAt("Tone", 0.0f, 50.0f);
+		const std::vector<float> samples = mix(4000);
+		m_audio->killAudioEventImmediately(handle);
+		m_audio->update();
+		mix(400);
+
+		double sum = 0.0;
+		for (size_t i = samples.size() / 2; i < samples.size(); i += 2)
+			sum += samples[i] * samples[i];
+		return std::sqrt(sum / (samples.size() / 4));
+	}
+
 	static Int countLoudFrames(const std::vector<float>& samples)
 	{
 		Int count = 0;
@@ -207,7 +242,7 @@ protected:
 	}
 
 	TestAudioManager *m_audio = nullptr;
-	ViewDummy m_view;
+	TestView m_view;
 	View *m_previousView = nullptr;
 	Bool m_audioWasOn = FALSE;
 };
@@ -297,6 +332,38 @@ TEST_F(MiniaudioManagerTest, PlacesSoundAroundListener)
 	m_audio->update();
 	const Level turned = mixLevel();
 	EXPECT_GT(turned.left, turned.right * 1.5f);
+}
+
+// LowPassCutoff = 25% of the 4000 Hz that a file with 8000 samples per second can hold.
+TEST_F(MiniaudioManagerTest, MufflesSoundsOffScreen)
+{
+	AudioEventInfo *info = addInfo("Tone", AT_SoundEffect, "tone");
+	info->m_type = ST_WORLD | ST_EVERYONE;
+	info->m_lowPassFreq = 0.25f;
+
+	const double low = playTone(100.0f);
+	const double middle = playTone(1000.0f);
+	const double high = playTone(3000.0f);
+	EXPECT_NEAR(low, middle, low * 0.01);
+	EXPECT_NEAR(low, high, low * 0.01);
+
+	m_view.m_seesEverything = FALSE;
+	EXPECT_NEAR(low, playTone(100.0f), low * 0.01);
+	EXPECT_NEAR(middle * std::sqrt(0.5), playTone(1000.0f), middle * 0.02);
+	EXPECT_LT(playTone(3000.0f), high * 0.05);
+
+	// The channel that was muffled plays the next sound in full.
+	m_view.m_seesEverything = TRUE;
+	EXPECT_NEAR(high, playTone(3000.0f), high * 0.01);
+
+	m_view.m_seesEverything = FALSE;
+	info->m_lowPassFreq = 0.0f; // Not set
+	EXPECT_NEAR(high, playTone(3000.0f), high * 0.01);
+	info->m_lowPassFreq = 2.0f; // More than there is
+	EXPECT_NEAR(high, playTone(3000.0f), high * 0.01);
+	info->m_lowPassFreq = 0.00001f;
+	EXPECT_LT(playTone(100.0f), low * 0.01);
+	EXPECT_EQ(2u, m_audio->getNumAvailable3DSamples());
 }
 
 TEST_F(MiniaudioManagerTest, PlaysAttackSoundAndDecay)
@@ -572,13 +639,16 @@ TEST_F(MiniaudioManagerTest, PlaysWithThreads)
 	AudioEventInfo *loop = addInfo("Loop", AT_SoundEffect, "loop");
 	loop->m_control = AC_LOOP;
 	loop->m_loopCount = 0;
-	addInfo("Shot", AT_SoundEffect, "shot")->m_type = ST_WORLD | ST_EVERYONE;
+	AudioEventInfo *shot = addInfo("Shot", AT_SoundEffect, "shot");
+	shot->m_type = ST_WORLD | ST_EVERYONE;
+	shot->m_lowPassFreq = 0.5f;
 	addInfo("Song", AT_Music, "song.wav");
 
 	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
 	for (Int i = 0; std::chrono::steady_clock::now() < end; ++i)
 	{
 		const AudioHandle handle = play("Loop");
+		m_view.m_seesEverything = i % 2 == 0;
 		playAt("Shot", Real(i % 100), 50.0f);
 		if (i % 20 == 0)
 			play("Song");
