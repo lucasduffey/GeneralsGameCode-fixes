@@ -260,8 +260,14 @@ else()
         Backend/MemoryResources.cpp
         Backend/MemoryResources.h
         Backend/Shaders/FixedFunctionShaders.h
-        glyphrasterizerunix.cpp
+        fontfinder.h
+        glyphrasterizerfreetype.cpp
     )
+    if(APPLE)
+        list(APPEND WW3D2_SRC fontfindercoretext.cpp)
+    else()
+        list(APPEND WW3D2_SRC fontfinderfontconfig.cpp)
+    endif()
 endif()
 
 add_library(corei_ww3d2 INTERFACE)
@@ -278,5 +284,12 @@ target_link_libraries(corei_ww3d2 INTERFACE
 )
 
 if(NOT WIN32)
-    target_link_libraries(corei_ww3d2 INTERFACE SDL3::SDL3)
+    find_package(Freetype REQUIRED)
+    target_link_libraries(corei_ww3d2 INTERFACE SDL3::SDL3 Freetype::Freetype)
+    if(APPLE)
+        target_link_libraries(corei_ww3d2 INTERFACE "-framework CoreText" "-framework CoreFoundation")
+    else()
+        find_package(Fontconfig REQUIRED)
+        target_link_libraries(corei_ww3d2 INTERFACE Fontconfig::Fontconfig)
+    endif()
 endif()
