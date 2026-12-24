@@ -167,11 +167,9 @@ set(GAMEENGINEDEVICE_SRC
 
 if(WIN32)
     list(APPEND GAMEENGINEDEVICE_SRC
-        Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
         Source/W3DDevice/GameClient/W3DGameClientWin32.cpp
     )
 else()
-    # The stand-in for the projected shadows is in Core/GameEngineDevice.
     list(APPEND GAMEENGINEDEVICE_SRC
         Source/W3DDevice/GameClient/W3DGameClientUnix.cpp
     )
