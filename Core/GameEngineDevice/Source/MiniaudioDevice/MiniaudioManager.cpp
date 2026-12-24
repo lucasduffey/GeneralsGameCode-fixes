@@ -35,6 +35,10 @@ static const char *const PROVIDER_NAME = "miniaudio";
 // The Miles Sound System also needs some milliseconds to notice that a sound has ended.
 static const std::chrono::milliseconds COMPLETION_INTERVAL(5);
 
+// The filter for muffled sounds. It takes away 12 decibels for each octave above its frequency.
+static const ma_uint32 MUFFLE_FILTER_ORDER = 2;
+static const Real MIN_MUFFLE_FREQUENCY = 1.0f; // Hertz
+
 struct MiniaudioEngine
 {
 	ma_engine m_engine;
@@ -54,7 +58,7 @@ struct DecodedSample
 class Voice
 {
 public:
-	Voice() : m_isOpen(FALSE), m_hasFailed(FALSE), m_isEndTaken(FALSE) {}
+	Voice() : m_isOpen(FALSE), m_isMuffled(FALSE), m_hasFailed(FALSE), m_isEndTaken(FALSE) {}
 	~Voice() { close(); }
 
 	Bool open(ma_engine& engine, ma_data_source *source, Bool isPositional)
@@ -74,10 +78,30 @@ public:
 	{
 		if (m_isOpen)
 			ma_sound_uninit(&m_sound);
+		if (m_isMuffled)
+			ma_lpf_node_uninit(&m_muffler, nullptr);
 
 		m_isOpen = FALSE;
+		m_isMuffled = FALSE;
 		m_hasFailed = FALSE;
 		m_isEndTaken = FALSE;
+	}
+
+	// Takes away what is above the frequency. Must be called before the sound starts.
+	void muffle(ma_engine& engine, Real maxFrequency)
+	{
+		const ma_uint32 sampleRate = ma_engine_get_sample_rate(&engine);
+		if (!m_isOpen || m_isMuffled || !(maxFrequency < sampleRate * 0.5f))
+			return;
+
+		const ma_lpf_node_config config = ma_lpf_node_config_init(ma_engine_get_channels(&engine), sampleRate,
+			std::max(maxFrequency, MIN_MUFFLE_FREQUENCY), MUFFLE_FILTER_ORDER);
+		if (ma_lpf_node_init(ma_engine_get_node_graph(&engine), &config, nullptr, &m_muffler) != MA_SUCCESS)
+			return;
+
+		m_isMuffled = TRUE;
+		ma_node_attach_output_bus(&m_muffler, 0, ma_engine_get_endpoint(&engine), 0);
+		ma_node_attach_output_bus(&m_sound, 0, &m_muffler, 0);
 	}
 
 	Bool isOpen() const { return m_isOpen; }
@@ -126,7 +150,9 @@ public:
 
 private:
 	ma_sound m_sound;
+	ma_lpf_node m_muffler; // Between the sound and the mix
 	Bool m_isOpen;
+	Bool m_isMuffled;
 	Bool m_hasFailed;
 	Bool m_isEndTaken;
 };
@@ -553,6 +579,14 @@ void MiniaudioManager::startSample(AudioSample3D *sample, const void *data, cons
 	ma_sound_set_min_distance(sound, minDistance);
 	ma_sound_set_max_distance(sound, std::max(settings.m_maxDistance, minDistance));
 	ma_sound_set_position(sound, settings.m_position.x, settings.m_position.y, settings.m_position.z);
+
+	// What is not blocked is the share of the frequencies in the file that can be heard, see AudioEventInfo::m_lowPassFreq.
+	if (settings.m_isOccluded)
+	{
+		const UnsignedInt sampleRate = static_cast<const DecodedSample *>(data)->m_sampleRate;
+		const Real highestFrequency = sampleRate * 0.5f * settings.m_pitch;
+		sample->m_voice.muffle(m_engine->m_engine, highestFrequency * (1.0f - settings.m_occlusion));
+	}
 
 	sample->m_voice.start();
 }
