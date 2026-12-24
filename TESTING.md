@@ -28,6 +28,8 @@ echo %errorlevel%
 | `-aimatchseed <number>` | Logic random seed, 0 by default. |
 | `-aimatchminutes <number>` | Game time limit in minutes, 60 by default. |
 | `-aimatchreplay <filename>` | Also copies the replay to this name in the Replays folder. An existing replay of that name is replaced, so use a different name for every match. |
+| `-aimatchsave <frame>` | Saves the game in this logic frame, loads it again and continues. There are 30 frames in a second. The replay ends at that frame. |
+| `-aimatchload <filename>` | With `-aimatchsave`, loads this file of the Save folder instead of the one that was just saved. |
 
 All computer players are enemies of each other. The local player is an observer.
 

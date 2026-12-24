@@ -554,27 +554,45 @@ Int parseAIMatchMinutes(char *args[], int num)
 	return 2;
 }
 
-Int parseAIMatchReplay(char *args[], int num)
+// Returns a plain file name. The game puts it into the folder that fits.
+static const char *parseAIMatchFilename(char *args[], int num, const char *option)
 {
 	if (num <= 1 || args[1][0] == '\0' || args[1][0] == '-')
 	{
-		printf("Missing filename for -aimatchreplay\n");
+		printf("Missing filename for %s\n", option);
 		exit(1);
 	}
 
 	if (strpbrk(args[1], "/\\:") != nullptr || strcmp(args[1], ".") == 0 || strcmp(args[1], "..") == 0)
 	{
-		printf("-aimatchreplay requires a filename without a directory\n");
+		printf("%s requires a filename without a directory\n", option);
 		exit(1);
 	}
 
 	if (isReservedFilename(args[1]))
 	{
-		printf("-aimatchreplay cannot use a reserved Windows device name\n");
+		printf("%s cannot use a reserved Windows device name\n", option);
 		exit(1);
 	}
 
-	TheWritableGlobalData->m_aiMatchReplayName = args[1];
+	return args[1];
+}
+
+Int parseAIMatchReplay(char *args[], int num)
+{
+	TheWritableGlobalData->m_aiMatchReplayName = parseAIMatchFilename(args, num, "-aimatchreplay");
+	return 2;
+}
+
+Int parseAIMatchSave(char *args[], int num)
+{
+	TheWritableGlobalData->m_aiMatchSaveFrame = parseAIMatchNumber(args, num, "-aimatchsave", 1, INT_MAX);
+	return 2;
+}
+
+Int parseAIMatchLoad(char *args[], int num)
+{
+	TheWritableGlobalData->m_aiMatchLoadName = parseAIMatchFilename(args, num, "-aimatchload");
 	return 2;
 }
 
@@ -1400,11 +1418,15 @@ static CommandLineParam paramsForStartup[] =
 	// -aimatchseed <number>: logic random seed. The same seed, build, data and options give the same match.
 	// -aimatchminutes <number>: game time limit in minutes. The match counts as unfinished when it is reached.
 	// -aimatchreplay <filename>: also copy the recorded replay to this file name in the replay folder.
+	// -aimatchsave <frame>: save the game in this logic frame, load it again and continue. The replay ends there.
+	// -aimatchload <filename>: with -aimatchsave, load this file of the save folder instead of the one just saved.
 	{ "-aimatch", parseAIMatch },
 	{ "-aiplayer", parseAIMatchPlayer },
 	{ "-aimatchseed", parseAIMatchSeed },
 	{ "-aimatchminutes", parseAIMatchMinutes },
 	{ "-aimatchreplay", parseAIMatchReplay },
+	{ "-aimatchsave", parseAIMatchSave },
+	{ "-aimatchload", parseAIMatchLoad },
 };
 
 // These Params are parsed during Engine Init before INI data is loaded

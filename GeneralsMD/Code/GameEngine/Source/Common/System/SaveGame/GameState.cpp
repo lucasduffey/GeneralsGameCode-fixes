@@ -869,6 +869,8 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
 // ------------------------------------------------------------------------------------------------
 AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 {
+	// Only the map name is made lower case. The folder can be on a disk that tells upper and lower case apart.
+	AsciiString mapName;
 	AsciiString prefix;
 	// The directory where the real map path should be contained in.
 	AsciiString containingBasePath;
@@ -877,7 +879,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		// the save dir ends with "\\"
 		prefix = getSaveDirectory();
 		containingBasePath = prefix;
-		prefix.concat(getMapLeafName(in));
+		mapName = getMapLeafName(in);
 	}
 	else if (in.startsWithNoCase(PORTABLE_MAPS))
 	{
@@ -885,7 +887,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		prefix = TheMapCache->getMapDir();
 		prefix.concat("\\");
 		containingBasePath = prefix;
-		prefix.concat(getMapLeafAndDirName(in));
+		mapName = getMapLeafAndDirName(in);
 	}
 	else if (in.startsWithNoCase(PORTABLE_USER_MAPS))
 	{
@@ -893,7 +895,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		prefix = TheMapCache->getUserMapDir();
 		prefix.concat("\\");
 		containingBasePath = prefix;
-		prefix.concat(getMapLeafAndDirName(in));
+		mapName = getMapLeafAndDirName(in);
 	}
 	else
 	{
@@ -902,13 +904,15 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		return AsciiString::TheEmptyString;
 	}
 
+	mapName.toLower();
+	prefix.concat(mapName);
+
 	if (!FileSystem::isPathInDirectory(prefix, containingBasePath))
 	{
 		DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.", prefix.str(), containingBasePath.str()));
 		return AsciiString::TheEmptyString;
 	}
 
-	prefix.toLower();
 	return prefix;
 }
 

@@ -366,6 +366,8 @@ public:
 	Int m_aiMatchSeed; ///< Logic random seed of the AI match
 	Int m_aiMatchMaxMinutes; ///< Game time limit of the AI match in minutes
 	AsciiString m_aiMatchReplayName; ///< If not empty, copy the recorded replay to this file name in the replay folder
+	Int m_aiMatchSaveFrame; ///< If not 0, save the AI match in this frame, load it again and continue
+	AsciiString m_aiMatchLoadName; ///< If not empty, load this file of the save folder instead of the one that was just saved
 
 	Int m_maxParticleCount;						///< maximum number of particles that can exist
 	Int m_maxFieldParticleCount;			///< maximum number of field-type particles that can exist (roughly)
