@@ -37,7 +37,7 @@ struct AVCodec;
 struct AVCodecContext;
 struct AVFrame;
 struct AVPacket;
-struct File;
+class File;
 
 using FFmpegFrameCallback = std::function<void(AVFrame *, int, int, void *)>;
 
@@ -55,22 +55,20 @@ public:
 	void setUserData(void *user_data) { m_userData = user_data; }
 	// Read & decode a packet from the container. Note that we could/should split this step
 	Bool decodePacket();
-	void seekFrame(int frame_idx);
+	// Goes back to the first packet
+	Bool rewind();
 	Bool hasAudio() const;
 
 	// Audio specific
-	Int getSizeForSamples(Int numSamples) const;
+	Int getAudioStreamIndex() const; ///< -1 if there is none
 	Int getNumChannels() const;
 	Int getSampleRate() const;
-	Int getBytesPerSample() const;
 
 	// Video specific
 	Int getWidth() const;
 	Int getHeight() const;
 	Int getNumFrames() const;
-	Int getCurrentFrame() const;
-	Int getPixelFormat() const;
-	UnsignedInt getFrameTime() const;
+	double getFrameRate() const; ///< Frames per second, 0 if unknown
 
 private:
 	struct FFmpegStream
@@ -83,6 +81,7 @@ private:
 	};
 
 	static Int readPacket(void *opaque, UnsignedByte *buf, Int buf_size);
+	static Int64 seekPacket(void *opaque, Int64 offset, Int whence);
 	const FFmpegStream *findMatch(int type) const;
 
 	FFmpegFrameCallback 		m_frameCallback = nullptr; ///< Callback for frame processing

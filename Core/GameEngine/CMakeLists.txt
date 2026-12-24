@@ -7,6 +7,7 @@ set(GAMEENGINE_SRC
     Include/Common/AsciiString.h
     Include/Common/AudioAffect.h
     Include/Common/AudioEventInfo.h
+    Include/Common/AudioQueue.h
     Include/Common/AudioEventRTS.h
     Include/Common/AudioHandleSpecialValues.h
     Include/Common/AudioManagerDummy.h

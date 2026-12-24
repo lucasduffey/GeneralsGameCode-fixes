@@ -33,6 +33,7 @@
 #include "Common/AudioEventInfo.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/AudioHandleSpecialValues.h"
+#include "Common/AudioQueue.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameMemory.h"
 #include "Common/GameMusic.h"
@@ -556,6 +557,55 @@ TEST_F(MiniaudioManagerTest, PlaysForcedAudio)
 	EXPECT_EQ(0, countLoudFrames(mix(400)));
 }
 
+// The samples rise all the time, so their value tells their place. The mixer reads up to 512 frames ahead.
+TEST_F(MiniaudioManagerTest, PlaysQueueInTime)
+{
+	const Int READ_AHEAD = 512;
+	std::vector<float> samples(8000);
+	for (size_t i = 0; i < samples.size(); ++i)
+		samples[i] = i / 8000.0f;
+
+	std::unique_ptr<AudioQueue> queue(m_audio->createQueue(1, RATE));
+	ASSERT_NE(nullptr, queue);
+	queue->add(samples.data(), 1000);
+	EXPECT_EQ(0, countLoudFrames(mix(400))); // Not started
+	queue->start();
+	std::vector<float> mixed = mix(1400);
+	EXPECT_NEAR(samples[500], mixed[2 * 500], 0.001f);
+	EXPECT_EQ(0.0f, mixed[2 * 1300]);
+
+	// If the next samples are only a little late, all of them play.
+	queue->add(&samples[1000], 1000);
+	mixed = mix(1000 + READ_AHEAD);
+	EXPECT_NEAR(1000, std::count_if(mixed.begin(), mixed.end(), [](float value) { return value > 0.124f; }) / 2, 2);
+
+	// After a long pause, samples are left out until the delay is 150 ms, or 1200 frames.
+	queue.reset(m_audio->createQueue(1, RATE));
+	queue->start();
+	mix(4000);
+	for (Int i = 0; i < 8; ++i)
+		queue->add(&samples[i * 1000], 1000);
+	mixed = mix(1000);
+	const float first = *std::find_if(mixed.begin(), mixed.end(), [](float value) { return value > 0.1f; }) * 8000.0f;
+	EXPECT_GE(first, 4000 - 1200 - 10);
+	EXPECT_LE(first, 4000 - 1200 + READ_AHEAD);
+
+	queue->clear();
+	mix(400);
+	queue->clear();
+	queue->add(samples.data(), 4000);
+	mixed = mix(1000);
+	EXPECT_NEAR(samples[800], mixed[2 * 800], READ_AHEAD / 8000.0f);
+	const float position = mixed[2 * 800] * 8000.0f;
+	queue->setVolume(0.5f);
+	mixed = mix(1000);
+	EXPECT_NEAR((position + 1000) / 8000.0f * 0.5f, mixed[2 * 800], 0.001f);
+
+	EXPECT_EQ(nullptr, m_audio->createQueue(0, RATE));
+	EXPECT_EQ(nullptr, m_audio->createQueue(1, 0));
+	EXPECT_EQ(nullptr, m_audio->createQueue(1, 4000000000u));
+}
+
 TEST_F(MiniaudioManagerTest, ReplacesOldestSoundAtLimit)
 {
 	writeSound("Audio/Sounds/tone.wav", 8000, 8192);
@@ -649,6 +699,9 @@ TEST_F(MiniaudioManagerTest, PlaysWithThreads)
 	shot->m_lowPassFreq = 0.5f;
 	addInfo("Song", AT_Music, "song.wav");
 
+	std::unique_ptr<AudioQueue> queue;
+	const std::vector<float> movieSamples(400, 0.001f);
+
 	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
 	for (Int i = 0; std::chrono::steady_clock::now() < end; ++i)
 	{
@@ -657,6 +710,16 @@ TEST_F(MiniaudioManagerTest, PlaysWithThreads)
 		playAt("Shot", Real(i % 100), 50.0f);
 		if (i % 20 == 0)
 			play("Song");
+		if (i % 10 == 0)
+		{
+			queue.reset(m_audio->createQueue(2, RATE));
+			ASSERT_NE(nullptr, queue);
+			queue->start();
+		}
+		queue->add(movieSamples.data(), 200);
+		queue->setVolume(Real(i % 5) / 5.0f);
+		if (i % 7 == 0)
+			queue->clear();
 		std::this_thread::sleep_for(std::chrono::milliseconds(i % 23));
 
 		if (i % 3 == 0)

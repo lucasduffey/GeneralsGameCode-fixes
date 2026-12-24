@@ -47,6 +47,8 @@ if(NOT WIN32)
         GameEngineDevice/StdDevice/Common/ToneFiles.h
         GameEngineDevice/StdDevice/Common/WavFile.h
         GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
+        GameEngineDevice/VideoDevice/AviFile.h
+        GameEngineDevice/VideoDevice/FFmpegVideoPlayerTest.cpp
         GameEngineDevice/W3DDevice/GameClient/TerrainTexTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DProjectedShadowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DScreenFiltersTest.cpp

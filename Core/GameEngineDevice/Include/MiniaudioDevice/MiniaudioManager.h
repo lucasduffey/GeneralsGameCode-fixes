@@ -26,6 +26,7 @@
 #include <thread>
 #include <vector>
 
+class MiniaudioQueue;
 struct MiniaudioEngine;
 
 // Plays the sounds of the game with the miniaudio library, on the platforms without the Miles Sound System.
@@ -72,6 +73,8 @@ public:
 	// Bink exists only on Windows.
 	virtual void *getHandleForBink() override { return nullptr; }
 	virtual void releaseHandleForBink() override {}
+
+	virtual AudioQueue *createQueue(UnsignedInt channelCount, UnsignedInt sampleRate) override;
 
 	virtual Real getFileLengthMS(AsciiString strToLoad) const override;
 
@@ -122,6 +125,8 @@ protected:
 #endif
 
 private:
+	friend class MiniaudioQueue;
+
 	void initSamplePools();
 	void runCompletionThread();
 
@@ -136,6 +141,7 @@ private:
 	std::vector<std::unique_ptr<AudioSample3D>> m_samples3D;
 	std::list<std::unique_ptr<AudioStream>> m_streams;
 	std::list<std::unique_ptr<AudioStream>> m_forcedStreams;
+	std::list<MiniaudioQueue *> m_queues; // Not owned
 
 	std::thread m_completionThread;
 	std::atomic<bool> m_stopCompletionThread;

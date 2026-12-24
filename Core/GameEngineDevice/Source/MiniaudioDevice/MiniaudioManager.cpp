@@ -22,6 +22,7 @@
 #include "Common/AudioSettings.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
+#include "Common/AudioQueue.h"
 #include "Common/GlobalData.h"
 #include "StdDevice/Common/AudioFileReader.h"
 
@@ -29,6 +30,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <mutex>
 
 static const char *const PROVIDER_NAME = "miniaudio";
 
@@ -38,6 +40,10 @@ static const std::chrono::milliseconds COMPLETION_INTERVAL(5);
 // The filter for muffled sounds. It takes away 12 decibels for each octave above its frequency.
 static const ma_uint32 MUFFLE_FILTER_ORDER = 2;
 static const Real MIN_MUFFLE_FREQUENCY = 1.0f; // Hertz
+
+// The delay that the sound of a movie may have, in seconds. The sound card asks for samples some time before it plays them,
+// often before the movie has given them, so without a delay each part would leave a gap.
+static const Real MAX_QUEUE_DELAY = 0.15f;
 
 struct MiniaudioEngine
 {
@@ -296,6 +302,159 @@ private:
 
 const ma_data_source_vtable AudioStream::s_functions = { read, seek, getFormat, nullptr, nullptr, nullptr, 0 };
 
+class MiniaudioQueue : public AudioQueue
+{
+public:
+	MiniaudioQueue(MiniaudioManager& owner, UnsignedInt channelCount, UnsignedInt sampleRate)
+		: m_owner(&owner)
+		, m_isSourceOpen(FALSE)
+		, m_channelCount(channelCount)
+		, m_sampleRate(sampleRate)
+		, m_playedCount(0)
+		, m_delay(0)
+	{
+		m_source.queue = this;
+	}
+
+	virtual ~MiniaudioQueue() override
+	{
+		if (m_owner == nullptr)
+			return;
+
+		CriticalSectionClass::LockClass lock(m_owner->m_deviceLock);
+		m_owner->m_queues.remove(this);
+		close();
+	}
+
+	Bool open(ma_engine& engine)
+	{
+		ma_data_source_config config = ma_data_source_config_init();
+		config.vtable = &s_functions;
+		if (ma_data_source_init(&config, &m_source.base) != MA_SUCCESS)
+			return FALSE;
+		m_isSourceOpen = TRUE;
+
+		return m_voice.open(engine, &m_source, FALSE);
+	}
+
+	// The device goes away before the queue does.
+	void detach()
+	{
+		close();
+		m_owner = nullptr;
+	}
+
+	virtual void add(const float *samples, UnsignedInt frameCount) override
+	{
+		if (m_owner == nullptr)
+			return;
+
+		std::lock_guard<std::mutex> lock(m_samplesLock);
+		const ma_uint64 maxDelay = static_cast<ma_uint64>(m_sampleRate * MAX_QUEUE_DELAY);
+		const ma_uint64 excessDelay = m_delay > maxDelay ? m_delay - maxDelay : 0;
+		const UnsignedInt lateFrameCount = static_cast<UnsignedInt>(std::min<ma_uint64>(excessDelay, frameCount));
+		m_delay -= lateFrameCount;
+
+		// The thread of the sound card must not wait for the memory manager, so what has played is removed here.
+		m_samples.erase(m_samples.begin(), m_samples.begin() + m_playedCount);
+		m_playedCount = 0;
+		m_samples.insert(m_samples.end(), samples + lateFrameCount * m_channelCount, samples + frameCount * m_channelCount);
+	}
+
+	virtual void start() override
+	{
+		if (m_owner == nullptr)
+			return;
+
+		CriticalSectionClass::LockClass lock(m_owner->m_deviceLock);
+		m_voice.start();
+	}
+
+	virtual void clear() override
+	{
+		std::lock_guard<std::mutex> lock(m_samplesLock);
+		m_samples.clear();
+		m_playedCount = 0;
+		m_delay = 0;
+	}
+
+	virtual void setVolume(Real volume) override
+	{
+		if (m_owner == nullptr)
+			return;
+
+		CriticalSectionClass::LockClass lock(m_owner->m_deviceLock);
+		m_voice.setVolume(volume);
+	}
+
+private:
+	struct Source
+	{
+		ma_data_source_base base; // Must be the first member, miniaudio sees the source as this
+		MiniaudioQueue *queue;
+	};
+
+	void close()
+	{
+		m_voice.close();
+		if (m_isSourceOpen)
+			ma_data_source_uninit(&m_source.base);
+		m_isSourceOpen = FALSE;
+	}
+
+	static MiniaudioQueue& get(ma_data_source *source) { return *static_cast<Source *>(source)->queue; }
+
+	// Runs on the thread of the sound card. The queue never ends, it is silent while it is empty.
+	static ma_result read(ma_data_source *source, void *samples, ma_uint64 frameCount, ma_uint64 *framesRead)
+	{
+		MiniaudioQueue& queue = get(source);
+		float *next = static_cast<float *>(samples);
+		const std::size_t sampleCount = static_cast<std::size_t>(frameCount) * queue.m_channelCount;
+
+		std::lock_guard<std::mutex> lock(queue.m_samplesLock);
+		const std::size_t availableCount = std::min(sampleCount, queue.m_samples.size() - queue.m_playedCount);
+		if (next != nullptr)
+		{
+			std::copy_n(queue.m_samples.begin() + queue.m_playedCount, availableCount, next);
+			std::fill_n(next + availableCount, sampleCount - availableCount, 0.0f);
+		}
+		queue.m_playedCount += availableCount;
+		queue.m_delay += (sampleCount - availableCount) / queue.m_channelCount;
+
+		*framesRead = frameCount;
+		return MA_SUCCESS;
+	}
+
+	static ma_result seek(ma_data_source *, ma_uint64) { return MA_NOT_IMPLEMENTED; }
+
+	static ma_result getFormat(ma_data_source *source, ma_format *format, ma_uint32 *channelCount, ma_uint32 *sampleRate,
+		ma_channel *channelMap, size_t channelMapCapacity)
+	{
+		const MiniaudioQueue& queue = get(source);
+		*format = ma_format_f32;
+		*channelCount = queue.m_channelCount;
+		*sampleRate = queue.m_sampleRate;
+		ma_channel_map_init_standard(ma_standard_channel_map_default, channelMap, channelMapCapacity, *channelCount);
+		return MA_SUCCESS;
+	}
+
+	static const ma_data_source_vtable s_functions;
+
+	MiniaudioManager *m_owner;
+	Source m_source;
+	Voice m_voice;
+	Bool m_isSourceOpen;
+	const UnsignedInt m_channelCount;
+	const UnsignedInt m_sampleRate;
+
+	std::mutex m_samplesLock;
+	std::vector<float> m_samples;
+	std::size_t m_playedCount; // Samples at the start of m_samples that have played
+	ma_uint64 m_delay; // Frames that were silent, because the samples were not there yet
+};
+
+const ma_data_source_vtable MiniaudioQueue::s_functions = { read, seek, getFormat, nullptr, nullptr, nullptr, 0 };
+
 //-------------------------------------------------------------------------------------------------
 MiniaudioManager::MiniaudioManager(Output output)
 	: m_output(output)
@@ -374,6 +533,13 @@ void MiniaudioManager::closeDevice()
 	{
 		m_stopCompletionThread = true;
 		m_completionThread.join();
+	}
+
+	{
+		CriticalSectionClass::LockClass lock(m_deviceLock);
+		for (MiniaudioQueue *queue : m_queues)
+			queue->detach();
+		m_queues.clear();
 	}
 
 	freeAllDeviceHandles();
@@ -470,6 +636,22 @@ AsciiString MiniaudioManager::getProviderName(UnsignedInt providerNum) const
 UnsignedInt MiniaudioManager::getProviderIndex(AsciiString providerName) const
 {
 	return providerName == PROVIDER_NAME ? 0 : PROVIDER_ERROR;
+}
+
+//-------------------------------------------------------------------------------------------------
+AudioQueue *MiniaudioManager::createQueue(UnsignedInt channelCount, UnsignedInt sampleRate)
+{
+	if (!m_engine || channelCount == 0 || channelCount > MA_MAX_CHANNELS || sampleRate < ma_standard_sample_rate_min
+		|| sampleRate > ma_standard_sample_rate_max)
+		return nullptr;
+
+	CriticalSectionClass::LockClass lock(m_deviceLock);
+	std::unique_ptr<MiniaudioQueue> queue(new MiniaudioQueue(*this, channelCount, sampleRate));
+	m_queues.push_back(queue.get());
+	if (!queue->open(m_engine->m_engine))
+		return nullptr;
+
+	return queue.release();
 }
 
 //-------------------------------------------------------------------------------------------------
