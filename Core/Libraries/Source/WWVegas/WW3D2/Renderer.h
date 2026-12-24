@@ -310,6 +310,9 @@ public:
     static WW3DFormat Get_Back_Buffer_Format();
     // Returns a reference that the caller releases, or null.
     static SurfaceClass * Get_Back_Buffer();
+    // Copies the picture of the screen, as far as it is drawn, to a render target texture of the same size and format.
+    // The alpha of the copy is undefined. Returns false when the copy is not possible.
+    static bool Copy_Back_Buffer(TextureClass * texture);
 
     static bool Supports_Texture_Format(WW3DFormat format);
     static bool Supports_DXTC();
@@ -421,6 +424,11 @@ public:
                                unsigned int min_vertex_index, unsigned int vertex_count);
     static void Draw_Strip(unsigned int start_index, unsigned int polygon_count,
                            unsigned int min_vertex_index, unsigned int vertex_count);
+
+    // Draws each vertex of the vertex buffer as a square that faces the viewer and shows the whole texture. The square is
+    // size * viewport height / distance to the viewer pixels wide, within the given limits in pixels. The buffer needs
+    // USAGE_POINTS. Only for devices where Supports_Point_Sprites is true.
+    static void Draw_Point_Sprites(unsigned int start_vertex, unsigned int vertex_count, float size, float min_pixels, float max_pixels);
 
     // Draws a triangle strip with the applied shader and textures. The caller applies the render state changes.
     static void Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count);

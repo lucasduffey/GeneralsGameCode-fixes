@@ -113,6 +113,8 @@ public:
 	static void startRenderToTexture(); ///< Sets render target to texture.
 	static IDirect3DTexture8 * endRenderToTexture(); ///< Ends render to texture, & returns texture.
 	static IDirect3DTexture8 * getRenderTexture();	///< returns last used render target texture
+	/// tests on the screen if the device can read the texture that it is rendering to. Only while rendering to texture.
+	static Bool canReadRenderTextureWhileDrawing();
 	static Bool isRenderingToTexture() {return m_renderingToTexture; }
 	static void drawViewport(Int color);	///<draws 2 triangles covering the current tactical viewport
 

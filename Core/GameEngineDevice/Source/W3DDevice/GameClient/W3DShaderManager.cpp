@@ -2159,6 +2159,157 @@ IDirect3DTexture8 *W3DShaderManager::getRenderTexture()
 	return m_renderTexture;
 }
 
+/*Copies a portion of the current render target into a specified buffer*/
+static Int copyRect(unsigned char *buf, Int bufSize, int oX, int oY, int width, int height)
+{
+ 	IDirect3DSurface8 *surface=nullptr;	///<previous render target
+ 	IDirect3DSurface8 *tempSurface=nullptr;
+	Int result = 0;
+	HRESULT hr = S_OK;
+
+ 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
+
+	if (!m_pDev)
+		goto error;
+
+ 	m_pDev->GetRenderTarget(&surface);
+
+	if (!surface)
+		goto error;
+
+ 	D3DSURFACE_DESC desc;
+
+ 	surface->GetDesc(&desc);
+
+	RECT srcRect;
+	srcRect.left=oX;
+	srcRect.top=oY;
+	srcRect.right=oX+width;
+	srcRect.bottom=oY+height;
+
+	POINT dstPoint;
+	dstPoint.x=0;
+	dstPoint.y=0;
+
+ 	hr=m_pDev->CreateImageSurface(  width, height, desc.Format, &tempSurface);
+
+	if (hr != S_OK)
+		goto error;
+
+ 	hr=m_pDev->CopyRects(surface,&srcRect,1,tempSurface,&dstPoint);
+
+	if (hr != S_OK)
+		goto error;
+
+ 	D3DLOCKED_RECT lrect;
+
+ 	hr=tempSurface->LockRect(&lrect,nullptr,D3DLOCK_READONLY);
+
+	if (hr != S_OK)
+		goto error;
+
+ 	tempSurface->GetDesc(&desc);
+
+	if (desc.Size < bufSize)
+		bufSize = desc.Size;
+
+	memcpy(buf,lrect.pBits,bufSize);
+	result = bufSize;
+
+	tempSurface->UnlockRect();
+
+error:
+	if (surface)
+		surface->Release();
+	if (tempSurface)
+		tempSurface->Release();
+
+	return result;
+}
+
+#define UNIQUE_COLOR	(0x12345678)
+#define BLOCK_SIZE	(8)
+
+Bool W3DShaderManager::canReadRenderTextureWhileDrawing()
+{
+	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	Renderer::Set_Material(vmat);
+	REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
+
+	ShaderClass shader=ShaderClass::_PresetOpaqueShader;
+	shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
+	shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Texture(0,nullptr);
+	Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
+
+	struct _TRANS_LIT_TEX_VERTEX {
+		Vector4 p;
+		DWORD color;   // diffuse color
+		float	u;
+		float	v;
+	} v[4];
+
+	//bottom right
+	v[0].p = Vector4( BLOCK_SIZE-0.5f, BLOCK_SIZE-0.5f, 0.0f, 1.0f );
+	v[0].u = BLOCK_SIZE/(Real)TheDisplay->getWidth();
+	v[0].v = BLOCK_SIZE/(Real)TheDisplay->getHeight();
+	//top right
+	v[1].p = Vector4( BLOCK_SIZE-0.5f, 0-0.5f, 0.0f, 1.0f );
+	v[1].u = BLOCK_SIZE/(Real)TheDisplay->getWidth();
+	v[1].v = 0;
+	//bottom left
+	v[2].p = Vector4(  0-0.5f, BLOCK_SIZE-0.5f, 0.0f, 1.0f );
+	v[2].u = 0;
+	v[2].v = BLOCK_SIZE/(Real)TheDisplay->getHeight();
+	//top left
+	v[3].p = Vector4(  0-0.5f,  0-0.5f, 0.0f, 1.0f );
+	v[3].u = 0;
+	v[3].v = 0;
+
+	v[0].color = UNIQUE_COLOR;
+	v[1].color = UNIQUE_COLOR;
+	v[2].color = UNIQUE_COLOR;
+	v[3].color = UNIQUE_COLOR;
+
+	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
+
+	//draw polygons like this is very inefficient but for only 2 triangles, it's
+	//not worth bothering with index/vertex buffers.
+	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+
+	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
+
+	DWORD refData[BLOCK_SIZE*BLOCK_SIZE];
+	memset(refData,0,sizeof(refData));
+	Int bufSize=copyRect((unsigned char *)refData,sizeof(refData),0,0,BLOCK_SIZE,BLOCK_SIZE);	//copy area we just rendered using solid color
+	if (!bufSize)
+	{
+		return FALSE;
+	}
+
+	DX8Wrapper::Set_DX8_Texture(0,m_renderTexture);
+
+	DWORD testData[BLOCK_SIZE*BLOCK_SIZE];
+	memset(testData,0xff,sizeof(testData));
+
+	v[0].color = 0xffffffff;
+	v[1].color = 0xffffffff;
+	v[2].color = 0xffffffff;
+	v[3].color = 0xffffffff;
+
+	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
+	bufSize=copyRect((unsigned char *)testData,sizeof(testData),0,0,BLOCK_SIZE,BLOCK_SIZE);
+
+	if (!bufSize)
+	{
+		return FALSE;
+	}
+
+	//compare the 2 buffers to see if they match.
+	return memcmp(testData,refData,bufSize) == 0;
+}
+
 enum GraphicsVenderID CPP_11(: Int)
 {
 	DC_NVIDIA_VENDOR_ID	= 0x10DE,

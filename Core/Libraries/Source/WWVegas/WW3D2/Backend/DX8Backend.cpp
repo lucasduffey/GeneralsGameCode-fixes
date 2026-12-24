@@ -571,6 +571,26 @@ SurfaceClass * Renderer::Get_Back_Buffer()
     return DX8Wrapper::_Get_DX8_Back_Buffer();
 }
 
+bool Renderer::Copy_Back_Buffer(TextureClass * texture)
+{
+    SurfaceClass * back_buffer = DX8Wrapper::_Get_DX8_Back_Buffer();
+    if (back_buffer == nullptr)
+    {
+        return false;
+    }
+    SurfaceClass * destination = texture->Get_Surface_Level();
+    if (destination != nullptr)
+    {
+        SurfaceClass::SurfaceDescription description;
+        back_buffer->Get_Description(description);
+        destination->Copy(0, 0, 0, 0, description.Width, description.Height, back_buffer);
+    }
+    const bool success = destination != nullptr;
+    REF_PTR_RELEASE(destination);
+    REF_PTR_RELEASE(back_buffer);
+    return success;
+}
+
 int Renderer::Get_Swap_Interval()
 {
     return DX8Wrapper::Get_Swap_Interval();
@@ -963,6 +983,37 @@ void Renderer::Draw_Strip(unsigned int start_index, unsigned int polygon_count,
 {
     DX8Wrapper::Draw_Strip(check_cast<unsigned short>(start_index), check_cast<unsigned short>(polygon_count),
                            check_cast<unsigned short>(min_vertex_index), check_cast<unsigned short>(vertex_count));
+}
+
+static DWORD Float_As_DWORD(float value)
+{
+    DWORD bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+void Renderer::Draw_Point_Sprites(unsigned int start_vertex, unsigned int vertex_count, float size, float min_pixels, float max_pixels)
+{
+    DX8Wrapper::Apply_Render_State_Changes();
+    if (!DX8Wrapper::_Is_Triangle_Draw_Enabled() || vertex_count == 0)
+    {
+        return;
+    }
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSPRITEENABLE, TRUE);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALEENABLE, TRUE);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE, Float_As_DWORD(size));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE_MIN, Float_As_DWORD(min_pixels));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE_MAX, Float_As_DWORD(max_pixels));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_A, Float_As_DWORD(0.0f));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_B, Float_As_DWORD(0.0f));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_C, Float_As_DWORD(1.0f));
+
+    // A point counts as the two triangles that the graphics card draws for it.
+    DX8_RECORD_RENDER(vertex_count * 2, vertex_count * 4, ShaderClass::_PresetOpaqueShader);
+    DX8Wrapper::_Get_D3D_Device8()->DrawPrimitive(D3DPT_POINTLIST, start_vertex, vertex_count);
+
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSPRITEENABLE, FALSE);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALEENABLE, FALSE);
 }
 
 void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count)

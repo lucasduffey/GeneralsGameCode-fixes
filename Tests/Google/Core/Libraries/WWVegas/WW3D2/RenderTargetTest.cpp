@@ -237,3 +237,50 @@ TEST_F(RenderTargetTest, RefusesOtherFormats)
 {
     EXPECT_EQ(Renderer::Create_Render_Target(TARGET_SIZE, TARGET_SIZE, WW3D_FORMAT_DXT1), nullptr);
 }
+
+TEST_F(RenderTargetTest, CopiesBackBuffer)
+{
+    TextureClass * copy = NEW_REF(TextureClass, (SIZE, SIZE, Renderer::Get_Back_Buffer_Format(), MIP_LEVELS_1, TextureClass::POOL_DEFAULT, true));
+    copy->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    copy->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    Clear(RED);
+    Clear_Part(0, 0, SIZE / 2, GREEN);
+    Renderer::Set_Viewport({0, 0, SIZE, SIZE, 0.0f, 1.0f});
+    ASSERT_TRUE(Renderer::Copy_Back_Buffer(copy));
+
+    // What is drawn later is not in the copy.
+    Clear(BLUE);
+    Expect_Color(Finish(), BLUE);
+    Draw_Screen(copy);
+    Expect_Color(Finish(2, 2), GREEN);
+    Expect_Color(Finish(12, 2), RED);
+    Expect_Color(Finish(2, 12), RED);
+
+    // The copy is of the screen even while another target is set, and drawing goes on there.
+    Clear(BLUE);
+    Renderer::Set_Render_Target_With_Z(m_target);
+    Clear(GREEN);
+    ASSERT_TRUE(Renderer::Copy_Back_Buffer(copy));
+    Clear_Part(0, 0, TARGET_SIZE / 2, RED);
+    Renderer::Set_Default_Render_Target();
+    Expect_Color(Read_Target(2, 2), RED);
+    Expect_Color(Read_Target(20, 20), GREEN);
+    Clear(RED);
+    Draw_Screen(copy);
+    Expect_Color(Finish(), BLUE);
+
+    // The engine can read it.
+    SurfaceClass * surface = copy->Get_Surface_Level();
+    int pitch = 0;
+    std::uint32_t color = 0;
+    std::memcpy(&color, surface->Lock(&pitch), sizeof(color));
+    surface->Unlock();
+    REF_PTR_RELEASE(surface);
+    Expect_Color(color, BLUE);
+    REF_PTR_RELEASE(copy);
+
+    EXPECT_FALSE(Renderer::Copy_Back_Buffer(m_target)) << "It has another size";
+    TextureClass * plain = NEW_REF(TextureClass, (SIZE, SIZE, WW3D_FORMAT_X8R8G8B8, MIP_LEVELS_1));
+    EXPECT_FALSE(Renderer::Copy_Back_Buffer(plain)) << "It is no render target";
+    REF_PTR_RELEASE(plain);
+}

@@ -248,15 +248,10 @@ std::shared_ptr<GPUTexture> Get_GPU_Texture(IDirect3DBaseTexture8 * texture)
     return texture->gpu_texture;
 }
 
-// Call before every change of the picture. When the target is a texture, the engine reads the result from the graphics
-// card if it locks the texture.
-void Mark_Target_Changed()
+// Call when the graphics card changes a texture. The engine reads the pixels from the graphics card if it locks the
+// texture.
+void Mark_Texture_Changed(const IDirect3DBaseTexture8 & texture)
 {
-    if (Render_Target == nullptr)
-    {
-        return;
-    }
-    const IDirect3DBaseTexture8 & texture = *Render_Target->Peek_D3D_Base_Texture();
     if (texture.images[0]->read_back == nullptr)
     {
         texture.images[0]->read_back = [gpu_texture = texture.gpu_texture](std::vector<unsigned char> & pixels)
@@ -266,6 +261,15 @@ void Mark_Target_Changed()
                 Device->Read_Pixels(*gpu_texture, pixels);
             }
         };
+    }
+}
+
+// Call before every change of the picture.
+void Mark_Target_Changed()
+{
+    if (Render_Target != nullptr)
+    {
+        Mark_Texture_Changed(*Render_Target->Peek_D3D_Base_Texture());
     }
 }
 
@@ -776,6 +780,22 @@ SurfaceClass * Renderer::Get_Back_Buffer()
         surface->Unlock();
     }
     return surface;
+}
+
+bool Renderer::Copy_Back_Buffer(TextureClass * texture)
+{
+    IDirect3DBaseTexture8 * destination = texture->Peek_D3D_Base_Texture();
+    if (Device == nullptr || destination == nullptr || !destination->is_render_target)
+    {
+        return false;
+    }
+    const std::shared_ptr<GPUTexture> gpu_texture = Get_GPU_Texture(destination);
+    if (gpu_texture == nullptr || !Device->Copy_Picture(gpu_texture))
+    {
+        return false;
+    }
+    Mark_Texture_Changed(*destination);
+    return true;
 }
 
 bool Renderer::Supports_Texture_Format(WW3DFormat format)
@@ -1311,6 +1331,114 @@ void Renderer::Draw_Triangles(unsigned int start_index, unsigned int polygon_cou
 void Renderer::Draw_Strip(unsigned int start_index, unsigned int polygon_count, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/)
 {
     Draw_Indexed(true, start_index, polygon_count);
+}
+
+// A graphics card today has no point sprites like those of Direct3D 8, so this makes the squares itself.
+void Renderer::Draw_Point_Sprites(unsigned int start_vertex, unsigned int vertex_count, float size, float min_pixels, float max_pixels)
+{
+    Apply_Render_State_Changes();
+    if (Device == nullptr || !Triangle_Draw_Enabled || vertex_count == 0)
+    {
+        return;
+    }
+    if (!Is_Device_Buffer(State.vertex_buffer_types[0]))
+    {
+        WWASSERT_PRINT(0, "Point sprites need a vertex buffer of the device");
+        return;
+    }
+    const FVFInfoClass & info = State.vertex_buffers[0]->FVF_Info();
+    const VertexLayout source_layout = Get_Vertex_Layout(info);
+    const std::vector<unsigned char> & source = static_cast<DX8VertexBufferClass *>(State.vertex_buffers[0])->Get_DX8_Vertex_Buffer()->data;
+    const std::size_t first_vertex = std::size_t(start_vertex) + State.vba_offset;
+    if ((first_vertex + vertex_count) * info.Get_FVF_Size() > source.size())
+    {
+        WWASSERT_PRINT(0, "The draw call reads outside the vertex buffer");
+        return;
+    }
+
+    struct SpriteVertex
+    {
+        Vector3 position; // As the viewer sees it.
+        std::uint32_t diffuse;
+        Vector2 texcoord;
+    };
+    static const Vector2 CORNERS[] = {{-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}, {1.0f, -1.0f}};
+    static const unsigned short INDICES[] = {0, 1, 2, 2, 1, 3};
+    const unsigned MAX_SPRITES_PER_DRAW = 0x10000 / ARRAY_SIZE(CORNERS);
+
+    VertexLayout layout;
+    layout.size = sizeof(SpriteVertex);
+    layout.position = offsetof(SpriteVertex, position);
+    layout.diffuse = offsetof(SpriteVertex, diffuse);
+    for (std::uint32_t & texcoord : layout.texcoord)
+    {
+        texcoord = offsetof(SpriteVertex, texcoord);
+    }
+
+    std::vector<SpriteVertex> vertices;
+    std::vector<unsigned short> indices;
+    const auto submit = [&]()
+    {
+        if (!indices.empty())
+        {
+            Submit(layout, false, reinterpret_cast<const unsigned char *>(vertices.data()), unsigned(vertices.size()), indices.data(), unsigned(indices.size()), 0);
+            vertices.clear();
+            indices.clear();
+        }
+    };
+
+    const RenderViewport & viewport = Device->Get_Viewport();
+    const Matrix4x4 world_view = Applied_View * Applied_World;
+    const Matrix4x4 old_world = Applied_World;
+    const Matrix4x4 old_view = Applied_View;
+    const CullMode old_cull_mode = GPUBackend::Pipeline.cull_mode;
+    Apply_World_And_View_Transform(Matrix4x4(true), Matrix4x4(true));
+    GPUBackend::Pipeline.cull_mode = CullMode_None;
+
+    for (unsigned i = 0; i < vertex_count; ++i)
+    {
+        const unsigned char * vertex = source.data() + (first_vertex + i) * info.Get_FVF_Size();
+        Vector3 position;
+        std::memcpy(&position, vertex + source_layout.position, sizeof(position));
+        const Vector4 center = world_view * position;
+        const float w = (Projection * center).W;
+        if (w <= 0.0f)
+        {
+            continue; // Behind the viewer.
+        }
+
+        // The rule of Direct3D 8 with the scale factors A = 0, B = 0 and C = 1.
+        const float distance = Vector3(center.X, center.Y, center.Z).Length();
+        const float pixels = std::max(min_pixels, std::min(max_pixels, size * float(viewport.height) / distance));
+        const float half_width = pixels / float(viewport.width) * w / Projection[0][0];
+        const float half_height = pixels / float(viewport.height) * w / Projection[1][1];
+
+        SpriteVertex sprite;
+        sprite.diffuse = 0xffffffff;
+        if (source_layout.diffuse != NO_VERTEX_ATTRIBUTE)
+        {
+            std::memcpy(&sprite.diffuse, vertex + source_layout.diffuse, sizeof(sprite.diffuse));
+        }
+        const unsigned short first_corner = static_cast<unsigned short>(vertices.size());
+        for (const Vector2 & corner : CORNERS)
+        {
+            sprite.position.Set(center.X + corner.X * half_width, center.Y + corner.Y * half_height, center.Z);
+            sprite.texcoord.Set(corner.X * 0.5f + 0.5f, 0.5f - corner.Y * 0.5f);
+            vertices.push_back(sprite);
+        }
+        for (unsigned short index : INDICES)
+        {
+            indices.push_back(static_cast<unsigned short>(first_corner + index));
+        }
+        if (vertices.size() / ARRAY_SIZE(CORNERS) == MAX_SPRITES_PER_DRAW)
+        {
+            submit();
+        }
+    }
+    submit();
+
+    GPUBackend::Pipeline.cull_mode = old_cull_mode;
+    Apply_World_And_View_Transform(old_world, old_view);
 }
 
 void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count)

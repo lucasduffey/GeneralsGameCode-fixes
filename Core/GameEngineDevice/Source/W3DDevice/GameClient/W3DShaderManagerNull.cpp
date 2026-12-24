@@ -116,6 +116,11 @@ IDirect3DTexture8 *W3DShaderManager::getRenderTexture()
 	return nullptr;
 }
 
+Bool W3DShaderManager::canReadRenderTextureWhileDrawing()
+{
+	return FALSE;
+}
+
 void W3DShaderManager::drawViewport(Int color)
 {
 }
