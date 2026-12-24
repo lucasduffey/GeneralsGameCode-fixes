@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Custom shaders for builds without Direct3D. No shader and no screen filter is supported, and nothing can be
-// rendered to a texture, as on hardware without these features.
+// What W3DShaderManager offers on platforms without Direct3D 8: the shaders of W3DFixedFunctionShaders.cpp. Screen filters
+// and rendering to a texture are not supported yet and report failure, as on hardware without them.
 
 #include "Common/Debug.h"
 #include "Common/INI.h"

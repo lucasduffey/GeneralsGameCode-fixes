@@ -16,147 +16,11 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <gtest/gtest.h>
+#include "RendererTestFixture.h"
 
-#include "WW3D2/Renderer.h"
-
-#include "WW3D2/dx8fvf.h"
-#include "WW3D2/dx8indexbuffer.h"
-#include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/light.h"
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/matrixmapper.h"
-#include "WW3D2/shader.h"
-#include "WW3D2/surfaceclass.h"
-#include "WW3D2/texture.h"
-#include "WW3D2/vertmaterial.h"
-
-#include <SDL3/SDL.h>
-
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-
-namespace
-{
-
-const int SIZE = 16;
-const std::uint32_t BLACK = 0xff000000;
-
-} // namespace
-
-// Draws a surface that faces the camera as the engine does, and reads the picture back. The window has no screen.
-class RendererTest : public ::testing::Test
-{
-protected:
-    void SetUp() override
-    {
-        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "cocoa,offscreen", SDL_HINT_OVERRIDE);
-        const bool has_video = SDL_InitSubSystem(SDL_INIT_VIDEO);
-        SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
-        if (has_video)
-        {
-            m_window = SDL_CreateWindow("Test", SIZE, SIZE, SDL_WINDOW_HIDDEN);
-        }
-        if (m_window == nullptr || !Renderer::Init(m_window, false))
-        {
-            ASSERT_EQ(std::getenv("GENERALS_TEST_REQUIRES_GPU"), nullptr) << SDL_GetError();
-            GTEST_SKIP() << "There is no graphics driver: " << SDL_GetError();
-        }
-        m_is_ready = true;
-        ASSERT_TRUE(Renderer::Set_Render_Device(Renderer::Get_Render_Device_Name(0), SIZE, SIZE, 32, 1, false));
-
-        m_vertices = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZN, 4));
-        m_indices = NEW_REF(DX8IndexBufferClass, (6));
-        const Vector3 corners[4] = {Vector3(-20, -20, -10), Vector3(20, -20, -10), Vector3(-20, 20, -10), Vector3(20, 20, -10)};
-        const Vector3 normals[4] = {Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1)};
-        unsigned short indices[6] = {0, 1, 2, 2, 1, 3};
-        m_vertices->Copy(corners, normals, 0, 4);
-        m_indices->IndexBufferClass::Copy(indices, 0, 6);
-
-        m_material = NEW_REF(VertexMaterialClass, ());
-        m_material->Set_Lighting(true);
-        m_material->Set_Ambient(1.0f, 1.0f, 1.0f);
-        m_material->Set_Diffuse(1.0f, 1.0f, 1.0f);
-        m_shader = ShaderClass::_PresetOpaqueShader;
-        m_shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
-        m_shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-
-        // Every test starts from the same state, whatever ran before.
-        Renderer::Set_Ambient(Vector3(0, 0, 0));
-        Renderer::Set_Fog(false, Vector3(0, 0, 0), 0.0f, 1.0f);
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            Renderer::Clear_Light(i);
-        }
-    }
-
-    void TearDown() override
-    {
-        REF_PTR_RELEASE(m_texture);
-        REF_PTR_RELEASE(m_material);
-        REF_PTR_RELEASE(m_vertices);
-        REF_PTR_RELEASE(m_indices);
-        if (m_is_ready)
-        {
-            Renderer::Shutdown();
-        }
-        if (m_window != nullptr)
-        {
-            SDL_DestroyWindow(m_window);
-        }
-        SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    }
-
-    std::uint32_t Draw(const Matrix4x4 & view = Matrix4x4(true))
-    {
-        Renderer::Begin_Scene();
-        Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
-        Matrix4x4 projection(true);
-        projection.Init_Perspective(1.0f, 1.0f, 1.0f, 100.0f);
-        Renderer::Set_Transform(RenderTransform_Projection, projection);
-        Renderer::Set_Transform(RenderTransform_World, Matrix4x4(true));
-        Renderer::Set_Transform(RenderTransform_View, view);
-        Renderer::Set_Shader(m_shader);
-        Renderer::Set_Material(m_material);
-        Renderer::Set_Texture(0, m_texture);
-        Renderer::Set_Vertex_Buffer(m_vertices);
-        Renderer::Set_Index_Buffer(m_indices, 0);
-        Renderer::Draw_Triangles(0, 2, 0, 4);
-        const std::uint32_t color = Finish();
-        Renderer::End_Scene(false);
-        return color;
-    }
-
-    // Returns the color in the middle of the picture so far.
-    static std::uint32_t Finish()
-    {
-        SurfaceClass * picture = Renderer::Get_Back_Buffer();
-        int pitch = 0;
-        const unsigned char * bytes = static_cast<const unsigned char *>(picture->Lock(&pitch));
-        std::uint32_t color = 0;
-        std::memcpy(&color, bytes + SIZE / 2 * pitch + SIZE / 2 * 4, sizeof(color));
-        picture->Unlock();
-        REF_PTR_RELEASE(picture);
-        return color | 0xff000000;
-    }
-
-    static void Expect_Color(std::uint32_t actual, std::uint32_t expected)
-    {
-        for (int shift = 0; shift < 24; shift += 8)
-        {
-            EXPECT_NEAR(int(actual >> shift & 255), int(expected >> shift & 255), 2) << std::hex << actual << " instead of " << expected;
-        }
-    }
-
-    SDL_Window * m_window = nullptr;
-    bool m_is_ready = false;
-    DX8VertexBufferClass * m_vertices = nullptr;
-    DX8IndexBufferClass * m_indices = nullptr;
-    VertexMaterialClass * m_material = nullptr;
-    TextureClass * m_texture = nullptr;
-    ShaderClass m_shader;
-};
 
 TEST_F(RendererTest, SceneLightsStayUntilCleared)
 {
@@ -286,22 +150,9 @@ TEST_F(RendererTest, ShowsUnitsBehindBuildings)
 // view space into the one in the world, so the picture stays in its place when the camera moves.
 TEST_F(RendererTest, ProjectsTextureOnGround)
 {
-    m_texture = NEW_REF(TextureClass, (256, 256, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    m_texture = Create_Gradient();
     m_texture->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
     m_texture->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
-    SurfaceClass * surface = m_texture->Get_Surface_Level();
-    int pitch = 0;
-    unsigned char * bytes = static_cast<unsigned char *>(surface->Lock(&pitch));
-    for (std::uint32_t y = 0; y < 256; ++y)
-    {
-        for (std::uint32_t x = 0; x < 256; ++x)
-        {
-            const std::uint32_t color = 0xff000000 | x << 16 | y << 8;
-            std::memcpy(bytes + y * pitch + x * 4, &color, sizeof(color));
-        }
-    }
-    surface->Unlock();
-    REF_PTR_RELEASE(surface);
     m_shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
     m_material->Set_Lighting(false);
 

@@ -114,8 +114,7 @@ class RoadShader2Stage : public W3DShaderInterface
 };
 extern RoadShader2Stage roadShader2Stage;
 
-// These turn a position in view space into the coordinates of a texture that lies on the ground. The view must have been
-// applied.
+// These turn a position in view space into the coordinates of a texture that lies on the ground.
 Matrix4x4 W3DGetCloudTextureTransform();	///<clouds, which move
 Matrix4x4 W3DGetNoiseTextureTransform();	///<light map
 Matrix4x4 W3DGetShroudTextureTransform(W3DShroud &shroud);
