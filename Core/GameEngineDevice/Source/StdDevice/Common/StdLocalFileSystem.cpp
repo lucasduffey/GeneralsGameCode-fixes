@@ -74,7 +74,7 @@ static std::filesystem::path findNativePath(const Char *filename, Int access)
 			const std::filesystem::path searchPath = pathFixed.empty() ? std::filesystem::path(".") : pathFixed;
 			for (const auto& entry : std::filesystem::directory_iterator(searchPath, ec))
 			{
-				if (strcasecmp(entry.path().filename().c_str(), part.c_str()) == 0)
+				if (stricmp(entry.path().filename().string().c_str(), part.string().c_str()) == 0)
 				{
 					partFixed = entry.path().filename();
 					break;

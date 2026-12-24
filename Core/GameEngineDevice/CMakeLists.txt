@@ -200,13 +200,9 @@ if(WIN32)
 else()
     list(APPEND GAMEENGINEDEVICE_SRC
         Include/StdDevice/Common/StdGameEngine.h
-        Include/StdDevice/Common/StdLocalFile.h
-        Include/StdDevice/Common/StdLocalFileSystem.h
         Include/StdDevice/GameClient/StdKeyboard.h
         Include/StdDevice/GameClient/StdMouse.h
         Source/StdDevice/Common/StdGameEngine.cpp
-        Source/StdDevice/Common/StdLocalFile.cpp
-        Source/StdDevice/Common/StdLocalFileSystem.cpp
         Source/StdDevice/GameClient/StdKeyboard.cpp
         Source/StdDevice/GameClient/StdMouse.cpp
         # Stand-ins that draw nothing, because there is no Direct3D.
@@ -221,6 +217,16 @@ else()
         Source/W3DDevice/GameClient/W3DTreeBufferNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
+    )
+endif()
+
+# Add C++ 17 FileSystem implementation for non-VS6 builds
+if(NOT IS_VS6_BUILD)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Include/StdDevice/Common/StdLocalFile.h
+        Include/StdDevice/Common/StdLocalFileSystem.h
+        Source/StdDevice/Common/StdLocalFile.cpp
+        Source/StdDevice/Common/StdLocalFileSystem.cpp
     )
 endif()
 

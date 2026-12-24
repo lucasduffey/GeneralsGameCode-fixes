@@ -85,3 +85,8 @@ jobs:
         run: |
           file "$BUILD_DIR/Tests/Google/Core/core_googletest"
           "$BUILD_DIR/Tests/Google/Core/core_googletest"
+
+      - name: Build and Run Engine Tests
+        run: |
+          cmake --build "$BUILD_DIR" --target z_googletest -- -k 0
+          "$BUILD_DIR/Tests/Google/z_googletest"

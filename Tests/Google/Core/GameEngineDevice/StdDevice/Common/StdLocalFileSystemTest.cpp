@@ -62,6 +62,20 @@ protected:
 		return content;
 	}
 
+	std::string listFiles(const char *directory, const char *pattern, Bool searchSubdirectories) const
+	{
+		FilenameList files;
+		m_fileSystem.getFileListInDirectory("", directory, pattern, files, searchSubdirectories);
+
+		std::string list;
+		for (const AsciiString& file : files)
+		{
+			list += file.str();
+			list += '|';
+		}
+		return list;
+	}
+
 	Int countFilesAndFolders() const
 	{
 		Int count = 0;
@@ -145,4 +159,48 @@ TEST_F(StdLocalFileSystemTest, CreatesFileInFolderOfOtherLetterCase)
 	file = m_fileSystem.openFile("Data\\Scripts\\Skirmish.scb", File::READ | File::BINARY);
 	ASSERT_NE(file, nullptr);
 	EXPECT_EQ(readFile(file), "Skirmish");
+}
+
+TEST_F(StdLocalFileSystemTest, WritesToFileOfOtherLetterCase)
+{
+	File *file = m_fileSystem.openFile("Data\\INI\\WEAPON.INI", File::WRITE | File::CREATE | File::TRUNCATE | File::BINARY);
+	ASSERT_NE(file, nullptr);
+	EXPECT_EQ(file->write("Changed", 7), 7);
+	file->close();
+
+	// No second file is created next to the file that exists already.
+	EXPECT_EQ(countFilesAndFolders(), 4);
+	file = m_fileSystem.openFile("Data\\INI\\Weapon.ini", File::READ | File::BINARY);
+	ASSERT_NE(file, nullptr);
+	EXPECT_EQ(readFile(file), "Changed");
+}
+
+TEST_F(StdLocalFileSystemTest, ListsFilesInSubfoldersOfAnyDepth)
+{
+	writeFile("Data/INI/Object/Tank.ini", "Tank");
+	writeFile("Data/INI/Object/China/Air/Jet.ini", "Jet");
+
+	EXPECT_EQ(listFiles("Data\\INI\\", "*.ini", FALSE), "Data\\INI\\Weapon.ini|");
+	EXPECT_EQ(listFiles("Data\\INI\\", "*.ini", TRUE),
+		"Data\\INI\\Object\\China\\Air\\Jet.ini|Data\\INI\\Object\\Tank.ini|Data\\INI\\Weapon.ini|");
+	EXPECT_EQ(listFiles("Data\\Maps\\", "*.ini", TRUE), "");
+}
+
+TEST_F(StdLocalFileSystemTest, ListsFilesInFolderOfOtherLetterCase)
+{
+	// The names start with the folder as the caller wrote it.
+	EXPECT_EQ(listFiles("data\\ini\\", "*.INI", FALSE), "data\\ini\\Weapon.ini|");
+}
+
+TEST_F(StdLocalFileSystemTest, ListsFilesByPattern)
+{
+	writeFile("Logs/DebugFrame_10.txt", "");
+	writeFile("Logs/DebugFrame_9.txt", "");
+	writeFile("Logs/DebugFrame.log", "");
+	writeFile("Logs/Readme", "");
+
+	EXPECT_EQ(listFiles("Logs\\", "DebugFrame_*.txt", FALSE), "Logs\\DebugFrame_10.txt|Logs\\DebugFrame_9.txt|");
+	EXPECT_EQ(listFiles("Logs\\", "debugframe_?.txt", FALSE), "Logs\\DebugFrame_9.txt|");
+	EXPECT_EQ(listFiles("Logs\\", "*.*", FALSE), listFiles("Logs\\", "*", FALSE));
+	EXPECT_EQ(listFiles("Logs\\", "*.tx", FALSE), "");
 }
