@@ -16,22 +16,45 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// An implementation of Renderer.h that draws nothing. Platforms without a graphics backend use it.
+// The implementation of Renderer.h for the platforms without Direct3D. It keeps the state that Direct3D 8 would keep,
+// and hands it to GPUDevice with every draw call.
 //
-// It claims to support everything that the game can use, so that loading takes the same route as on real
-// hardware. It keeps the state that callers read back: the resolution, the transforms, and the draw state that
-// the sorting renderer copies. Changes to any other state are ignored.
+// Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
+// everything that the game can use, and draws nothing.
+//
+// Not supported yet: light, fog, specular color, the stencil buffer, drawing to a texture, cube, volume and bump
+// textures, generated texture coordinates, border colors, gamma, and anti-aliasing. The first use of each is written
+// to the debug log.
+
+#include "GPUBackend.h"
+
+#include "GPUDevice.h"
+#include "ImageConversion.h"
+#include "MemoryResources.h"
 
 #include "WW3D2/Renderer.h"
 
+#include "WW3D2/dx8indexbuffer.h"
+#include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/rddesc.h"
 #include "WW3D2/renderstate.h"
 #include "WW3D2/RenderResources.h"
 #include "WW3D2/RenderSubsystems.h"
+#include "WW3D2/sortingrenderer.h"
 #include "WW3D2/surfaceclass.h"
+#include "WW3D2/texture.h"
+#include "WW3D2/ww3d.h"
 #include "Lib/BaseType.h"
 #include "WWDebug/wwdebug.h"
 #include "WWLib/thread.h"
+
+#include <algorithm>
+#include <climits>
+#include <cstring>
+#include <set>
+#include <string>
+
+using namespace FixedFunction;
 
 // The engine declares these two itself, because it does not include the headers of this library. Every backend
 // defines them.
@@ -41,7 +64,7 @@ int DX8Wrapper_PreserveFPU = 0; // Only Direct3D changes the precision of the FP
 namespace
 {
 
-const char DEVICE_NAME[] = "No graphics device";
+const char NO_DEVICE_NAME[] = "No graphics device";
 const unsigned MAX_TEXTURE_EXTENT = 4096;
 
 struct Resolution
@@ -59,7 +82,6 @@ unsigned Render_Thread_ID = 0;
 int Texture_Bitdepth = 32;
 int Swap_Interval = 0;
 int Multisample_Count = 1;
-RenderColorWriteMask Color_Write_Mask = RenderColorWrite_RGB | RenderColorWrite_Alpha;
 Resolution Device_Resolution;
 bool Render_To_Texture = false;
 int Render_Target_Width = 0;
@@ -90,6 +112,197 @@ struct DrawState : RenderStateStruct
 
 // Shutdown releases the objects that this refers to.
 DrawState State;
+
+typedef unsigned ChangeMask;
+enum ChangeMask_ : ChangeMask
+{
+    Change_Shader = 1 << 0,
+    Change_Material = 1 << 1,
+    Change_Texture0 = 1 << 2, // Followed by the other stages.
+    Change_All = ~0u
+};
+
+// What Apply_Render_State_Changes has to do. The calls that change the state directly, such as Set_Depth_Compare,
+// last until then.
+ChangeMask Changes = Change_All;
+
+std::unique_ptr<GPUDevice> Device;
+void * Window = nullptr;
+Matrix4x4 Applied_World(true);
+Matrix4x4 Applied_View(true);
+IDirect3DBaseTexture8 * Bound_Textures[STAGE_COUNT] = {}; // Holds references.
+SamplerState Samplers[STAGE_COUNT];
+
+// A feature that is missing here is reported once.
+void Report_Missing(const char * feature)
+{
+    static std::set<std::string> reported;
+    if (Device != nullptr && reported.insert(feature).second)
+    {
+        WWDEBUG_SAY(("Renderer: Not supported yet: %s", feature));
+    }
+}
+
+void Copy_Matrix(float (&destination)[4][4], const Matrix4x4 & source)
+{
+    for (int row = 0; row < 4; ++row)
+    {
+        for (int column = 0; column < 4; ++column)
+        {
+            destination[row][column] = source[row][column];
+        }
+    }
+}
+
+void Bind_Texture(unsigned stage, IDirect3DBaseTexture8 * texture)
+{
+    if (stage >= STAGE_COUNT || Bound_Textures[stage] == texture)
+    {
+        return;
+    }
+    if (texture != nullptr)
+    {
+        RenderResources::Add_Texture_Ref(texture);
+    }
+    if (Bound_Textures[stage] != nullptr)
+    {
+        RenderResources::Release_Texture(Bound_Textures[stage]);
+    }
+    Bound_Textures[stage] = texture;
+}
+
+// Copies the texture to the graphics card when it has changed.
+std::shared_ptr<GPUTexture> Get_GPU_Texture(IDirect3DBaseTexture8 * texture)
+{
+    if (texture == nullptr)
+    {
+        return nullptr;
+    }
+    if (texture->kind != MemoryResources::TextureKind_Flat)
+    {
+        Report_Missing("Cube and volume textures");
+        return nullptr;
+    }
+
+    const unsigned revision = texture->Get_Revision();
+    if (texture->gpu_texture == nullptr || texture->gpu_revision != revision)
+    {
+        texture->gpu_texture = ImageConversion::Create_GPU_Texture(*Device, *texture);
+        texture->gpu_revision = revision;
+        if (texture->gpu_texture == nullptr)
+        {
+            Report_Missing("A texture format");
+        }
+    }
+    return texture->gpu_texture;
+}
+
+VertexLayout Get_Vertex_Layout(const FVFInfoClass & info)
+{
+    const unsigned format = info.Get_FVF();
+    VertexLayout layout;
+    layout.size = info.Get_FVF_Size();
+    layout.position = info.Get_Location_Offset();
+    layout.position_has_w = (format & VERTEX_FORMAT_POSITION_MASK) == VERTEX_FORMAT_XYZRHW;
+    if ((format & VERTEX_FORMAT_DIFFUSE) != 0)
+    {
+        layout.diffuse = info.Get_Diffuse_Offset();
+    }
+    const unsigned texcoord_count = (format & VERTEX_FORMAT_TEXCOUNT_MASK) >> VERTEX_FORMAT_TEXCOUNT_SHIFT;
+    for (unsigned i = 0; i < std::min(texcoord_count, TEXCOORD_COUNT); ++i)
+    {
+        layout.texcoord[i] = info.Get_Tex_Offset(i);
+    }
+    return layout;
+}
+
+// Draws with the applied state.
+void Submit(const VertexLayout & layout, bool is_strip, const unsigned char * vertices, unsigned vertex_count,
+    const unsigned short * indices, unsigned index_count, int index_offset)
+{
+    if (Render_To_Texture)
+    {
+        Report_Missing("Drawing to a texture");
+        return;
+    }
+
+    GPUDraw draw = {};
+    draw.pipeline = GPUBackend::Pipeline;
+    draw.pipeline.layout = layout;
+    draw.pipeline.is_strip = is_strip;
+    if (draw.pipeline.blend_enable == 0)
+    {
+        // Unused values would only create more pipelines.
+        draw.pipeline.blend_source = RenderBlend_One;
+        draw.pipeline.blend_destination = RenderBlend_Zero;
+        draw.pipeline.blend_operation = RenderBlendOp_Add;
+    }
+    draw.vertex_state = GPUBackend::Vertex;
+    draw.vertex_state.position_in_pixels = layout.position_has_w ? 1.0f : 0.0f;
+    Copy_Matrix(draw.vertex_state.world_view_projection, Projection * Applied_View * Applied_World);
+    draw.pixel_state = GPUBackend::Pixel;
+    if (!GPUBackend::Alpha_Test_Enabled)
+    {
+        draw.pixel_state.alpha_compare = RenderCompare_Always;
+    }
+    for (unsigned stage = 0; stage < STAGE_COUNT && draw.pixel_state.color_stage[stage].operation != StageOperation_Disable; ++stage)
+    {
+        draw.textures[stage] = Get_GPU_Texture(Bound_Textures[stage]);
+        draw.samplers[stage] = Samplers[stage];
+    }
+    draw.vertices = vertices;
+    draw.vertex_count = vertex_count;
+    draw.indices = indices;
+    draw.index_count = index_count;
+    draw.index_offset = index_offset;
+    Device->Draw(draw);
+}
+
+bool Is_Device_Buffer(unsigned type)
+{
+    return type == BUFFER_TYPE_DX8 || type == BUFFER_TYPE_DYNAMIC_DX8;
+}
+
+void Draw_Indexed(bool is_strip, unsigned start_index, unsigned polygon_count)
+{
+    Renderer::Apply_Render_State_Changes();
+    if (Device == nullptr || !Triangle_Draw_Enabled || polygon_count == 0)
+    {
+        return;
+    }
+    if (!Is_Device_Buffer(State.vertex_buffer_types[0]) || !Is_Device_Buffer(State.index_buffer_type))
+    {
+        WWASSERT_PRINT(0, "Only the sorting renderer can draw from a sorting buffer");
+        return;
+    }
+    if (State.vertex_buffers[1] != nullptr)
+    {
+        Report_Missing("A second vertex buffer");
+    }
+
+    const FVFInfoClass & info = State.vertex_buffers[0]->FVF_Info();
+    const std::vector<unsigned char> & vertices = static_cast<DX8VertexBufferClass *>(State.vertex_buffers[0])->Get_DX8_Vertex_Buffer()->data;
+    const std::vector<unsigned char> & index_data = static_cast<DX8IndexBufferClass *>(State.index_buffer)->Get_DX8_Index_Buffer()->data;
+    const unsigned index_count = is_strip ? polygon_count + 2 : polygon_count * 3;
+    const std::size_t first_index = std::size_t(start_index) + State.iba_offset;
+    if (info.Get_FVF_Size() == 0 || (first_index + index_count) * sizeof(unsigned short) > index_data.size())
+    {
+        WWASSERT_PRINT(0, "The draw call reads outside the index buffer");
+        return;
+    }
+
+    // Only the vertices in use are copied. The indices tell which these are.
+    const unsigned short * indices = reinterpret_cast<const unsigned short *>(index_data.data()) + first_index;
+    const auto range = std::minmax_element(indices, indices + index_count);
+    const std::size_t first_vertex = std::size_t(*range.first) + State.index_base_offset + State.vba_offset;
+    const unsigned vertex_count = *range.second - *range.first + 1u;
+    if ((first_vertex + vertex_count) * info.Get_FVF_Size() > vertices.size())
+    {
+        WWASSERT_PRINT(0, "The draw call reads outside the vertex buffer");
+        return;
+    }
+    Submit(Get_Vertex_Layout(info), is_strip, vertices.data() + first_vertex * info.Get_FVF_Size(), vertex_count, indices, index_count, -int(*range.first));
+}
 
 // The engine references tell the owner of a dynamic buffer that it is still in use.
 void Add_Engine_Refs(const RenderStateStruct & state)
@@ -153,7 +366,12 @@ void Set_State_Index_Buffer(IndexBufferClass * buffer, unsigned type, unsigned i
 
 } // namespace
 
-bool Renderer::Init(void * /*window*/, bool /*lite*/)
+PipelineState GPUBackend::Pipeline;
+VertexState GPUBackend::Vertex = {};
+PixelState GPUBackend::Pixel;
+bool GPUBackend::Alpha_Test_Enabled = false;
+
+bool Renderer::Init(void * window, bool /*lite*/)
 {
     WWASSERT(!Initialized);
     if (Initialized)
@@ -161,7 +379,17 @@ bool Renderer::Init(void * /*window*/, bool /*lite*/)
         return true;
     }
 
-    WWDEBUG_SAY(("Renderer: This build has no graphics backend. Nothing will be drawn."));
+    if (window != nullptr)
+    {
+        Device = GPUDevice::Create(window);
+        if (Device == nullptr)
+        {
+            WWDEBUG_SAY(("Renderer: There is no graphics card with Metal or Vulkan"));
+            return false;
+        }
+        WWDEBUG_SAY(("Renderer: Drawing with %s", Device->Get_Driver_Name()));
+    }
+    Window = window;
     Render_Thread_ID = ThreadClass::_Get_Current_Thread_ID();
     Initialized = true;
     return true;
@@ -178,6 +406,12 @@ void Renderer::Shutdown()
         RenderSubsystems::Shutdown();
         Subsystems_Initialized = false;
     }
+    for (unsigned stage = 0; stage < STAGE_COUNT; ++stage)
+    {
+        Bind_Texture(stage, nullptr);
+    }
+    Device.reset();
+    Window = nullptr;
     Initialized = false;
 }
 
@@ -193,7 +427,7 @@ bool Renderer::Is_Render_Thread()
 
 RenderDeviceStatus Renderer::Get_Device_Status()
 {
-    return RenderDeviceStatus_None;
+    return Device != nullptr ? RenderDeviceStatus_Ready : RenderDeviceStatus_None;
 }
 
 bool Renderer::Recover_Device()
@@ -203,7 +437,7 @@ bool Renderer::Recover_Device()
 
 void Renderer::Set_Cleanup_Hook(DX8_CleanupHook * /*hook*/)
 {
-    // There is no device that could be reset.
+    // The device never loses its resources.
 }
 
 bool Renderer::Is_Debug_Runtime()
@@ -223,7 +457,7 @@ int Renderer::Get_Render_Device()
 
 const char * Renderer::Get_Render_Device_Name(int /*device_index*/)
 {
-    return DEVICE_NAME;
+    return Device != nullptr ? Device->Get_Driver_Name() : NO_DEVICE_NAME;
 }
 
 const RenderDeviceDescClass & Renderer::Get_Render_Device_Desc(int /*device_index*/)
@@ -231,7 +465,7 @@ const RenderDeviceDescClass & Renderer::Get_Render_Device_Desc(int /*device_inde
     static RenderDeviceDescClass description;
     if (description.ResArray.Count() == 0)
     {
-        description.set_device_name(DEVICE_NAME);
+        description.set_device_name(Get_Render_Device_Name(0));
         description.add_resolution(800, 600, 32);
         description.add_resolution(1024, 768, 32);
         description.add_resolution(1280, 720, 32);
@@ -288,6 +522,10 @@ bool Renderer::Set_Device_Resolution(int width, int height, int bits, int window
         Device_Resolution.windowed = windowed != 0;
     }
     DX8Wrapper_IsWindowed = Device_Resolution.windowed;
+    if (Device != nullptr)
+    {
+        return Device->Set_Size(Device_Resolution.width, Device_Resolution.height);
+    }
     return true;
 }
 
@@ -371,6 +609,10 @@ int Renderer::Get_Swap_Interval()
 void Renderer::Set_Swap_Interval(int swap)
 {
     Swap_Interval = swap;
+    if (Device != nullptr)
+    {
+        Device->Set_Vertical_Sync(swap != 0);
+    }
 }
 
 int Renderer::Get_Multisample_Count()
@@ -395,18 +637,35 @@ WW3DFormat Renderer::Get_Back_Buffer_Format()
 
 SurfaceClass * Renderer::Get_Back_Buffer()
 {
-    // A black picture of the right size, so that screen shots work.
-    return NEW_REF(SurfaceClass, (Device_Resolution.width, Device_Resolution.height, Get_Back_Buffer_Format()));
+    // Without a device this is a black picture of the right size.
+    SurfaceClass * surface = NEW_REF(SurfaceClass, (Device_Resolution.width, Device_Resolution.height, Get_Back_Buffer_Format()));
+    std::vector<unsigned char> pixels;
+    if (Device != nullptr && Device->End_Frame() && Device->Read_Pixels(pixels))
+    {
+        int pitch = 0;
+        unsigned char * destination = static_cast<unsigned char *>(surface->Lock(&pitch));
+        const std::size_t row_size = std::size_t(Device_Resolution.width) * 4;
+        for (int y = 0; y < Device_Resolution.height; ++y)
+        {
+            std::memcpy(destination + y * pitch, pixels.data() + y * row_size, row_size);
+        }
+        surface->Unlock();
+    }
+    return surface;
 }
 
 bool Renderer::Supports_Texture_Format(WW3DFormat format)
 {
+    if (Device != nullptr)
+    {
+        return ImageConversion::Is_Supported(*Device, format);
+    }
     return format > WW3D_FORMAT_UNKNOWN && format < WW3D_FORMAT_COUNT;
 }
 
 bool Renderer::Supports_DXTC()
 {
-    return true;
+    return Supports_Texture_Format(WW3D_FORMAT_DXT1) && Supports_Texture_Format(WW3D_FORMAT_DXT3) && Supports_Texture_Format(WW3D_FORMAT_DXT5);
 }
 
 bool Renderer::Supports_Dot3()
@@ -426,12 +685,12 @@ bool Renderer::Supports_NPatches()
 
 bool Renderer::Supports_Bump_Envmap()
 {
-    return true;
+    return Device == nullptr;
 }
 
 bool Renderer::Supports_Bump_Envmap_Luminance()
 {
-    return true;
+    return Device == nullptr;
 }
 
 bool Renderer::Supports_ZBias()
@@ -446,7 +705,7 @@ bool Renderer::Supports_Color_Write_Mask()
 
 int Renderer::Get_Max_Textures_Per_Pass()
 {
-    return MAX_TEXTURE_STAGES;
+    return STAGE_COUNT;
 }
 
 void Renderer::Get_Texture_Limits(RenderTextureLimits & limits)
@@ -464,13 +723,66 @@ bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability /*capabilit
 
 void Renderer::Begin_Statistics() {}
 void Renderer::End_Statistics() {}
-void Renderer::Set_Gamma(float /*gamma*/, float /*bright*/, float /*contrast*/, bool /*calibrate*/, bool /*uselimit*/) {}
+
+void Renderer::Set_Gamma(float gamma, float bright, float contrast, bool /*calibrate*/, bool /*uselimit*/)
+{
+    if (gamma != 1.0f || bright != 0.0f || contrast != 1.0f)
+    {
+        Report_Missing("Gamma");
+    }
+}
+
 void Renderer::Begin_Scene() {}
-void Renderer::End_Scene(bool /*flip_frame*/) {}
+
+void Renderer::End_Scene(bool flip_frame)
+{
+    if (Device != nullptr)
+    {
+        Device->End_Frame();
+        if (flip_frame)
+        {
+            Device->Present();
+        }
+    }
+
+    // As with Direct3D, no buffer or texture stays in use between two frames.
+    Set_Vertex_Buffer(nullptr);
+    Set_Index_Buffer(nullptr, 0);
+    for (unsigned stage = 0; stage < STAGE_COUNT; ++stage)
+    {
+        Set_Texture(stage, nullptr);
+    }
+    Set_Material(nullptr);
+}
+
 void Renderer::Flip_To_Primary() {}
-void Renderer::Clear(bool /*clear_color*/, bool /*clear_z_stencil*/, const Vector3 & /*color*/, float /*dest_alpha*/, float /*z*/, unsigned int /*stencil*/) {}
-void Renderer::Set_Viewport(const RenderViewport & /*viewport*/) {}
-void Renderer::Invalidate_Cached_Render_States() {}
+
+void Renderer::Clear(bool clear_color, bool clear_z_stencil, const Vector3 & color, float dest_alpha, float z, unsigned int /*stencil*/)
+{
+    if (Device != nullptr && !Render_To_Texture)
+    {
+        Device->Clear(clear_color, clear_z_stencil, {color.X, color.Y, color.Z, dest_alpha}, z);
+    }
+}
+
+void Renderer::Set_Viewport(const RenderViewport & viewport)
+{
+    if (Device != nullptr && !Render_To_Texture)
+    {
+        Device->Set_Viewport(viewport);
+    }
+}
+
+void Renderer::Invalidate_Cached_Render_States()
+{
+    ShaderClass::Invalidate();
+    Release_Render_State();
+    for (unsigned stage = 0; stage < STAGE_COUNT; ++stage)
+    {
+        Bind_Texture(stage, nullptr);
+    }
+    Changes = 0;
+}
 
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * /*ztexture*/)
 {
@@ -482,7 +794,11 @@ void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * 
 
 void Renderer::Set_Default_Render_Target()
 {
-    Render_To_Texture = false;
+    if (Render_To_Texture)
+    {
+        Render_To_Texture = false;
+        Set_Viewport({0, 0, unsigned(Device_Resolution.width), unsigned(Device_Resolution.height), 0.0f, 1.0f});
+    }
 }
 
 bool Renderer::Is_Render_To_Texture()
@@ -493,11 +809,13 @@ bool Renderer::Is_Render_To_Texture()
 void Renderer::Set_Shader(const ShaderClass & shader)
 {
     State.shader = shader;
+    Changes |= Change_Shader;
 }
 
 void Renderer::Set_Material(const VertexMaterialClass * material)
 {
     REF_PTR_SET(State.material, const_cast<VertexMaterialClass *>(material));
+    Changes |= Change_Material;
 }
 
 void Renderer::Apply_Material_State(const RenderMaterialState & /*material*/) {}
@@ -506,12 +824,63 @@ void Renderer::Set_Material_Color_Source(RenderMaterialColorSource /*ambient_sou
 void Renderer::Set_Texture(unsigned stage, TextureBaseClass * texture)
 {
     WWASSERT(stage < MAX_TEXTURE_STAGES);
-    REF_PTR_SET(State.Textures[stage], texture);
+    if (State.Textures[stage] != texture)
+    {
+        REF_PTR_SET(State.Textures[stage], texture);
+        Changes |= Change_Texture0 << stage;
+    }
 }
 
-void Renderer::Apply_Texture(unsigned /*stage*/, TextureBaseClass * /*texture*/) {}
-void Renderer::Bind_Texture_Raw(unsigned int /*stage*/, TextureBaseClass * /*texture*/) {}
-void Renderer::Apply_Render_State_Changes() {}
+void Renderer::Apply_Texture(unsigned stage, TextureBaseClass * texture)
+{
+    Bind_Texture(stage, texture != nullptr ? texture->Peek_D3D_Base_Texture() : nullptr);
+}
+
+void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
+{
+    Apply_Texture(stage, texture);
+}
+
+void Renderer::Apply_Render_State_Changes()
+{
+    if (Device == nullptr)
+    {
+        return;
+    }
+
+    if ((Changes & Change_Shader) != 0)
+    {
+        State.shader.Apply();
+    }
+    for (unsigned stage = 0; stage < STAGE_COUNT; ++stage)
+    {
+        if ((Changes & (Change_Texture0 << stage)) != 0)
+        {
+            if (State.Textures[stage] != nullptr)
+            {
+                State.Textures[stage]->Apply(stage);
+            }
+            else
+            {
+                Bind_Texture(stage, nullptr);
+            }
+        }
+    }
+    if ((Changes & Change_Material) != 0)
+    {
+        if (State.material != nullptr)
+        {
+            State.material->Apply();
+        }
+        else
+        {
+            VertexMaterialClass::Apply_Null();
+        }
+    }
+    Applied_World = State.world;
+    Applied_View = State.view;
+    Changes = 0;
+}
 
 void Renderer::Get_Render_State(RenderStateStruct & state)
 {
@@ -523,6 +892,7 @@ void Renderer::Set_Render_State(const RenderStateStruct & state)
     Release_Engine_Refs(State);
     static_cast<RenderStateStruct &>(State) = state;
     Add_Engine_Refs(State);
+    Changes = Change_All;
 }
 
 void Renderer::Release_Render_State()
@@ -540,29 +910,83 @@ void Renderer::Release_Render_State()
     }
 }
 
-void Renderer::Set_Lighting_Enable(bool /*enable*/) {}
-void Renderer::Set_Specular_Enable(bool /*enable*/) {}
+void Renderer::Set_Lighting_Enable(bool enable)
+{
+    if (enable)
+    {
+        Report_Missing("Light");
+    }
+}
+
+void Renderer::Set_Specular_Enable(bool enable)
+{
+    if (enable)
+    {
+        Report_Missing("Specular color");
+    }
+}
+
 void Renderer::Set_Normalize_Normals_Enable(bool /*enable*/) {}
-void Renderer::Set_Depth_Compare(RenderCompare /*compare*/) {}
-void Renderer::Set_Depth_Test_Enable(bool /*enable*/) {}
-void Renderer::Set_Depth_Write_Enable(bool /*enable*/) {}
-void Renderer::Set_Z_Bias(unsigned /*bias*/) {}
-void Renderer::Set_Fill_Mode(RenderFillMode /*mode*/) {}
+void Renderer::Set_Depth_Compare(RenderCompare compare)
+{
+    GPUBackend::Pipeline.depth_compare = compare;
+}
+
+void Renderer::Set_Depth_Test_Enable(bool enable)
+{
+    GPUBackend::Pipeline.depth_test = enable;
+}
+
+void Renderer::Set_Depth_Write_Enable(bool enable)
+{
+    GPUBackend::Pipeline.depth_write = enable;
+}
+
+void Renderer::Set_Z_Bias(unsigned bias)
+{
+    GPUBackend::Pipeline.depth_bias = bias;
+}
+
+void Renderer::Set_Fill_Mode(RenderFillMode mode)
+{
+    // Modern graphics cards do not draw the points of a triangle, so those become lines.
+    GPUBackend::Pipeline.is_wireframe = mode != RenderFillMode_Solid;
+}
 
 void Renderer::Set_Color_Write_Mask(RenderColorWriteMask mask)
 {
-    Color_Write_Mask = mask;
+    GPUBackend::Pipeline.color_write_mask = mask;
 }
 
 RenderColorWriteMask Renderer::Get_Color_Write_Mask()
 {
-    return Color_Write_Mask;
+    return GPUBackend::Pipeline.color_write_mask;
 }
 
-void Renderer::Set_Alpha_Blend_Enable(bool /*enable*/) {}
-void Renderer::Set_Blend_Factors(RenderBlend /*src*/, RenderBlend /*dest*/) {}
-void Renderer::Set_Blend_Op(RenderBlendOp /*op*/) {}
-void Renderer::Set_Stencil_Enable(bool /*enable*/) {}
+void Renderer::Set_Alpha_Blend_Enable(bool enable)
+{
+    GPUBackend::Pipeline.blend_enable = enable;
+}
+
+void Renderer::Set_Blend_Factors(RenderBlend src, RenderBlend dest)
+{
+    GPUBackend::Pipeline.blend_source = src;
+    GPUBackend::Pipeline.blend_destination = dest;
+}
+
+void Renderer::Set_Blend_Op(RenderBlendOp op)
+{
+    GPUBackend::Pipeline.blend_operation = op;
+}
+
+void Renderer::Set_Stencil_Enable(bool enable)
+{
+    if (enable)
+    {
+        Report_Missing("The stencil buffer");
+    }
+}
+
 void Renderer::Set_Stencil_Compare(RenderCompare /*compare*/) {}
 void Renderer::Set_Stencil_Ref(unsigned /*ref*/) {}
 void Renderer::Set_Stencil_Mask(unsigned /*mask*/) {}
@@ -570,9 +994,21 @@ void Renderer::Set_Stencil_Write_Mask(unsigned /*mask*/) {}
 void Renderer::Set_Stencil_Fail_Op(RenderStencilOp /*op*/) {}
 void Renderer::Set_Stencil_ZFail_Op(RenderStencilOp /*op*/) {}
 void Renderer::Set_Stencil_Pass_Op(RenderStencilOp /*op*/) {}
-void Renderer::Set_Alpha_Test_Enable(bool /*enable*/) {}
-void Renderer::Set_Alpha_Test_Compare(RenderCompare /*compare*/) {}
-void Renderer::Set_Alpha_Test_Reference(unsigned /*ref*/) {}
+void Renderer::Set_Alpha_Test_Enable(bool enable)
+{
+    GPUBackend::Alpha_Test_Enabled = enable;
+}
+
+void Renderer::Set_Alpha_Test_Compare(RenderCompare compare)
+{
+    GPUBackend::Pixel.alpha_compare = compare;
+}
+
+void Renderer::Set_Alpha_Test_Reference(unsigned ref)
+{
+    GPUBackend::Pixel.alpha_reference = ref;
+}
+
 
 void Renderer::Set_Triangle_Draw_Enable(bool enable)
 {
@@ -631,10 +1067,45 @@ void Renderer::Set_Index_Buffer_Index_Offset(unsigned offset)
     State.index_base_offset = check_cast<unsigned short>(offset);
 }
 
-void Renderer::Draw_Triangles(unsigned int /*buffer_type*/, unsigned int /*start_index*/, unsigned int /*polygon_count*/, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/) {}
-void Renderer::Draw_Triangles(unsigned int /*start_index*/, unsigned int /*polygon_count*/, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/) {}
-void Renderer::Draw_Strip(unsigned int /*start_index*/, unsigned int /*polygon_count*/, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/) {}
-void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * /*vertices*/, unsigned int /*vertex_count*/) {}
+void Renderer::Draw_Triangles(unsigned int buffer_type, unsigned int start_index, unsigned int polygon_count, unsigned int min_vertex_index, unsigned int vertex_count)
+{
+    if (Device == nullptr)
+    {
+        return;
+    }
+    if (Is_Device_Buffer(buffer_type))
+    {
+        Draw_Indexed(false, start_index, polygon_count);
+    }
+    else
+    {
+        SortingRendererClass::Insert_Triangles(start_index, polygon_count, min_vertex_index, vertex_count);
+    }
+}
+
+void Renderer::Draw_Triangles(unsigned int start_index, unsigned int polygon_count, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/)
+{
+    Draw_Indexed(false, start_index, polygon_count);
+}
+
+void Renderer::Draw_Strip(unsigned int start_index, unsigned int polygon_count, unsigned int /*min_vertex_index*/, unsigned int /*vertex_count*/)
+{
+    Draw_Indexed(true, start_index, polygon_count);
+}
+
+void Renderer::Draw_Screen_Space_Strip(const RenderScreenVertex * vertices, unsigned int vertex_count)
+{
+    if (Device == nullptr)
+    {
+        return;
+    }
+    VertexLayout layout;
+    layout.size = sizeof(RenderScreenVertex);
+    layout.position = offsetof(RenderScreenVertex, x);
+    layout.position_has_w = 1;
+    layout.diffuse = offsetof(RenderScreenVertex, color);
+    Submit(layout, true, reinterpret_cast<const unsigned char *>(vertices), vertex_count, nullptr, 0, 0);
+}
 
 void Renderer::Set_Transform(RenderTransform transform, const Matrix4x4 & m)
 {
@@ -657,7 +1128,11 @@ void Renderer::Set_Transform(RenderTransform transform, const Matrix3D & m)
     Set_Transform(transform, Matrix4x4(m));
 }
 
-void Renderer::Apply_World_And_View_Transform(const Matrix4x4 & /*world*/, const Matrix4x4 & /*view*/) {}
+void Renderer::Apply_World_And_View_Transform(const Matrix4x4 & world, const Matrix4x4 & view)
+{
+    Applied_World = world;
+    Applied_View = view;
+}
 
 void Renderer::Get_Transform(RenderTransform transform, Matrix4x4 & m)
 {
@@ -675,20 +1150,120 @@ void Renderer::Get_Transform(RenderTransform transform, Matrix4x4 & m)
     }
 }
 
-void Renderer::Set_Texture_Transform(unsigned /*stage*/, const Matrix4x4 & /*m*/) {}
-void Renderer::Set_Texture_Coord_Source(unsigned /*stage*/, RenderTexcoordSource /*source*/, unsigned /*uv_array_index*/) {}
-void Renderer::Set_Texture_Transform_Count(unsigned /*stage*/, unsigned /*coord_count*/) {}
-void Renderer::Set_Texture_Transform_Count_Projected(unsigned /*stage*/, unsigned /*coord_count*/) {}
-void Renderer::Set_Texture_Min_Mag_Filter(unsigned /*stage*/, RenderTextureFilter /*min_filter*/, RenderTextureFilter /*mag_filter*/) {}
-void Renderer::Set_Texture_Mip_Filter(unsigned /*stage*/, RenderTextureFilter /*mip_filter*/) {}
-void Renderer::Set_Texture_Max_Anisotropy(unsigned /*stage*/, unsigned /*max_anisotropy*/) {}
-void Renderer::Set_Texture_Address(unsigned /*stage*/, RenderTextureAddress /*u_address*/, RenderTextureAddress /*v_address*/) {}
-void Renderer::Set_Texture_Border_Address(unsigned /*stage*/, unsigned /*argb*/) {}
-void Renderer::Set_Texture_Stage_Modulate(unsigned /*stage*/) {}
-void Renderer::Set_Texture_Color_Arg2_Constant(unsigned /*stage*/) {}
-void Renderer::Set_Constant_Color(unsigned /*argb*/) {}
+void Renderer::Set_Texture_Transform(unsigned stage, const Matrix4x4 & m)
+{
+    if (stage < STAGE_COUNT)
+    {
+        Copy_Matrix(GPUBackend::Vertex.texture_transform[stage], m);
+    }
+}
+
+void Renderer::Set_Texture_Coord_Source(unsigned stage, RenderTexcoordSource source, unsigned uv_array_index)
+{
+    if (source != RenderTexcoordSource_MeshUV)
+    {
+        Report_Missing("Generated texture coordinates");
+    }
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Vertex.texture_coordinate[stage].set = std::min(uv_array_index, TEXCOORD_COUNT - 1);
+    }
+}
+
+void Renderer::Set_Texture_Transform_Count(unsigned stage, unsigned coord_count)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Vertex.texture_coordinate[stage].transform_count = coord_count;
+        GPUBackend::Vertex.texture_coordinate[stage].projected = 0;
+    }
+}
+
+void Renderer::Set_Texture_Transform_Count_Projected(unsigned stage, unsigned coord_count)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Vertex.texture_coordinate[stage].transform_count = coord_count;
+        GPUBackend::Vertex.texture_coordinate[stage].projected = coord_count != 0;
+    }
+}
+
+void Renderer::Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter)
+{
+    if (stage < STAGE_COUNT)
+    {
+        Samplers[stage].min_filter = min_filter;
+        Samplers[stage].mag_filter = mag_filter;
+    }
+}
+
+void Renderer::Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter)
+{
+    if (stage < STAGE_COUNT)
+    {
+        Samplers[stage].mip_filter = mip_filter;
+    }
+}
+
+void Renderer::Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy)
+{
+    if (stage < STAGE_COUNT)
+    {
+        Samplers[stage].max_anisotropy = max_anisotropy;
+    }
+}
+
+void Renderer::Set_Texture_Address(unsigned stage, RenderTextureAddress u_address, RenderTextureAddress v_address)
+{
+    if (stage < STAGE_COUNT)
+    {
+        Samplers[stage].u_address = u_address;
+        Samplers[stage].v_address = v_address;
+    }
+}
+
+void Renderer::Set_Texture_Border_Address(unsigned stage, unsigned /*argb*/)
+{
+    Report_Missing("Border colors");
+    Set_Texture_Address(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+}
+
+void Renderer::Set_Texture_Stage_Modulate(unsigned stage)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.color_stage[stage] = {StageOperation_Modulate, StageArgument_Texture, StageArgument_Current};
+        GPUBackend::Pixel.alpha_stage[stage].operation = StageOperation_Modulate;
+    }
+}
+
+void Renderer::Set_Texture_Color_Arg2_Constant(unsigned stage)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.color_stage[stage].argument2 = StageArgument_Constant;
+    }
+}
+
+void Renderer::Set_Constant_Color(unsigned argb)
+{
+    for (unsigned channel = 0; channel < 4; ++channel)
+    {
+        const unsigned shift = channel < 3 ? 16 - channel * 8 : 24;
+        GPUBackend::Pixel.constant_color[channel] = float(argb >> shift & 0xff) / 255.0f;
+    }
+}
+
 void Renderer::Set_Texture_Bump_Matrix(unsigned /*stage*/, float /*m00*/, float /*m01*/, float /*m10*/, float /*m11*/) {}
-void Renderer::Set_Texture_Stages_Grayscale() {}
+
+void Renderer::Set_Texture_Stages_Grayscale()
+{
+    // The first stage moves the colors into the upper half, because the dot product reads 0.5 as 0. The constant
+    // color holds the weights of red, green and blue.
+    Set_Constant_Color(0x80A5CA8E);
+    GPUBackend::Pixel.color_stage[0] = {StageOperation_MultiplyAdd, StageArgument_Texture, StageArgument_ConstantAlpha, StageArgument_ConstantAlpha};
+    GPUBackend::Pixel.color_stage[1] = {StageOperation_DotProduct3, StageArgument_Current, StageArgument_Constant};
+}
 
 void Renderer::Set_World_Identity()
 {
@@ -712,5 +1287,12 @@ void Renderer::Set_Light(unsigned /*index*/, const LightClass & /*light*/) {}
 void Renderer::Clear_Light(unsigned /*index*/) {}
 void Renderer::Apply_Light(unsigned /*index*/, const RenderLightState * /*light*/) {}
 void Renderer::Set_Fog(bool /*enable*/, const Vector3 & /*color*/, float /*start*/, float /*end*/) {}
-void Renderer::Set_Fog_Enable(bool /*enable*/) {}
+void Renderer::Set_Fog_Enable(bool enable)
+{
+    if (enable)
+    {
+        Report_Missing("Fog");
+    }
+}
+
 void Renderer::Set_Fog_Color(unsigned /*argb*/) {}

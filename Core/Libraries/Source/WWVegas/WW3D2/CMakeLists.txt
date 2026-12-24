@@ -249,8 +249,17 @@ if(WIN32)
     )
 else()
     list(APPEND WW3D2_SRC
-        Backend/NullBackend.cpp
-        Backend/NullResources.cpp
+        Backend/FixedFunctionState.h
+        Backend/GPUBackend.cpp
+        Backend/GPUBackend.h
+        Backend/GPUDevice.cpp
+        Backend/GPUDevice.h
+        Backend/GPUShader.cpp
+        Backend/ImageConversion.cpp
+        Backend/ImageConversion.h
+        Backend/MemoryResources.cpp
+        Backend/MemoryResources.h
+        Backend/Shaders/FixedFunctionShaders.h
         glyphrasterizerunix.cpp
     )
 endif()
@@ -267,3 +276,7 @@ target_link_libraries(corei_ww3d2 INTERFACE
     core_wwlib
     core_wwmath
 )
+
+if(NOT WIN32)
+    target_link_libraries(corei_ww3d2 INTERFACE SDL3::SDL3)
+endif()

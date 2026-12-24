@@ -16,143 +16,24 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// An implementation of RenderResources.h without a graphics device. Buffers, textures and surfaces are plain
-// memory, so that shared code can fill them and read them back as usual. The memory of an image is allocated
-// when it is first locked, because most images are only created.
-
-#include "WW3D2/RenderResources.h"
+#include "MemoryResources.h"
 
 #include "WW3D2/bitmaphandler.h"
 #include "WWDebug/wwdebug.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstring>
-#include <memory>
-#include <vector>
+
+using namespace MemoryResources;
 
 namespace
 {
-
-// The count starts at 1 for the caller that created the object.
-class RefCounted
-{
-public:
-    void Add_Ref() { m_refs.fetch_add(1, std::memory_order_relaxed); }
-    bool Release() { return m_refs.fetch_sub(1, std::memory_order_acq_rel) == 1; }
-
-private:
-    std::atomic<unsigned> m_refs{1};
-};
-
-// One level of a texture, or a surface.
-struct Image
-{
-    WW3DFormat format = WW3D_FORMAT_UNKNOWN;
-    WW3DZFormat depth_format = WW3D_ZFORMAT_UNKNOWN;
-    unsigned width = 0;
-    unsigned height = 0;
-    unsigned depth = 1;
-    std::vector<unsigned char> pixels;
-
-    bool Is_Compressed() const { return format >= WW3D_FORMAT_DXT1 && format <= WW3D_FORMAT_DXT5; }
-
-    // A block is 4x4 pixels in a compressed image and 1 pixel in all others.
-    unsigned Block_Extent() const { return Is_Compressed() ? 4 : 1; }
-
-    unsigned Block_Size() const
-    {
-        if (Is_Compressed())
-        {
-            return format == WW3D_FORMAT_DXT1 ? 8 : 16;
-        }
-        if (depth_format != WW3D_ZFORMAT_UNKNOWN)
-        {
-            return (Get_Num_Depth_Bits(depth_format) + Get_Num_Stencil_Bits(depth_format)) <= 16 ? 2 : 4;
-        }
-        return Get_Bytes_Per_Pixel(format);
-    }
-
-    unsigned Pitch() const { return (width + Block_Extent() - 1) / Block_Extent() * Block_Size(); }
-    unsigned Slice_Pitch() const { return (height + Block_Extent() - 1) / Block_Extent() * Pitch(); }
-    unsigned Size() const { return Slice_Pitch() * depth; }
-
-    unsigned char * Pixels_At(unsigned x, unsigned y)
-    {
-        if (pixels.empty())
-        {
-            pixels.resize(Size());
-        }
-        return pixels.data() + y / Block_Extent() * Pitch() + x / Block_Extent() * Block_Size();
-    }
-
-    void Get_Description(RenderImageDescription & description) const
-    {
-        description.format = format;
-        description.depth_format = depth_format;
-        description.width = width;
-        description.height = height;
-        description.depth = depth;
-        description.size = Size();
-    }
-
-    void Lock(unsigned x, unsigned y, RenderLockedImage & image)
-    {
-        image.bits = Pixels_At(x, y);
-        image.pitch = int(Pitch());
-        image.slice_pitch = depth > 1 ? int(Slice_Pitch()) : 0;
-    }
-};
-
-enum TextureKind
-{
-    TextureKind_Flat,
-    TextureKind_Cube,
-    TextureKind_Volume
-};
-
-const unsigned CUBE_FACE_COUNT = 6;
 
 bool Contains(const Image & image, const RenderRect & rect)
 {
     return rect.left >= 0 && rect.top >= 0 && rect.left <= rect.right && rect.top <= rect.bottom
         && unsigned(rect.right) <= image.width && unsigned(rect.bottom) <= image.height;
 }
-
-} // namespace
-
-struct IDirect3DVertexBuffer8 : RefCounted
-{
-    std::vector<unsigned char> data;
-};
-
-struct IDirect3DIndexBuffer8 : RefCounted
-{
-    std::vector<unsigned char> data;
-};
-
-struct IDirect3DSurface8 : RefCounted
-{
-    std::shared_ptr<Image> image; // Shared with the texture that the surface belongs to.
-};
-
-struct IDirect3DBaseTexture8 : RefCounted
-{
-    TextureKind kind = TextureKind_Flat;
-    unsigned level_count = 0;
-    unsigned priority = 0;
-    std::vector<std::shared_ptr<Image>> images; // All levels of the first face, then those of the next face.
-
-    Image & Get_Image(TextureKind expected_kind, unsigned face, unsigned level)
-    {
-        WWASSERT(kind == expected_kind);
-        WWASSERT(level < level_count);
-        return *images.at(face * level_count + level);
-    }
-};
-
-namespace
-{
 
 IDirect3DBaseTexture8 * New_Texture(TextureKind kind, const Image & top_level, MipCountType mip_level_count)
 {
@@ -225,6 +106,7 @@ void Convert_Image(Image & source, const RenderRect & source_rect, Image & desti
         nullptr,
         0,
         false);
+    ++destination.revision;
 }
 
 RenderRect Whole_Image(const Image & image)
@@ -316,6 +198,7 @@ IDirect3DBaseTexture8 * RenderResources::Create_Texture_From_Surface(IDirect3DSu
         if (level == 0)
         {
             std::memcpy(destination.Pixels_At(0, 0), source.Pixels_At(0, 0), source.Size());
+            ++destination.revision;
         }
         else
         {
@@ -377,8 +260,9 @@ void RenderResources::Lock_Texture(IDirect3DBaseTexture8 * texture, unsigned lev
     texture->Get_Image(TextureKind_Flat, 0, level).Lock(0, 0, image);
 }
 
-void RenderResources::Unlock_Texture(IDirect3DBaseTexture8 * /*texture*/, unsigned /*level*/)
+void RenderResources::Unlock_Texture(IDirect3DBaseTexture8 * texture, unsigned level)
 {
+    ++texture->Get_Image(TextureKind_Flat, 0, level).revision;
 }
 
 IDirect3DSurface8 * RenderResources::Get_Texture_Surface(IDirect3DBaseTexture8 * texture, unsigned level)
@@ -399,8 +283,9 @@ void RenderResources::Lock_Cube_Texture(IDirect3DBaseTexture8 * texture, unsigne
     texture->Get_Image(TextureKind_Cube, face, level).Lock(0, 0, image);
 }
 
-void RenderResources::Unlock_Cube_Texture(IDirect3DBaseTexture8 * /*texture*/, unsigned /*face*/, unsigned /*level*/)
+void RenderResources::Unlock_Cube_Texture(IDirect3DBaseTexture8 * texture, unsigned face, unsigned level)
 {
+    ++texture->Get_Image(TextureKind_Cube, face, level).revision;
 }
 
 void RenderResources::Get_Volume_Texture_Description(IDirect3DBaseTexture8 * texture, unsigned level, RenderImageDescription & description)
@@ -415,8 +300,9 @@ void RenderResources::Lock_Volume_Texture(IDirect3DBaseTexture8 * texture, unsig
     image.slice_pitch = int(volume.Slice_Pitch());
 }
 
-void RenderResources::Unlock_Volume_Texture(IDirect3DBaseTexture8 * /*texture*/, unsigned /*level*/)
+void RenderResources::Unlock_Volume_Texture(IDirect3DBaseTexture8 * texture, unsigned level)
 {
+    ++texture->Get_Image(TextureKind_Volume, 0, level).revision;
 }
 
 IDirect3DSurface8 * RenderResources::Create_Surface(unsigned width, unsigned height, WW3DFormat format)
@@ -441,8 +327,9 @@ void RenderResources::Get_Surface_Description(IDirect3DSurface8 * surface, Rende
     surface->image->Get_Description(description);
 }
 
-void RenderResources::Lock_Surface(IDirect3DSurface8 * surface, const RenderRect * rect, bool /*read_only*/, RenderLockedImage & image)
+void RenderResources::Lock_Surface(IDirect3DSurface8 * surface, const RenderRect * rect, bool read_only, RenderLockedImage & image)
 {
+    surface->locked_for_writing = !read_only;
     if (rect == nullptr)
     {
         surface->image->Lock(0, 0, image);
@@ -460,8 +347,13 @@ void RenderResources::Lock_Surface(IDirect3DSurface8 * surface, const RenderRect
     surface->image->Lock(rect->left, rect->top, image);
 }
 
-void RenderResources::Unlock_Surface(IDirect3DSurface8 * /*surface*/)
+void RenderResources::Unlock_Surface(IDirect3DSurface8 * surface)
 {
+    if (surface->locked_for_writing)
+    {
+        ++surface->image->revision;
+        surface->locked_for_writing = false;
+    }
 }
 
 void RenderResources::Copy_Surface(IDirect3DSurface8 * source, const RenderRect * source_rect, IDirect3DSurface8 * destination, int destination_x, int destination_y)
@@ -488,6 +380,7 @@ void RenderResources::Copy_Surface(IDirect3DSurface8 * source, const RenderRect 
     {
         std::memmove(to.Pixels_At(destination_x, destination_y + y), from.Pixels_At(rect.left, rect.top + y), row_size);
     }
+    ++to.revision;
 }
 
 void RenderResources::Convert_Surface(IDirect3DSurface8 * source, const RenderRect & source_rect, IDirect3DSurface8 * destination, const RenderRect & destination_rect, bool /*filter*/)
