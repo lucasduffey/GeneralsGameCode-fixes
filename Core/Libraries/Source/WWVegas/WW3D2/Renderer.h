@@ -31,6 +31,7 @@
 class DX8_CleanupHook;
 class DynamicIBAccessClass;
 class DynamicVBAccessClass;
+class DX8IndexBufferClass;
 class DX8VertexBufferClass;
 class IndexBufferClass;
 class LightClass;
@@ -97,6 +98,14 @@ enum RenderMaterialColorSource
     RenderMaterialColorSource_Material = 0,
     RenderMaterialColorSource_Color1 = 1,
     RenderMaterialColorSource_Color2 = 2
+};
+
+// Which triangles are not drawn, by the order of their corners on the screen.
+enum RenderCullMode
+{
+    RenderCullMode_None,
+    RenderCullMode_Clockwise,
+    RenderCullMode_CounterClockwise
 };
 
 enum RenderFillMode
@@ -365,6 +374,8 @@ public:
     static void Set_Z_Bias(unsigned bias);
 
     static void Set_Fill_Mode(RenderFillMode mode);
+    // Overrides the cull mode of the applied shader, so the caller invalidates the shader after drawing.
+    static void Set_Cull_Mode(RenderCullMode mode);
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
     static RenderColorWriteMask Get_Color_Write_Mask();
     static void Set_Alpha_Blend_Enable(bool enable);
@@ -391,6 +402,8 @@ public:
     // Returns null when the buffer cannot be locked. Every successful lock needs an unlock.
     static void * Lock_Vertices(DX8VertexBufferClass * vb, unsigned start_vertex, unsigned vertex_count, RenderLockFlags flags);
     static void Unlock_Vertices(DX8VertexBufferClass * vb);
+    static unsigned short * Lock_Indices(DX8IndexBufferClass * ib, unsigned start_index, unsigned index_count, RenderLockFlags flags);
+    static void Unlock_Indices(DX8IndexBufferClass * ib);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);

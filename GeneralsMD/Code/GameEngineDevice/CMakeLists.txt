@@ -132,6 +132,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/HeightMap.cpp
     Source/W3DDevice/GameClient/Shadow/W3DBufferManager.cpp
     Source/W3DDevice/GameClient/Shadow/W3DShadow.cpp
+    Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
 #    Source/W3DDevice/GameClient/TerrainTex.cpp
 #    Source/W3DDevice/GameClient/TileData.cpp
     Source/W3DDevice/GameClient/W3DAssetManager.cpp
@@ -181,11 +182,10 @@ set(GAMEENGINEDEVICE_SRC
 if(WIN32)
     list(APPEND GAMEENGINEDEVICE_SRC
         Source/W3DDevice/GameClient/Shadow/W3DProjectedShadow.cpp
-        Source/W3DDevice/GameClient/Shadow/W3DVolumetricShadow.cpp
         Source/W3DDevice/GameClient/W3DGameClientWin32.cpp
     )
 else()
-    # The stand-ins for the shadows are in Core/GameEngineDevice.
+    # The stand-in for the projected shadows is in Core/GameEngineDevice.
     list(APPEND GAMEENGINEDEVICE_SRC
         Source/W3DDevice/GameClient/W3DGameClientUnix.cpp
     )

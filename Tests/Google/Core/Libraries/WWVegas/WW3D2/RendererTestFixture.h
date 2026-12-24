@@ -122,14 +122,14 @@ protected:
         return color;
     }
 
-    // Returns the color in the middle of the picture so far.
-    static std::uint32_t Finish()
+    // Returns the color of a pixel of the picture so far. Without a place it is the middle.
+    static std::uint32_t Finish(int x = SIZE / 2, int y = SIZE / 2)
     {
         SurfaceClass * picture = Renderer::Get_Back_Buffer();
         int pitch = 0;
         const unsigned char * bytes = static_cast<const unsigned char *>(picture->Lock(&pitch));
         std::uint32_t color = 0;
-        std::memcpy(&color, bytes + SIZE / 2 * pitch + SIZE / 2 * 4, sizeof(color));
+        std::memcpy(&color, bytes + y * pitch + x * 4, sizeof(color));
         picture->Unlock();
         REF_PTR_RELEASE(picture);
         return color | 0xff000000;

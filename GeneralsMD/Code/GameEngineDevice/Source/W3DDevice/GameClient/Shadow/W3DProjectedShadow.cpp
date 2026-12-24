@@ -81,8 +81,8 @@ W3DProjectedShadowManager *TheW3DProjectedShadowManager=nullptr;	//global single
 ProjectedShadowManager	*TheProjectedShadowManager;				//global singleton with simpler interface.
 extern const FrustumClass *shadowCameraFrustum;	//defined in W3DShadow.
 ///@todo: Externs from volumetric shadow renderer - these need to be moved into W3DBufferManager
-extern LPDIRECT3DVERTEXBUFFER8 shadowVertexBufferD3D;		///<D3D vertex buffer
-extern LPDIRECT3DINDEXBUFFER8	shadowIndexBufferD3D;	///<D3D index buffer
+extern DX8VertexBufferClass *shadowVertexBuffer;
+extern DX8IndexBufferClass *shadowIndexBuffer;
 extern int nShadowVertsInBuf;	//model vetices in vertex buffer
 extern int nShadowStartBatchVertex;
 extern int nShadowIndicesInBuf;	//model vetices in vertex buffer
@@ -375,7 +375,10 @@ Int W3DProjectedShadowManager::renderProjectedTerrainShadow(W3DProjectedShadow *
 		UnsignedShort *pvIndices;
 		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
-		if (!m_pDev)	return 0;
+		if (!m_pDev || !shadowVertexBuffer || !shadowIndexBuffer)	return 0;
+
+		LPDIRECT3DVERTEXBUFFER8 shadowVertexBufferD3D=shadowVertexBuffer->Get_DX8_Vertex_Buffer();
+		LPDIRECT3DINDEXBUFFER8 shadowIndexBufferD3D=shadowIndexBuffer->Get_DX8_Index_Buffer();
 
 		//Get terrain cell index for area with shadow
 		Int startX=REAL_TO_INT_FLOOR(((cx - dx)*mapScaleInv));

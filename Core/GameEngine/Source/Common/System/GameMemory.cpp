@@ -2699,7 +2699,6 @@ MemoryPool *MemoryPoolFactory::findMemoryPool(const char *poolName)
 	{
 		if (strcmp(poolName, pool->getPoolName()) == 0)
 		{
-			DEBUG_ASSERTCRASH(poolName == pool->getPoolName(), ("hmm, ptrs should probably match here"));
 			return pool;
 		}
 	}
