@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <atomic>
 
+#include "WWLib/mpsc_intrusive_queue.h"
 #include "WWLib/mutex.h"
 #include "WWLib/thread.h"
 
@@ -199,3 +200,62 @@ TEST(Thread, StopIsNotLostBeforeThreadStarts)
 	}
 }
 #endif
+
+namespace
+{
+struct QueuedNumber
+{
+	QueuedNumber* next;
+	int producer;
+	int number;
+};
+
+struct Producer
+{
+	MPSCIntrusiveQueue<QueuedNumber>* queue;
+	int index;
+};
+
+void Produce(void* parameter)
+{
+	const Producer& producer = *static_cast<const Producer*>(parameter);
+	for (int i = 0; i < IncrementCount; ++i)
+	{
+		QueuedNumber* node = new QueuedNumber;
+		node->producer = producer.index;
+		node->number = i;
+		producer.queue->Push(node);
+	}
+}
+} // namespace
+
+TEST(Thread, DetachedThreadsFillQueue)
+{
+	const int count = 4;
+	MPSCIntrusiveQueue<QueuedNumber> queue;
+	Producer producers[count];
+	for (int i = 0; i < count; ++i)
+	{
+		producers[i].queue = &queue;
+		producers[i].index = i;
+		ASSERT_TRUE(ThreadClass::Run_Detached(&Produce, &producers[i]));
+	}
+
+	// Each thread adds its numbers in order, and none may get lost.
+	int next_numbers[count] = {};
+	for (int received = 0; received < count * IncrementCount;)
+	{
+		QueuedNumber* node = queue.Flush();
+		if (node == nullptr)
+			ThreadClass::Sleep_Ms(1);
+		while (node != nullptr)
+		{
+			QueuedNumber* next = node->next;
+			EXPECT_EQ(node->number, next_numbers[node->producer]++);
+			delete node;
+			node = next;
+			++received;
+		}
+	}
+	EXPECT_EQ(queue.Flush(), nullptr);
+}

@@ -68,6 +68,10 @@ public:
 	// Put current thread in sleep and switch to next one (Useful for balansing the thread switches with game update)
 	static void Switch_Thread();
 
+	// Runs a function once on a new thread that nothing waits for. The end of the program stops it at any point.
+	// Returns false when the thread cannot be created. The function is not called then.
+	static bool Run_Detached(void (*function)(void *), void *parameter);
+
 	// Return calling thread's unique thread id
 	static unsigned _Get_Current_Thread_ID();
 

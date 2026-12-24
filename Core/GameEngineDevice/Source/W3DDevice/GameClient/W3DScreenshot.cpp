@@ -18,11 +18,15 @@
 
 #include "W3DDevice/GameClient/W3DScreenshot.h"
 #include "Common/GlobalData.h"
+#include "Common/LocalTime.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
+#include "WW3D2/RenderResources.h"
 #include "WW3D2/surfaceclass.h"
 #include "WWLib/mpsc_intrusive_queue.h"
+#include "WWLib/thread.h"
 #include <stb_image_write.h>
 
 struct ScreenshotThreadData
@@ -59,7 +63,7 @@ struct ScreenshotWrittenMessage
 };
 static MPSCIntrusiveQueue<ScreenshotWrittenMessage> s_screenshotWrittenQueue;
 
-static DWORD WINAPI screenshotThreadFunc(LPVOID param)
+static void screenshotThreadFunc(void* param)
 {
 	ScreenshotThreadData* data = static_cast<ScreenshotThreadData*>(param);
 
@@ -68,8 +72,9 @@ static DWORD WINAPI screenshotThreadFunc(LPVOID param)
 	char pathname[_MAX_PATH];
 	strlcpy(pathname, data->userDataDirectory, ARRAY_SIZE(pathname));
 	strlcat(pathname, "Screenshots\\", ARRAY_SIZE(pathname));
-	CreateDirectory(pathname, nullptr);
+	SystemFiles::createDirectory(pathname);
 	strlcat(pathname, data->leafname, ARRAY_SIZE(pathname));
+	SystemFiles::makeNativePath(pathname);
 
 	const unsigned int width = data->width;
 	const unsigned int height = data->height;
@@ -136,8 +141,6 @@ static DWORD WINAPI screenshotThreadFunc(LPVOID param)
 
 	delete[] image;
 	delete data;
-
-	return success;
 }
 
 void W3D_UpdateScreenshotMessages()
@@ -163,15 +166,14 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	char leafname[_MAX_FNAME];
 	const char* extension = ScreenshotFormatExtensions[format];
 
-	SYSTEMTIME st;
-	GetLocalTime(&st);
+	const LocalTime time = getCurrentLocalTime();
 	sprintf(leafname, "sshot_%04d%02d%02d_%02d%02d%02d_%03d.%s",
-		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, extension);
+		time.year, time.month, time.day, time.hour, time.minute, time.second, time.milliseconds, extension);
 
 	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
 	// Originally this code took the front buffer and tried to lock it. This does not work when the
 	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass* surface = Renderer::Get_Back_Buffer();
 	SurfaceClass::SurfaceDescription surfaceDesc;
 	surface->Get_Description(surfaceDesc);
 
@@ -188,7 +190,7 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	}
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+	RenderResources::Copy_Surface(surface->Peek_D3D_Surface(), nullptr, surfaceCopy->Peek_D3D_Surface(), 0, 0);
 
 	surface->Release_Ref();
 	surface = nullptr;
@@ -226,12 +228,7 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	surfaceCopy->Release_Ref();
 	surfaceCopy = nullptr;
 
-	const HANDLE hThread = CreateThread(nullptr, 0, screenshotThreadFunc, threadData, 0, nullptr);
-	if (hThread)
-	{
-		CloseHandle(hThread);
-	}
-	else
+	if (!ThreadClass::Run_Detached(screenshotThreadFunc, threadData))
 	{
 		delete threadData;
 	}

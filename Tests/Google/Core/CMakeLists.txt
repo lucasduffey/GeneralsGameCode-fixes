@@ -45,6 +45,7 @@ if(NOT WIN32)
         GameEngineDevice/W3DDevice/GameClient/TerrainTexTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DProjectedShadowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DScreenFiltersTest.cpp
+        GameEngineDevice/W3DDevice/GameClient/W3DScreenshotTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DSmudgeTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DSnowTest.cpp
         GameEngineDevice/W3DDevice/GameClient/W3DTreeShaderTest.cpp
@@ -96,8 +97,9 @@ if(WIN32)
 endif()
 
 if(NOT WIN32)
-    # The test of the window sends SDL events.
+    # The test of the window sends SDL events, and the one of the screenshots reads the files with stb_image.
     target_link_libraries(corei_googletest INTERFACE
         SDL3::SDL3
+        stb
     )
 endif()

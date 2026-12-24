@@ -28,6 +28,8 @@
 #ifdef _WIN32
 #include <process.h>
 #include <windows.h>
+#else
+#include <system_error>
 #endif
 
 ThreadClass::ThreadClass(const char *thread_name, ExceptionHandlerType exception_handler) : handle(0), running(false), thread_priority(0)
@@ -168,6 +170,48 @@ void ThreadClass::Switch_Thread()
 		::WaitForSingleObject (test_event, 1);
 		//	Sleep(1);	// Note! Parameter can not be 0 (or the thread switch doesn't occur)
 	#endif
+}
+
+struct DetachedCall
+{
+	void (*function)(void *);
+	void *parameter;
+};
+
+#ifdef _WIN32
+static DWORD WINAPI Detached_Thread_Function(LPVOID parameter)
+#else
+static void Detached_Thread_Function(void *parameter)
+#endif
+{
+	const DetachedCall call = *static_cast<DetachedCall *>(parameter);
+	delete static_cast<DetachedCall *>(parameter);
+	call.function(call.parameter);
+#ifdef _WIN32
+	return 0;
+#endif
+}
+
+bool ThreadClass::Run_Detached(void (*function)(void *), void *parameter)
+{
+	DetachedCall *call = new DetachedCall;
+	call->function = function;
+	call->parameter = parameter;
+	#ifndef _WIN32
+		try {
+			std::thread(&Detached_Thread_Function, call).detach();
+			return true;
+		} catch (const std::system_error &) {
+		}
+	#else
+		const HANDLE thread = CreateThread(nullptr, 0, &Detached_Thread_Function, call, 0, nullptr);
+		if (thread != nullptr) {
+			CloseHandle(thread);
+			return true;
+		}
+	#endif
+	delete call;
+	return false;
 }
 
 // Return calling thread's unique thread id
