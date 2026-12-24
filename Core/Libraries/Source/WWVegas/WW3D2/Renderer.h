@@ -339,6 +339,10 @@ public:
     static void Set_Viewport(const RenderViewport & viewport);
     static void Invalidate_Cached_Render_States();
 
+    // Creates a square texture that can be drawn to. The device may choose another size. Without a format it has that of
+    // the screen. Returns a reference that the caller releases, or null when the format is not supported.
+    static TextureClass * Create_Render_Target(int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN);
+    // The viewport becomes the whole texture. Without a ztexture the content of the depth buffer is undefined.
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
     static bool Is_Render_To_Texture();

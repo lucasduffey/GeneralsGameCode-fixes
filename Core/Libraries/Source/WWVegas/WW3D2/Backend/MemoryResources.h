@@ -25,7 +25,9 @@
 #include "WW3D2/RenderResources.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 class GPUTexture;
@@ -54,6 +56,8 @@ struct Image
     unsigned depth = 1;
     unsigned revision = 0; // Grows with every change of the pixels.
     std::vector<unsigned char> pixels; // Empty until the image is first locked.
+    // Set while the graphics card has newer pixels, because it drew to this image. Copies them to the given memory.
+    std::function<void(std::vector<unsigned char> &)> read_back;
 
     bool Is_Compressed() const { return format >= WW3D_FORMAT_DXT1 && format <= WW3D_FORMAT_DXT5; }
 
@@ -82,6 +86,10 @@ struct Image
         if (pixels.empty())
         {
             pixels.resize(Size());
+        }
+        if (read_back != nullptr)
+        {
+            std::exchange(read_back, nullptr)(pixels);
         }
         return pixels.data() + y / Block_Extent() * Pitch() + x / Block_Extent() * Block_Size();
     }
@@ -136,6 +144,7 @@ struct IDirect3DBaseTexture8 : MemoryResources::RefCounted
     MemoryResources::TextureKind kind = MemoryResources::TextureKind_Flat;
     unsigned level_count = 0;
     unsigned priority = 0;
+    bool is_render_target = false;
     unsigned first_level = 0; // The graphics card gets no larger level than this one.
     std::vector<std::shared_ptr<MemoryResources::Image>> images; // All levels of the first face, then those of the next face.
 

@@ -699,6 +699,11 @@ void Renderer::Invalidate_Cached_Render_States()
     DX8Wrapper::Invalidate_Cached_Render_States();
 }
 
+TextureClass * Renderer::Create_Render_Target(int width, int height, WW3DFormat format)
+{
+    return DX8Wrapper::Create_Render_Target(width, height, format);
+}
+
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     DX8Wrapper::Set_Render_Target_With_Z(texture, ztexture);

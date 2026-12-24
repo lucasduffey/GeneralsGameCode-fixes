@@ -37,6 +37,8 @@ namespace ImageConversion
 {
 
 bool Is_Supported(const GPUDevice & device, WW3DFormat format);
+// Only the formats that the graphics card draws in, so that nothing has to be converted when the pixels are read back.
+bool Is_Supported_Render_Target(WW3DFormat format);
 
 // Returns null when the format is not supported.
 std::shared_ptr<GPUTexture> Create_GPU_Texture(GPUDevice & device, IDirect3DBaseTexture8 & texture);
