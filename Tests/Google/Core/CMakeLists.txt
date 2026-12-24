@@ -23,6 +23,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/FileSystemTestFixture.h
     GameEngine/Common/INITest.cpp
     GameEngine/Common/PartitionSolverTest.cpp
+    GameEngine/Common/VeterancyLevelFlagsTest.cpp
     GameEngine/GameClient/DisplayStringDummyTest.cpp
     GameEngine/GameLogic/PathfindTieBreakingTest.cpp
     GameEngine/GameNetwork/NetPacketTest.cpp

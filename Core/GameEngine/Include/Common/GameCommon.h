@@ -286,19 +286,25 @@ typedef UnsignedInt VeterancyLevelFlags;
 const VeterancyLevelFlags VETERANCY_LEVEL_FLAGS_ALL = 0xffffffff;
 const VeterancyLevelFlags VETERANCY_LEVEL_FLAGS_NONE = 0x00000000;
 
+// The first level is 0 and uses the last bit. That is what a shift by -1 does on a 32 bit x86 processor.
+inline VeterancyLevelFlags getVeterancyLevelBit(VeterancyLevel dt)
+{
+	return (VeterancyLevelFlags)1 << ((dt - 1) & 31);
+}
+
 inline Bool getVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags & (1UL << (dt - 1))) != 0;
+	return (flags & getVeterancyLevelBit(dt)) != 0;
 }
 
 inline VeterancyLevelFlags setVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags | (1UL << (dt - 1)));
+	return flags | getVeterancyLevelBit(dt);
 }
 
 inline VeterancyLevelFlags clearVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags & ~(1UL << (dt - 1)));
+	return flags & ~getVeterancyLevelBit(dt);
 }
 
 // ----------------------------------------------------------------------------------------------
