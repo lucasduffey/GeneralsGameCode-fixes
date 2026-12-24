@@ -37,6 +37,7 @@
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/rddesc.h"
+#include "WW3D2/render2d.h"
 #include "WW3D2/renderstate.h"
 #include "WW3D2/RenderResources.h"
 #include "WW3D2/RenderSubsystems.h"
@@ -389,6 +390,7 @@ bool Renderer::Init(void * window, bool /*lite*/)
         }
         WWDEBUG_SAY(("Renderer: Drawing with %s", Device->Get_Driver_Name()));
     }
+    Render2DClass::Set_Screen_Resolution(RectClass(0, 0, Device_Resolution.width, Device_Resolution.height));
     Window = window;
     Render_Thread_ID = ThreadClass::_Get_Current_Thread_ID();
     Initialized = true;
@@ -522,10 +524,11 @@ bool Renderer::Set_Device_Resolution(int width, int height, int bits, int window
         Device_Resolution.windowed = windowed != 0;
     }
     DX8Wrapper_IsWindowed = Device_Resolution.windowed;
-    if (Device != nullptr)
+    if (Device != nullptr && !Device->Set_Size(Device_Resolution.width, Device_Resolution.height))
     {
-        return Device->Set_Size(Device_Resolution.width, Device_Resolution.height);
+        return false;
     }
+    Render2DClass::Set_Screen_Resolution(RectClass(0, 0, Device_Resolution.width, Device_Resolution.height));
     return true;
 }
 
