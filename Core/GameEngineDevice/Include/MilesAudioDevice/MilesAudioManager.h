@@ -17,84 +17,15 @@
 */
 
 // FILE: MilesAudioManager.h //////////////////////////////////////////////////////////////////////////
-// MilesAudioManager implementation
 // Author: John K. McDonald, July 2002
 
-#include "Common/AsciiString.h"
-#include "Common/GameAudio.h"
-#include "mss/mss.h"
-#include "WWLib/mutex.h"
+#pragma once
 
-class AudioEventRTS;
-class DynamicAudioEventRTS;
+#include "AudioDevice/DeviceAudioManager.h"
+
+#include "mss/mss.h"
 
 enum { MAXPROVIDERS = 64 };
-
-enum PlayingAudioType CPP_11(: Int)
-{
-	PAT_Sample,
-	PAT_3DSample,
-	PAT_Stream,
-	PAT_INVALID
-};
-
-enum PlayingStatus CPP_11(: Int)
-{
-	PS_Playing,
-	PS_Stopping, ///< Is about to be stopped
-	PS_Stopped, ///< Is about to be released
-};
-
-enum PlayingWhich CPP_11(: Int)
-{
-	PW_Attack,
-	PW_Sound,
-	PW_Decay,
-	PW_INVALID
-};
-
-struct PlayingAudio
-{
-	union
-	{
-		HSAMPLE m_sample;
-		H3DSAMPLE m_3DSample;
-		HSTREAM m_stream;
-	};
-
-	RefCountPtr<DynamicAudioEventRTS> m_audioEventRTS;
-	void *m_file; // The file that was opened to play this
-	PlayingAudioType m_type;
-	volatile PlayingStatus m_status; // This member is adjusted by another running thread.
-	Short m_framesFaded;
-	Bool m_fade;
-	volatile Bool m_rerequestOnNextUpdate;
-	volatile Bool m_requestStop; // Let the audio finish but stop looping if it is looping
-
-	PlayingAudio()
-		: m_sample(nullptr)
-		, m_audioEventRTS(nullptr)
-		, m_file(nullptr)
-		, m_type(PAT_INVALID)
-		, m_status(PS_Playing)
-		, m_framesFaded(0)
-		, m_fade(false)
-		, m_rerequestOnNextUpdate(false)
-		, m_requestStop(false)
-	{}
-
-	Bool isPlaying() const
-	{
-		return m_status == PS_Playing;
-	}
-
-	Bool isPlayingOrRequested() const
-	{
-		return m_status == PS_Playing || m_rerequestOnNextUpdate;
-	}
-
-	static_assert(sizeof(m_status) == sizeof(long), "Must be size of long, because it is used with Interlocked functions");
-};
 
 struct ProviderInfo
 {
@@ -103,93 +34,18 @@ struct ProviderInfo
 	Bool m_isValid;
 };
 
-struct OpenAudioFile
-{
-	AILSOUNDINFO m_soundInfo;
-	void *m_file;
-	UnsignedInt m_openCount;
-	UnsignedInt m_fileSize;
-
-	Bool m_compressed;	// if the file was compressed, then we need to free it with a miles function.
-
-	// Note: OpenAudioFile does not own this m_eventInfo, and should not delete it.
-	const AudioEventInfo *m_eventInfo;	// Not mutable, unlike the one on AudioEventRTS.
-};
-
-typedef std::hash_map< AsciiString, OpenAudioFile, rts::hash<AsciiString>, rts::equal_to<AsciiString>/**/> OpenFilesHash;
-typedef OpenFilesHash::iterator OpenFilesHashIt;
-
-class AudioFileCache
+// Plays the sounds of the game with the Miles Sound System.
+class MilesAudioManager : public DeviceAudioManager
 {
 	public:
-		AudioFileCache();
-
-		// Protected by mutex
-		virtual ~AudioFileCache();
-		void *openFile( AudioEventRTS *eventToOpenFrom );
-		void closeFile( void *fileToClose );
-		void setMaxSize( UnsignedInt size );
-		// End Protected by mutex
-
-		// Note: These functions should be used for informational purposes only. For speed reasons,
-		// they are not protected by the mutex, so they are not guaranteed to be valid if called from
-		// outside the audio cache. They should be used as a rough estimate only.
-		UnsignedInt getCurrentlyUsedSize() const { return m_currentlyUsedSize; }
-		UnsignedInt getMaxSize() const { return m_maxSize; }
-
-	protected:
-		void releaseOpenAudioFile( OpenAudioFile *fileToRelease );
-
-		// This function will return TRUE if it was able to free enough space, and FALSE otherwise.
-		Bool freeEnoughSpaceForSample(const OpenAudioFile& sampleThatNeedsSpace);
-
-		OpenFilesHash m_openFiles;
-		UnsignedInt m_currentlyUsedSize;
-		UnsignedInt m_maxSize;
-		HANDLE m_mutex;
-		const char *m_mutexName;
-};
-
-class MilesAudioManager : public AudioManager
-{
-
-	public:
-#if defined(RTS_DEBUG)
-		virtual void audioDebugDisplay(DebugDisplayInterface *dd, void *, FILE *fp = nullptr ) override;
-		virtual AudioHandle addAudioEvent( const AudioEventRTS *eventToAdd ) override; ///< Add an audio event (event must be declared in an INI file)
-#endif
-
-		// from AudioDevice
-		virtual void init() override;
-		virtual void postProcessLoad() override;
-		virtual void reset() override;
-		virtual void update() override;
-
 		MilesAudioManager();
 		virtual ~MilesAudioManager() override;
 
-		virtual AsciiString nextMusicTrack() override;
-		virtual AsciiString prevMusicTrack() override;
-		virtual Bool isMusicPlaying() const override;
-		virtual Bool hasMusicTrackCompleted( const AsciiString& trackName, Int numberOfTimes ) const override;
+		virtual void init() override;
 
 		virtual void openDevice() override;
 		virtual void closeDevice() override;
 		virtual void *getDevice() override { return m_digitalHandle; }
-
-		virtual void stopAudio( AudioAffect which ) override;
-		virtual void pauseAudio( AudioAffect which ) override;
-		virtual void resumeAudio( AudioAffect which ) override;
-		virtual void pauseAmbient( Bool shouldPause ) override;
-
-		virtual void killAudioEventImmediately( AudioHandle audioEvent ) override;
-
-		///< Return whether the current audio is playing or not.
-		///< NOTE NOTE NOTE !!DO NOT USE THIS IN FOR GAMELOGIC PURPOSES!! NOTE NOTE NOTE
-		virtual Bool isCurrentlyPlaying( AudioHandle handle ) override;
-
-		virtual void notifyOfAudioCompletion( UnsignedInt handle, UnsignedInt flags ) override; ///< Is called on MSS Timer thread
-		virtual PlayingAudio *findPlayingAudioFrom( UnsignedInt handle, UnsignedInt flags );
 
 		virtual UnsignedInt getProviderCount() const override;
 		virtual AsciiString getProviderName( UnsignedInt providerNum ) const override;
@@ -203,34 +59,6 @@ class MilesAudioManager : public AudioManager
  		virtual void *getHandleForBink() override;
  		virtual void releaseHandleForBink() override;
 
-		virtual void friend_forcePlayAudioEventRTS(const AudioEventRTS* eventToPlay) override;
-
-		virtual UnsignedInt getNum2DSamples() const override;
-		virtual UnsignedInt getNum3DSamples() const override;
-		virtual UnsignedInt getNumStreams() const override;
-		virtual UnsignedInt getNumAvailable2DSamples() const override;
-		virtual UnsignedInt getNumAvailable3DSamples() const override;
-
-		virtual Bool doesViolateLimit( AudioEventRTS *event ) const override;
-		virtual Bool isPlayingLowerPriority( AudioEventRTS *event ) const override;
-		virtual Bool isPlayingAlready( AudioEventRTS *event ) const override;
-		virtual Bool isObjectPlayingVoice( UnsignedInt objID ) const override;
-		Bool killLowestPrioritySoundImmediately( AudioEventRTS *event );
-		AudioEventRTS* findLowestPrioritySound( AudioEventRTS *event );
-
-		virtual void adjustVolumeOfPlayingAudio(AsciiString eventName, Real newVolume) override;
-
-		virtual void removePlayingAudio( AsciiString eventName ) override;
-		virtual void removeAllDisabledAudio() override;
-
-		virtual void processRequestList() override;
-		virtual void processPlayingList();
-		virtual void processFadingList();
-
-		Bool shouldProcessRequestThisFrame( AudioRequest *req ) const;
-		void adjustRequest( AudioRequest *req );
-		Bool checkForSample( AudioRequest *req );
-
 		virtual void setHardwareAccelerated(Bool accel) override;
 		virtual void setSpeakerSurround(Bool surround) override;
 
@@ -239,61 +67,51 @@ class MilesAudioManager : public AudioManager
 
 		virtual Real getFileLengthMS( AsciiString strToLoad ) const override;
 
-		virtual void closeAnySamplesUsingFile( const void *fileToClose ) override;
+		virtual Bool decodeSampleFile( OpenAudioFile& file, Bool isPositional, const AsciiString& filename ) override;
+		virtual void freeDecodedSample( void *data ) override;
 
 	protected:
-		// 3-D functions
 		virtual void setDeviceListenerPosition() override;
-		const Coord3D *getCurrentPositionFromEvent( AudioEventRTS *event );
-		Bool isOnScreen( const Coord3D *pos ) const;
-		Real getEffectiveVolume(AudioEventRTS *event) const;
 
-		// Looping functions
-		Bool startNextLoop( PlayingAudio *playing );
+		virtual void prepareSample( AudioSample *sample, const SampleSettings& settings ) override;
+		virtual void startSample( AudioSample *sample, const void *data ) override;
+		virtual void stopSample( AudioSample *sample ) override;
+		virtual void pauseSample( AudioSample *sample ) override;
+		virtual void resumeSample( AudioSample *sample ) override;
+		virtual void setSampleVolume( AudioSample *sample, Real volume ) override;
+		virtual void releaseSample( AudioSample *sample ) override;
 
-		void playStream( AudioEventRTS *event, HSTREAM stream );
-		// Returns the file handle for attachment to the PlayingAudio structure
-		void *playSample( AudioEventRTS *event, HSAMPLE sample );
-		void *playSample3D( AudioEventRTS *event, H3DSAMPLE sample3D );
+		virtual void startSample( AudioSample3D *sample, const void *data, const Sample3DSettings& settings ) override;
+		virtual void stopSample( AudioSample3D *sample ) override;
+		virtual void pauseSample( AudioSample3D *sample ) override;
+		virtual void resumeSample( AudioSample3D *sample ) override;
+		virtual void setSampleVolume( AudioSample3D *sample, Real volume ) override;
+		virtual void setSamplePosition( AudioSample3D *sample, const Coord3D& position ) override;
+		virtual void releaseSample( AudioSample3D *sample ) override;
+
+		virtual AudioStream *openStream( const AsciiString& filename ) override;
+		virtual void startStream( AudioStream *stream, Bool loopForever ) override;
+		virtual void pauseStream( AudioStream *stream ) override;
+		virtual void resumeStream( AudioStream *stream ) override;
+		virtual void setStreamVolume( AudioStream *stream, Real volume ) override;
+		virtual Int getStreamCompletedLoopCount( const AudioStream *stream ) const override;
+		virtual void closeStream( AudioStream *stream ) override;
+
+		virtual void playForcedAudio( const AsciiString& filename, Real volume ) override;
+		virtual void stopForcedAudio() override;
+
+#if defined(RTS_DEBUG)
+		virtual AsciiString getDeviceName() const override;
+		virtual Int getDeviceLatency() const override;
+		virtual Int getSampleChannel( AudioSample *sample ) const override;
+		virtual Int getSampleChannel( AudioSample3D *sample ) const override;
+#endif
 
 		void buildProviderList();
 		void createListener();
 		void initDelayFilter();
 		Bool isValidProvider();
 		void initSamplePools();
-		void processRequest( AudioRequest *req );
-
-		void playAudioEvent( AudioRequest* req );
-		void stopAudioEvent( AudioHandle handle );
-		void pauseAudioEvent( AudioHandle handle );
-
-		void *loadFileForRead( AudioEventRTS *eventToLoadFrom );
-		void closeFile( void *fileRead );
-
-		PlayingAudio *allocatePlayingAudio();
-		void releaseMilesHandles( PlayingAudio *playing );
-		void releasePlayingAudio( PlayingAudio *playing );
-		void stopPlayingAudio( PlayingAudio *playing );
-		void rerequestPlayingAudio( PlayingAudio *playing );
-		void rerequestPlayingAudioWhenSignalled( PlayingAudio *playing );
-		void fadePlayingAudio( PlayingAudio *playing );
-
-		PlayingAudio *findActiveMusic( const AsciiString *trackName = nullptr );
-		const PlayingAudio *findActiveMusic( const AsciiString* trackName = nullptr ) const;
-
-		void releasePlayingAudioInListIfStopped(std::list<PlayingAudio *> &list, CriticalSectionClass &cs);
-		void stopAllAudioImmediately();
-		void freeAllMilesHandles();
-
-		HSAMPLE getAvailable2DSample( AudioEventRTS *event );
-		H3DSAMPLE getAvailable3DSample( AudioEventRTS *event );
-
-		void adjustPlayingVolume( PlayingAudio *audio );
-
-		void stopAllSpeech();
-
-		void initFilters( HSAMPLE sample, AudioEventRTS *eventInfo );
-		void initFilters3D( H3DSAMPLE sample, AudioEventRTS *eventInfo, const Coord3D *pos );
 
 	protected:
 		ProviderInfo m_provider3D[MAXPROVIDERS];
@@ -312,44 +130,10 @@ class MilesAudioManager : public AudioManager
 		// This is a list of all handles that are forcibly played. They always play as UI sounds.
 		std::list<HAUDIO> m_audioForcePlayed;
 
-		// Available handles for play. Note that there aren't handles open in advance for
-		// streaming things, only 2-D and 3-D sounds.
-		std::vector<HSAMPLE> m_availableSamples;
-		std::vector<H3DSAMPLE> m_available3DSamples;
-
-		// Currently Playing audio. Useful if we have to preempt it.
-		// This should rarely if ever happen, as we mirror this in Sounds, and attempt to
-		// keep preemption from taking place here.
-		std::list<PlayingAudio *> m_playingSounds;
-		std::list<PlayingAudio *> m_playing3DSounds;
-		std::list<PlayingAudio *> m_playingStreams;
-
-		// Currently fading music. We just let it finish fading, then release it.
-		std::list<PlayingAudio *> m_fadingAudio;
-
-		// TheSuperHackers @fix Erasing from PlayingAudio lists on main thread is not safe when the MSS Timer thread
-		// needs to iterate the same lists. The critical sections are used to guard writes that will invalidate iterators.
-		CriticalSectionClass m_playingSoundsCS;
-		CriticalSectionClass m_playing3DSoundsCS;
-		CriticalSectionClass m_playingStreamsCS;
-		CriticalSectionClass m_fadingAudioCS;
-
-		AudioFileCache *m_audioCache;
 		PlayingAudio *m_binkHandle;
-		UnsignedInt m_num2DSamples;
-		UnsignedInt m_num3DSamples;
-		UnsignedInt m_numStreams;
 
 		Bool m_deviceOpened;
 		Bool m_milesLoaded;
-
-#if defined(RTS_DEBUG)
-		typedef std::set<AsciiString> SetAsciiString;
-		typedef SetAsciiString::iterator SetAsciiStringIt;
-		SetAsciiString m_allEventsLoaded;
-		void dumpAllAssetsUsed();
-#endif
-
 };
 
 // TheSuperHackers @feature helmutbuhler 17/05/2025 AudioManager that does almost nothing. Useful for headless mode.
@@ -372,7 +156,7 @@ class MilesAudioManagerDummy : public MilesAudioManager
 	//virtual void openDevice() override {}
 	//virtual void closeDevice() override {}
 	//virtual void* getDevice() override { return nullptr; }
-	virtual void notifyOfAudioCompletion(UnsignedInt audioCompleted, UnsignedInt flags) override {}
+	virtual void notifyOfAudioCompletion(void* audioCompleted, UnsignedInt flags) override {}
 	virtual UnsignedInt getProviderCount() const override { return 0; };
 	virtual AsciiString getProviderName(UnsignedInt providerNum) const override { return AsciiString::TheEmptyString; }
 	virtual UnsignedInt getProviderIndex(AsciiString providerName) const override { return 0; }
