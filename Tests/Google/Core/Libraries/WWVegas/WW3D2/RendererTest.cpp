@@ -254,8 +254,6 @@ TEST_F(RendererTest, DrawsPointSprites)
     m_texture->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
     m_material->Set_Lighting(false);
     m_shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
-    // The order of the corners must not matter.
-    m_shader.Set_Cull_Mode(ShaderClass::CULL_MODE_ENABLE);
 
     // The first point is not drawn. The second one is behind the viewer.
     DX8VertexBufferClass * points = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZ, 3,
@@ -308,6 +306,16 @@ TEST_F(RendererTest, DrawsPointSprites)
     expect_width(12);
     draw(12.5f, 0.0f, 64.0f);
     expect_width(4);
+
+    // A sprite has no back.
+    for (RenderCullMode mode : {RenderCullMode_Clockwise, RenderCullMode_CounterClockwise})
+    {
+        Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+        Renderer::Set_Cull_Mode(mode);
+        Renderer::Draw_Point_Sprites(1, 2, 25.0f, 0.0f, 64.0f);
+        expect_width(8);
+    }
+    ShaderClass::Invalidate();
 
     // The state that the sprites change is as before.
     Renderer::Set_Vertex_Buffer(m_vertices);
