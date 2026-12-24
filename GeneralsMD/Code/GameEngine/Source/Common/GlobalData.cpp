@@ -1007,6 +1007,8 @@ GlobalData::GlobalData()
 	m_aiMatchSeed = 0;
 	m_aiMatchMaxMinutes = 60;
 	m_aiMatchReplayName.clear();
+	m_aiMatchSaveFrame = 0;
+	m_aiMatchLoadName.clear();
 
 	for (i = LEVEL_FIRST; i <= LEVEL_LAST; ++i)
 		m_healthBonus[i] = 1.0f;

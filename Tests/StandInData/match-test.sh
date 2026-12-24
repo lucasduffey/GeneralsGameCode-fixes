@@ -4,7 +4,9 @@
 # the one of this match, and Replays/StandInMatch.rep, which was recorded on another system. A replay holds check sums of
 # the whole match, so both only pass when this program calculates exactly the same as the one that recorded them.
 # Usage: match-test.sh <path to generalszh>
-# RECORD can name a file for a copy of the replay of this match.
+# After that it saves the game in the middle of the match, loads it again and lets the match end. It does the same with
+# Saves/StandInMatch.sav, which was saved on another system. Both must end the same.
+# RECORD can name a file for a copy of the replay of this match, and RECORD_SAVE one for a copy of the save.
 # On Windows, run it in Git Bash. The game keeps its replays in the Documents folder of the user there.
 
 set -u
@@ -39,8 +41,12 @@ run()
 	return "$status"
 }
 
-run -aimatch StandInMap -aiplayer StandInRed:Easy:1 -aiplayer StandInBlue:Easy:2 \
-	-aimatchseed 1 -aimatchminutes 5 -aimatchreplay ThisMatch || fail "The match ended with exit code $?"
+play()
+{
+	run -aimatch StandInMap -aiplayer StandInRed:Easy:1 -aiplayer StandInBlue:Easy:2 -aimatchseed 1 -aimatchminutes 5 "$@"
+}
+
+play -aimatchreplay ThisMatch || fail "The match ended with exit code $?"
 grep "^AI Match" "$work/output.txt"
 grep -q "^AI Match Result: Winner" "$work/output.txt" || fail "Nobody has won the match"
 
@@ -65,4 +71,24 @@ for name in ThisMatch StandInMatch; do
 	echo "The replay $name matches: $(grep "Game Time: " "$work/output.txt" | tail -n 1)"
 done
 
-echo "PASSED: The match was won and both replays gave the same match"
+# Units move, shoot, build and train in this frame.
+save_frame=1500
+play -aimatchsave "$save_frame" || fail "The match did not go on after loading its own save, exit code $?"
+grep "^AI Match Loaded" "$work/output.txt" || fail "The match was not loaded"
+grep -E "^AI Match (Score|Built|Last CRC|Result|End Frame)" "$work/output.txt" > "$work/own-save.txt"
+grep -q "^AI Match Result: Winner" "$work/own-save.txt" || fail "Nobody has won the match after loading"
+
+save=$(sed -n 's/^AI Match Save: //p' "$work/output.txt" | tr '\\' '/')
+[ -f "$save" ] || fail "There is no save at $save"
+if [ -n "${RECORD_SAVE:-}" ]; then
+	cp "$save" "$RECORD_SAVE" || exit 1
+fi
+cp "$source/Saves/StandInMatch.sav" "$(dirname "$save")" || exit 1
+
+play -aimatchsave "$save_frame" -aimatchload StandInMatch.sav || fail "The match did not go on after loading the recorded save, exit code $?"
+grep "^AI Match Loaded" "$work/output.txt" || fail "The recorded save was not loaded"
+grep -E "^AI Match (Score|Built|Last CRC|Result|End Frame)" "$work/output.txt" > "$work/recorded-save.txt"
+diff "$work/own-save.txt" "$work/recorded-save.txt" || fail "The match ended differently after loading the recorded save"
+grep "^AI Match Last CRC" "$work/recorded-save.txt"
+
+echo "PASSED: The match was won, both replays gave the same match, and both saves went on the same"

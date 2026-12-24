@@ -30,12 +30,17 @@ Tests/StandInData/match-test.sh build/native/GeneralsMD/generalszh
 One is the replay of that match. The other, `Replays/StandInMatch.rep`, was recorded on Linux with an x64 processor.
 A replay holds check sums of the whole match, so the test fails on a system that calculates anything differently.
 
-The test also runs on Windows, in Git Bash. The program must be built with `-DRTS_BUILD_OPTION_RETAIL_COMPATIBLE_GAME=OFF`,
-because the default there calculates like the original game. The two replays then stay in the replay folder of the user.
+Then it saves the game in the middle of the match, loads it and lets the match end. It does the same with
+`Saves/StandInMatch.sav`, which was saved on Linux, and both must end the same. After loading, the match goes on a little
+differently than without, on every system, because the game does not restore everything exactly.
 
-A change of the game logic, the units or the map can make the recorded replay useless. When such a change is intended,
+The test also runs on Windows, in Git Bash. The program must be built with `-DRTS_BUILD_OPTION_RETAIL_COMPATIBLE_GAME=OFF`,
+because the default there calculates like the original game. The replays and saves then stay in the folder of the user.
+
+A change of the game logic, the units or the map can make the recorded replay and save useless. When such a change is intended,
 record it again:
 
 - After a change of the map, let a debug build write `Maps/MapCache.ini` again: copy `Data`, `Maps` and `Window` next to
   the program and start it with `-headless -buildmapcache`.
-- Run `RECORD=Tests/StandInData/Replays/StandInMatch.rep Tests/StandInData/match-test.sh <program>`.
+- Run `match-test.sh` with `RECORD=Tests/StandInData/Replays/StandInMatch.rep` and
+  `RECORD_SAVE=Tests/StandInData/Saves/StandInMatch.sav`.

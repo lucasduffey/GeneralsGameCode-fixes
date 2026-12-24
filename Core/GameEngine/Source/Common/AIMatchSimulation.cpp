@@ -22,6 +22,7 @@
 
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
+#include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "Common/MultiplayerSettings.h"
@@ -318,6 +319,49 @@ void printScores(size_t numPlayers)
 	fflush(stdout);
 }
 
+// Saves the match and goes on with what comes back from the disk. With a load name it goes on with that save instead,
+// which can come from another system.
+Bool saveAndLoad(const AsciiString &saveName, const AsciiString &loadName)
+{
+	const SaveResult saveResult = TheGameState->saveGame(saveName, UNITEXT("AI Match"), SAVE_FILE_TYPE_NORMAL);
+	if (saveResult.saveCode != SC_OK)
+	{
+		printf("Cannot save \"%s\", error %d\n", saveName.str(), static_cast<int>(saveResult.saveCode));
+		return FALSE;
+	}
+	printf("AI Match Save: %s\n", TheGameState->getFilePathInSaveDirectory(saveName).str());
+	fflush(stdout);
+
+	AvailableGameInfo gameInfo;
+	gameInfo.filename = loadName.isEmpty() ? saveName : loadName;
+	gameInfo.next = nullptr;
+	gameInfo.prev = nullptr;
+
+	SaveCode loadCode = SC_FILE_NOT_FOUND;
+	if (TheGameState->doesSaveGameExist(gameInfo.filename))
+	{
+		// This throws when the file is not a save.
+		try
+		{
+			TheGameState->getSaveGameInfoFromFile(gameInfo.filename, &gameInfo.saveGameInfo);
+			loadCode = TheGameState->loadGame(gameInfo);
+		}
+		catch (...)
+		{
+			loadCode = SC_INVALID_DATA;
+		}
+	}
+	if (loadCode != SC_OK || !TheGameLogic->isInGame())
+	{
+		printf("Cannot load \"%s\", error %d\n", gameInfo.filename.str(), static_cast<int>(loadCode));
+		return FALSE;
+	}
+
+	printf("AI Match Loaded: Frame %u CRC %8.8X\n", TheGameLogic->getFrame(), TheGameLogic->getCRC(CRC_RECALC));
+	fflush(stdout);
+	return TRUE;
+}
+
 void printTimes(UnsignedInt frame, DWORD startTimeMillis)
 {
 	const UnsignedInt gameTimeSec = frame / LOGICFRAMES_PER_SECOND;
@@ -414,6 +458,11 @@ int AIMatchSimulation::simulateMatch()
 
 	// A map.ini can put a GlobalData override in place for the duration of the game, so take what is needed later now.
 	const AsciiString replayCopyName = TheGlobalData->m_aiMatchReplayName;
+	const AsciiString loadName = TheGlobalData->m_aiMatchLoadName;
+	UnsignedInt saveFrame = static_cast<UnsignedInt>(TheGlobalData->m_aiMatchSaveFrame);
+	// Named after the replay, so that matches at the same time do not share it.
+	AsciiString saveName = RecorderClass::getLastReplayFileName();
+	saveName.concat(".sav");
 
 	// Start the game like the skirmish menu does, see reallyDoStart in SkirmishGameOptionsMenu.cpp.
 	TheWritableGlobalData->m_mapName = mapName;
@@ -508,6 +557,17 @@ int AIMatchSimulation::simulateMatch()
 		// This is the logic CRC of the last frame that the logic has computed one for. It is the same value
 		// that goes into the replay, and it makes it easy to see whether two matches ran identically.
 		lastCRC = TheGameLogic->getCRC();
+
+		if (saveFrame != 0 && frame >= saveFrame && !hasRequestedExit)
+		{
+			saveFrame = 0;
+			if (!saveAndLoad(saveName, loadName))
+			{
+				hasError = TRUE;
+				break;
+			}
+			lastCRC = TheGameLogic->getCRC();
+		}
 
 		if (frame != lastFrame)
 		{
