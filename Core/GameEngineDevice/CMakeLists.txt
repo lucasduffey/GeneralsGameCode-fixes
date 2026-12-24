@@ -42,6 +42,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Include/W3DDevice/GameClient/W3DDynamicLight.h
 #    Include/W3DDevice/GameClient/W3DFileSystem.h
     Include/W3DDevice/GameClient/W3DGadget.h
+    Include/W3DDevice/GameClient/W3DFixedFunctionShaders.h
 #    Include/W3DDevice/GameClient/W3DGameClient.h
     Include/W3DDevice/GameClient/W3DGameFont.h
     Include/W3DDevice/GameClient/W3DGameWindow.h
@@ -140,6 +141,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/W3DDynamicLight.cpp
     Source/W3DDevice/GameClient/W3DHardwareRequirements.cpp
 #    Source/W3DDevice/GameClient/W3DFileSystem.cpp
+    Source/W3DDevice/GameClient/W3DFixedFunctionShaders.cpp
 #    Source/W3DDevice/GameClient/W3DGameClient.cpp
 #    Source/W3DDevice/GameClient/W3DInGameUI.cpp
     Source/W3DDevice/GameClient/W3DParticleSys.cpp

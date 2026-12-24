@@ -143,6 +143,38 @@ unsigned Stencil_Reference = 0;
 IDirect3DBaseTexture8 * Bound_Textures[STAGE_COUNT] = {}; // Holds references.
 SamplerState Samplers[STAGE_COUNT];
 
+StageOperation To_Stage_Operation(RenderStageOp op)
+{
+    switch (op)
+    {
+    case RenderStageOp_SelectArg1:
+        return StageOperation_SelectArg1;
+    case RenderStageOp_SelectArg2:
+        return StageOperation_SelectArg2;
+    case RenderStageOp_Modulate:
+        return StageOperation_Modulate;
+    case RenderStageOp_BlendCurrentAlpha:
+        return StageOperation_BlendCurrentAlpha;
+    default:
+        return StageOperation_Disable;
+    }
+}
+
+StageArgument To_Stage_Argument(RenderStageArg arg)
+{
+    switch (arg)
+    {
+    case RenderStageArg_Diffuse:
+        return StageArgument_Diffuse;
+    case RenderStageArg_DiffuseAlpha:
+        return StageArgument_DiffuseAlpha;
+    case RenderStageArg_Texture:
+        return StageArgument_Texture;
+    default:
+        return StageArgument_Current;
+    }
+}
+
 // A feature that is missing here is reported once.
 void Report_Missing(const char * feature)
 {
@@ -1326,6 +1358,40 @@ void Renderer::Set_Texture_Border_Address(unsigned stage, unsigned /*argb*/)
 {
     Report_Missing("Border colors");
     Set_Texture_Address(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+}
+
+void Renderer::Set_Texture_Stage_Color_Op(unsigned stage, RenderStageOp op)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.color_stage[stage].operation = To_Stage_Operation(op);
+    }
+}
+
+void Renderer::Set_Texture_Stage_Color_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.color_stage[stage].argument1 = To_Stage_Argument(arg1);
+        GPUBackend::Pixel.color_stage[stage].argument2 = To_Stage_Argument(arg2);
+    }
+}
+
+void Renderer::Set_Texture_Stage_Alpha_Op(unsigned stage, RenderStageOp op)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.alpha_stage[stage].operation = To_Stage_Operation(op);
+    }
+}
+
+void Renderer::Set_Texture_Stage_Alpha_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2)
+{
+    if (stage < STAGE_COUNT)
+    {
+        GPUBackend::Pixel.alpha_stage[stage].argument1 = To_Stage_Argument(arg1);
+        GPUBackend::Pixel.alpha_stage[stage].argument2 = To_Stage_Argument(arg2);
+    }
 }
 
 void Renderer::Set_Texture_Stage_Modulate(unsigned stage)

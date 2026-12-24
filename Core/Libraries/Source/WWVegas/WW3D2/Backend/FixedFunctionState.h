@@ -58,7 +58,8 @@ enum StageArgument : std::int32_t
     StageArgument_Diffuse,
     StageArgument_Texture,
     StageArgument_Constant,
-    StageArgument_ConstantAlpha
+    StageArgument_ConstantAlpha,
+    StageArgument_DiffuseAlpha
 };
 
 struct Stage

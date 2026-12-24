@@ -108,6 +108,42 @@ static unsigned To_D3D_Texture_Transform_Flags(unsigned coord_count)
     return D3DTTFF_DISABLE;
 }
 
+static D3DTEXTUREOP To_D3D_Stage_Op(RenderStageOp op)
+{
+    switch (op)
+    {
+    case RenderStageOp_Disable:
+        return D3DTOP_DISABLE;
+    case RenderStageOp_SelectArg1:
+        return D3DTOP_SELECTARG1;
+    case RenderStageOp_SelectArg2:
+        return D3DTOP_SELECTARG2;
+    case RenderStageOp_Modulate:
+        return D3DTOP_MODULATE;
+    case RenderStageOp_BlendCurrentAlpha:
+        return D3DTOP_BLENDCURRENTALPHA;
+    }
+    WWASSERT(0);
+    return D3DTOP_DISABLE;
+}
+
+static unsigned To_D3D_Stage_Arg(RenderStageArg arg)
+{
+    switch (arg)
+    {
+    case RenderStageArg_Current:
+        return D3DTA_CURRENT;
+    case RenderStageArg_Diffuse:
+        return D3DTA_DIFFUSE;
+    case RenderStageArg_DiffuseAlpha:
+        return D3DTA_DIFFUSE | D3DTA_ALPHAREPLICATE;
+    case RenderStageArg_Texture:
+        return D3DTA_TEXTURE;
+    }
+    WWASSERT(0);
+    return D3DTA_CURRENT;
+}
+
 static D3DCMPFUNC To_D3D_Compare(RenderCompare compare)
 {
     switch (compare)
@@ -957,6 +993,32 @@ void Renderer::Set_Texture_Border_Address(unsigned stage, unsigned argb)
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BORDERCOLOR, argb);
+}
+
+void Renderer::Set_Texture_Stage_Color_Op(unsigned stage, RenderStageOp op)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, To_D3D_Stage_Op(op));
+}
+
+void Renderer::Set_Texture_Stage_Color_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG1, To_D3D_Stage_Arg(arg1));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, To_D3D_Stage_Arg(arg2));
+}
+
+void Renderer::Set_Texture_Stage_Alpha_Op(unsigned stage, RenderStageOp op)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, To_D3D_Stage_Op(op));
+}
+
+void Renderer::Set_Texture_Stage_Alpha_Args(unsigned stage, RenderStageArg arg1, RenderStageArg arg2)
+{
+    WWASSERT(stage < MAX_TEXTURE_STAGES);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAARG1, To_D3D_Stage_Arg(arg1));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAARG2, To_D3D_Stage_Arg(arg2));
 }
 
 void Renderer::Set_Texture_Stage_Modulate(unsigned stage)

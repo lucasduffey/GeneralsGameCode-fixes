@@ -23,6 +23,7 @@ const int ARG_DIFFUSE = 1;
 const int ARG_TEXTURE = 2;
 const int ARG_CONSTANT = 3;
 const int ARG_CONSTANT_ALPHA = 4;
+const int ARG_DIFFUSE_ALPHA = 5;
 
 const int COMPARE_NEVER = 0;
 const int COMPARE_LESS = 1;
@@ -63,6 +64,7 @@ vec4 argument(int source, vec4 current, vec4 texel)
     case ARG_TEXTURE: return texel;
     case ARG_CONSTANT: return constant_color;
     case ARG_CONSTANT_ALPHA: return constant_color.aaaa;
+    case ARG_DIFFUSE_ALPHA: return in_diffuse.aaaa;
     default: return current;
     }
 }
