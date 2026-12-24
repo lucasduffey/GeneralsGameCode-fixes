@@ -430,6 +430,20 @@ TEST_F(MiniaudioManagerTest, PlaysSpeechOnce)
 	EXPECT_FALSE(m_audio->isCurrentlyPlaying(handle));
 }
 
+// The data of the game can ask for this, but only effects can loop.
+TEST_F(MiniaudioManagerTest, SpeechDoesNotLoop)
+{
+	writeSound("Audio/Speech/hello.wav", 1000, 8192);
+	AudioEventInfo *info = addInfo("Hello", AT_Streaming, "hello.wav");
+	info->m_control = AC_LOOP;
+	info->m_loopCount = 3;
+
+	const AudioHandle handle = play("Hello");
+	EXPECT_NEAR(1000, countLoudFrames(mix(5000)), 2);
+	m_audio->update();
+	EXPECT_FALSE(m_audio->isCurrentlyPlaying(handle));
+}
+
 TEST_F(MiniaudioManagerTest, PlaysForcedAudio)
 {
 	writeSound("Audio/Sounds/brief.wav", 1000, 8192);

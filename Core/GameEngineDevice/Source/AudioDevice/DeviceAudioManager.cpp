@@ -2321,10 +2321,11 @@ Bool DeviceAudioManager::startNextLoop( PlayingAudio *playing )
 
 		if (playing->m_type == PAT_3DSample) {
 			playing->m_file = playSample3D(playing->m_audioEventRTS.Peek(), playing->m_3DSample);
-		} else {
+		} else if (playing->m_type == PAT_Sample) {
 			playing->m_file = playSample(playing->m_audioEventRTS.Peek(), playing->m_sample);
 		}
 
+		// TheSuperHackers @bugfix A stream does not loop here. Its handle was given to playSample, which needs a sample.
 		return playing->m_file != nullptr;
 	}
 	return false;
