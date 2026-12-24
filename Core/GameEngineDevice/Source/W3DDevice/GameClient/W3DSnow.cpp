@@ -21,15 +21,17 @@
 #include "W3DDevice/GameClient/W3DSnow.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "GameClient/View.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/dx8indexbuffer.h"
+#include "WW3D2/dx8vertexbuffer.h"
+#include "WW3D2/dx8fvf.h"
 #include "WW3D2/Renderer.h"
+#include "WW3D2/vertmaterial.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/assetmgr.h"
 
 
 
-#define D3DFVF_POINTVERTEX (D3DFVF_XYZ)
 #define SNOW_BUFFER_SIZE 4096	//size of vertex buffer holding particles.
 #define SNOW_BATCH_SIZE	2048	//we render at most this many particles per drawprimitive call.  This number * 6 must be less than 65536 to fit into index buffer.
 
@@ -42,7 +44,7 @@ W3DSnowManager::W3DSnowManager()
 {
 	m_indexBuffer=nullptr;
 	m_snowTexture=nullptr;
-	m_VertexBufferD3D=nullptr;
+	m_vertexBuffer=nullptr;
 }
 
 W3DSnowManager::~W3DSnowManager()
@@ -61,10 +63,7 @@ void W3DSnowManager::ReleaseResources()
 {
 	REF_PTR_RELEASE(m_snowTexture);
 
-	if (m_VertexBufferD3D)
-		m_VertexBufferD3D->Release();
-
-	m_VertexBufferD3D=nullptr;
+	REF_PTR_RELEASE(m_vertexBuffer);
 
 	REF_PTR_RELEASE(m_indexBuffer);
 }
@@ -79,24 +78,8 @@ Bool W3DSnowManager::ReAcquireResources()
 
 	if (TheWeatherSetting->m_usePointSprites && Renderer::Supports_Point_Sprites())
 	{
-		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-
-		DEBUG_ASSERTCRASH(m_pDev, ("Trying to ReAcquireResources on W3DSnowManager without device"));
-
-		if (m_VertexBufferD3D == nullptr)
-		{
-			// Create vertex buffer
-
-			if (FAILED(m_pDev->CreateVertexBuffer
-			(
-				SNOW_BUFFER_SIZE*sizeof(POINTVERTEX),
-				D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC|D3DUSAGE_POINTS,
-				D3DFVF_POINTVERTEX,
-				D3DPOOL_DEFAULT,
-				&m_VertexBufferD3D
-			)))
-				return FALSE;
-		}
+		m_vertexBuffer=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZ,SNOW_BUFFER_SIZE,
+			(DX8VertexBufferClass::UsageType)(DX8VertexBufferClass::USAGE_DYNAMIC|DX8VertexBufferClass::USAGE_POINTS)));
 	}
 	else
 	{
@@ -268,10 +251,9 @@ void W3DSnowManager::renderSubBox(RenderInfoClass &rinfo, Int originX, Int origi
 		if((m_dwBase + batchSize) > m_dwDiscard)
 			m_dwBase = 0;
 
-		POINTVERTEX* verts;
-
-		if(m_VertexBufferD3D->Lock(m_dwBase * sizeof(POINTVERTEX), batchSize * sizeof(POINTVERTEX),
-			(unsigned char **) &verts, m_dwBase ? D3DLOCK_NOOVERWRITE : D3DLOCK_DISCARD) != D3D_OK )
+		POINTVERTEX* verts = (POINTVERTEX *)Renderer::Lock_Vertices(m_vertexBuffer, m_dwBase, batchSize,
+			m_dwBase ? RENDER_LOCK_NOOVERWRITE : RENDER_LOCK_DISCARD);
+		if (!verts)
 			return;	//couldn't lock buffer.
 
 		Int numberInBatch=0;
@@ -311,12 +293,11 @@ void W3DSnowManager::renderSubBox(RenderInfoClass &rinfo, Int originX, Int origi
 		}
 
 flush_particles:
-		m_VertexBufferD3D->Unlock();
+		Renderer::Unlock_Vertices(m_vertexBuffer);
 		//Render any particles that may be queued up.
 		if (numberInBatch)
 		{
-			Debug_Statistics::Record_DX8_Polys_And_Vertices(numberInBatch*2,numberInBatch*4,ShaderClass::_PresetOpaqueShader);
-			DX8Wrapper::_Get_D3D_Device8()->DrawPrimitive( D3DPT_POINTLIST, m_dwBase, numberInBatch);
+			Renderer::Draw_Point_Sprites(m_dwBase, numberInBatch, m_pointSize, m_minPointSize, m_maxPointSize);
 			totalPart -= numberInBatch;
 			m_dwBase += numberInBatch;
 		}
@@ -404,7 +385,7 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	REF_PTR_RELEASE(vmat);
 
 	//make sure we have all the resources we need
-	if (usePointSprites && !m_VertexBufferD3D)
+	if (usePointSprites && !m_vertexBuffer)
 		ReAcquireResources();
 
 	if (!usePointSprites && !m_indexBuffer)
@@ -418,22 +399,7 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 		return;
 	}
 
-	Vector3 snowCenter;
-
-	Renderer::Apply_Render_State_Changes();
-
-    // Set the render states for using point sprites
-	DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSPRITEENABLE, TRUE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALEENABLE,  TRUE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE,     F2DW(m_pointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE_MIN, F2DW(m_minPointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE_MAX, F2DW(m_maxPointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_A,  F2DW(0.00f) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_B,  F2DW(0.00f) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_C,  F2DW(1.00f) );
-
-	DX8Wrapper::_Get_D3D_Device8()->SetStreamSource( 0, m_VertexBufferD3D, sizeof(POINTVERTEX) );
-    DX8Wrapper::_Get_D3D_Device8()->SetVertexShader( D3DFVF_POINTVERTEX );
+	Renderer::Set_Vertex_Buffer(m_vertexBuffer);
 	m_dwBase = SNOW_BUFFER_SIZE;	//start with a new vertex buffer each frame.
 
 	m_leafDim = 45;	//cull boxes that are 20x20 emitters in size. Making them much smaller will result in too many draw calls.
@@ -443,11 +409,6 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	//Enlarge culling bounds to compensate.
 	m_cullOverscan = m_amplitude+m_quadSize;
 	renderSubBox(rinfo,cubeOriginX,cubeOriginY,cubeDimX,cubeDimY);
-
-	// Reset render states
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSPRITEENABLE, FALSE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALEENABLE,  FALSE );
-
 }
 
 /**For hardware that doesn't support point sprites*/

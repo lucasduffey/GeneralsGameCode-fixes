@@ -94,9 +94,15 @@ public:
     // While a texture is the target, draw calls that also read it read opaque black.
     bool Set_Target(const std::shared_ptr<GPUTexture> & texture);
     void Set_Viewport(const RenderViewport & viewport);
+    // The viewport within the limits of the target.
+    const RenderViewport & Get_Viewport() const;
     // Clears the viewport. The color is RGBA. The stencil buffer is cleared together with the depth.
     void Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil);
     void Draw(const GPUDraw & draw);
+
+    // Copies the picture, with everything drawn to it so far, to a texture of the same size that Create_Target_Texture
+    // made. The target stays the same.
+    bool Copy_Picture(const std::shared_ptr<GPUTexture> & texture);
 
     // Draws everything since the last call.
     bool End_Frame();

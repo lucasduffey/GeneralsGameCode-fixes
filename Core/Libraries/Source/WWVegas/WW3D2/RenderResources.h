@@ -40,7 +40,8 @@ enum RenderBufferUsage_ CPP_11(: RenderBufferUsage)
     RenderBufferUsage_Default = 0,
     RenderBufferUsage_Dynamic = 1 << 0,
     RenderBufferUsage_SoftwareProcessing = 1 << 1,
-    RenderBufferUsage_NPatches = 1 << 2
+    RenderBufferUsage_NPatches = 1 << 2,
+    RenderBufferUsage_Points = 1 << 3 // For Renderer::Draw_Point_Sprites. Only for vertex buffers.
 };
 
 enum RenderPool

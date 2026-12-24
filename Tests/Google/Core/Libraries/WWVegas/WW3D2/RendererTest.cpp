@@ -240,3 +240,93 @@ TEST_F(RendererTest, DrawsFromFirstLevel)
     RenderResources::Set_Texture_First_Level(image, 0);
     Expect_Color(Draw(), 0xffff0000);
 }
+
+// The picture is 16 pixels high, so a point at a distance of 50 is 16 / 50 pixels wide for every unit of its size.
+TEST_F(RendererTest, DrawsPointSprites)
+{
+    const std::uint32_t RED = 0xffff0000;
+    const std::uint32_t GREEN = 0xff00ff00;
+    const std::uint32_t BLUE = 0xff0000ff;
+    const std::uint32_t WHITE = 0xffffffff;
+    m_texture = NEW_REF(TextureClass, (64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    Fill(m_texture, [=](std::uint32_t x, std::uint32_t y) { return y < 32 ? (x < 32 ? RED : GREEN) : (x < 32 ? BLUE : WHITE); });
+    m_texture->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    m_texture->Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+    m_material->Set_Lighting(false);
+    m_shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
+
+    // The first point is not drawn. The second one is behind the viewer.
+    DX8VertexBufferClass * points = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZ, 3,
+        DX8VertexBufferClass::UsageType(DX8VertexBufferClass::USAGE_DYNAMIC | DX8VertexBufferClass::USAGE_POINTS)));
+    const Vector3 positions[] = {Vector3(0, 0, -25), Vector3(0, 0, 30), Vector3(0, 0, -30)};
+    void * memory = Renderer::Lock_Vertices(points, 0, 3, RENDER_LOCK_DISCARD);
+    ASSERT_NE(memory, nullptr);
+    std::memcpy(memory, positions, sizeof(positions));
+    Renderer::Unlock_Vertices(points);
+
+    // The points move 20 units away from the viewer, so that the last one is at a distance of 50.
+    Matrix4x4 world(true);
+    world[2][3] = -20.0f;
+    Matrix4x4 projection(true);
+    projection.Init_Perspective(1.0f, 1.0f, 1.0f, 100.0f);
+    const auto draw = [&](float size, float min_pixels, float max_pixels)
+    {
+        Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+        Renderer::Set_Transform(RenderTransform_Projection, projection);
+        Renderer::Set_Transform(RenderTransform_World, world);
+        Renderer::Set_Transform(RenderTransform_View, Matrix4x4(true));
+        Renderer::Set_Shader(m_shader);
+        Renderer::Set_Material(m_material);
+        Renderer::Set_Texture(0, m_texture);
+        Renderer::Set_Vertex_Buffer(points);
+        Renderer::Draw_Point_Sprites(1, 2, size, min_pixels, max_pixels);
+    };
+    // The width of the square, seen in the row above the middle.
+    const auto expect_width = [](int width)
+    {
+        for (int x = 0; x < SIZE; ++x)
+        {
+            const bool is_inside = x >= SIZE / 2 - width / 2 && x < SIZE / 2 + width / 2;
+            EXPECT_EQ(Finish(x, SIZE / 2 - 1) != BLACK, is_inside) << "pixel " << x << " for width " << width;
+        }
+    };
+
+    Renderer::Begin_Scene();
+    draw(25.0f, 0.0f, 64.0f);
+    expect_width(8);
+    Expect_Color(Finish(4, 4), RED);
+    Expect_Color(Finish(11, 4), GREEN);
+    Expect_Color(Finish(4, 11), BLUE);
+    Expect_Color(Finish(11, 11), WHITE);
+    Expect_Color(Finish(4, 3), BLACK);
+    Expect_Color(Finish(4, 12), BLACK);
+    draw(25.0f, 0.0f, 4.0f);
+    expect_width(4);
+    draw(25.0f, 12.0f, 64.0f);
+    expect_width(12);
+    draw(12.5f, 0.0f, 64.0f);
+    expect_width(4);
+
+    // A sprite has no back.
+    for (RenderCullMode mode : {RenderCullMode_Clockwise, RenderCullMode_CounterClockwise})
+    {
+        Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+        Renderer::Set_Cull_Mode(mode);
+        Renderer::Draw_Point_Sprites(1, 2, 25.0f, 0.0f, 64.0f);
+        expect_width(8);
+    }
+    ShaderClass::Invalidate();
+
+    // The state that the sprites change is as before.
+    Renderer::Set_Vertex_Buffer(m_vertices);
+    Renderer::Set_Index_Buffer(m_indices, 0);
+    Renderer::Set_Transform(RenderTransform_World, Matrix4x4(true));
+    Renderer::Set_Texture(0, nullptr);
+    m_shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
+    Renderer::Set_Shader(m_shader);
+    Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+    Renderer::Draw_Triangles(0, 2, 0, 4);
+    Expect_Color(Finish(), WHITE);
+    Renderer::End_Scene(false);
+    REF_PTR_RELEASE(points);
+}

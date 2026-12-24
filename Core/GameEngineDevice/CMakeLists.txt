@@ -153,6 +153,8 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DRoadBuffer.cpp
 #    Source/W3DDevice/GameClient/W3DScene.cpp
 #    Source/W3DDevice/GameClient/W3DShroud.cpp
+    Source/W3DDevice/GameClient/W3DSmudge.cpp
+    Source/W3DDevice/GameClient/W3DSnow.cpp
 #    Source/W3DDevice/GameClient/W3DStatusCircle.cpp
     Source/W3DDevice/GameClient/W3DTerrainBackground.cpp
     Source/W3DDevice/GameClient/W3DTerrainParticles.cpp
@@ -188,8 +190,6 @@ if(WIN32)
         Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
         Source/W3DDevice/GameClient/W3DScreenshot.cpp
         Source/W3DDevice/GameClient/W3DShaderManager.cpp
-        Source/W3DDevice/GameClient/W3DSmudge.cpp
-        Source/W3DDevice/GameClient/W3DSnow.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderDX8.cpp
         Source/W3DDevice/GameClient/Water/W3DWater.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputWin32.cpp
@@ -213,8 +213,6 @@ else()
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
         Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
-        Source/W3DDevice/GameClient/W3DSmudgeNull.cpp
-        Source/W3DDevice/GameClient/W3DSnowNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )

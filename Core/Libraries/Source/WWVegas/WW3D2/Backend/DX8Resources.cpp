@@ -35,6 +35,7 @@
 static_assert_cpp98(int(RenderBufferUsage_Dynamic) == int(DX8VertexBufferClass::USAGE_DYNAMIC), "Buffer usage value mismatch");
 static_assert_cpp98(int(RenderBufferUsage_SoftwareProcessing) == int(DX8VertexBufferClass::USAGE_SOFTWAREPROCESSING), "Buffer usage value mismatch");
 static_assert_cpp98(int(RenderBufferUsage_NPatches) == int(DX8VertexBufferClass::USAGE_NPATCHES), "Buffer usage value mismatch");
+static_assert_cpp98(int(RenderBufferUsage_Points) == int(DX8VertexBufferClass::USAGE_POINTS), "Buffer usage value mismatch");
 static_assert_cpp98(int(RenderBufferUsage_Dynamic) == int(DX8IndexBufferClass::USAGE_DYNAMIC), "Buffer usage value mismatch");
 static_assert_cpp98(int(RenderBufferUsage_SoftwareProcessing) == int(DX8IndexBufferClass::USAGE_SOFTWAREPROCESSING), "Buffer usage value mismatch");
 static_assert_cpp98(int(RenderBufferUsage_NPatches) == int(DX8IndexBufferClass::USAGE_NPATCHES), "Buffer usage value mismatch");
@@ -103,6 +104,7 @@ static DWORD To_D3D_Usage(RenderBufferUsage usage)
         D3DUSAGE_WRITEONLY |
         ((usage & RenderBufferUsage_Dynamic) ? D3DUSAGE_DYNAMIC : 0) |
         ((usage & RenderBufferUsage_NPatches) ? D3DUSAGE_NPATCHES : 0) |
+        ((usage & RenderBufferUsage_Points) ? D3DUSAGE_POINTS : 0) |
         ((usage & RenderBufferUsage_SoftwareProcessing) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
     if (!DX8Wrapper::Get_Current_Caps()->Support_TnL())
     {

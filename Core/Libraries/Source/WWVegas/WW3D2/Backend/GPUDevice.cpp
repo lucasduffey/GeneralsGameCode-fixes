@@ -269,12 +269,13 @@ struct GPUDevice::Data
         std::shared_ptr<GPUTexture> depth; // Has the size of the color texture.
     };
 
-    // Clears the whole target as asked and then draws.
+    // Clears the whole target as asked, then draws, and then copies the target if there is a texture for it.
     struct Pass
     {
         Target target;
         ClearCommand clear;
         std::vector<DrawCommand> draws;
+        std::shared_ptr<GPUTexture> copy; // Has the size of the target.
     };
 
     struct TextureUpload
@@ -317,6 +318,7 @@ struct GPUDevice::Data
     bool Upload(SDL_GPUCommandBuffer * commands);
     void Upload_Stream(SDL_GPUCopyPass * pass, SDL_GPUTransferBuffer * transfer, std::size_t transfer_start, const StreamBuffer & stream, std::size_t size) const;
     bool Render(SDL_GPUCommandBuffer * commands, const Pass & pass);
+    void Render_Copy(SDL_GPUCommandBuffer * commands, const Pass & pass) const;
     void Render_Draw(SDL_GPUCommandBuffer * commands, SDL_GPURenderPass * render_pass, const DrawCommand & draw) const;
     bool Is_Whole_Target(const RenderViewport & viewport) const;
 
@@ -696,8 +698,24 @@ void GPUDevice::Data::Render_Draw(SDL_GPUCommandBuffer * commands, SDL_GPURender
     SDL_DrawGPUIndexedPrimitives(render_pass, draw.index_count, 1, 0, draw.index_offset, 0);
 }
 
+void GPUDevice::Data::Render_Copy(SDL_GPUCommandBuffer * commands, const Pass & pass) const
+{
+    SDL_GPUTextureLocation source = {};
+    source.texture = pass.target.color->Get();
+    SDL_GPUTextureLocation destination = {};
+    destination.texture = pass.copy->Get();
+    SDL_GPUCopyPass * copy_pass = SDL_BeginGPUCopyPass(commands);
+    SDL_CopyGPUTextureToTexture(copy_pass, &source, &destination, pass.copy->Get_Width(), pass.copy->Get_Height(), 1, false);
+    SDL_EndGPUCopyPass(copy_pass);
+}
+
 bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
 {
+    if (pass.draws.empty() && !pass.clear.color && !pass.clear.depth)
+    {
+        return true;
+    }
+
     SDL_GPUColorTargetInfo color = {};
     color.texture = pass.target.color->Get();
     color.clear_color = pass.clear.color_value;
@@ -890,6 +908,11 @@ void GPUDevice::Set_Viewport(const RenderViewport & viewport)
     current.height = std::min(viewport.height, height - current.y);
 }
 
+const RenderViewport & GPUDevice::Get_Viewport() const
+{
+    return m_data->viewport;
+}
+
 void GPUDevice::Clear(bool clear_color, bool clear_depth, const float (&color)[4], float depth, unsigned stencil)
 {
     if (!clear_color && !clear_depth)
@@ -1014,6 +1037,21 @@ void GPUDevice::Draw(const GPUDraw & draw)
     frame.passes.back().draws.push_back(std::move(command));
 }
 
+bool GPUDevice::Copy_Picture(const std::shared_ptr<GPUTexture> & texture)
+{
+    const GPUTexture * picture = m_data->picture.color.get();
+    if (picture == nullptr || texture->Get_Width() != picture->Get_Width() || texture->Get_Height() != picture->Get_Height())
+    {
+        return false;
+    }
+    Data::Pass & pass = m_data->Add_Pass();
+    pass.target = m_data->picture;
+    pass.copy = texture;
+    // What follows is drawn after the copy.
+    m_data->Add_Pass();
+    return true;
+}
+
 bool GPUDevice::End_Frame()
 {
     SDL_GPUCommandBuffer * commands = SDL_AcquireGPUCommandBuffer(m_data->device.get());
@@ -1025,7 +1063,12 @@ bool GPUDevice::End_Frame()
     bool success = m_data->Upload(commands);
     for (std::size_t i = 0; success && i < m_data->frame.passes.size(); ++i)
     {
-        success = m_data->Render(commands, m_data->frame.passes[i]);
+        const Data::Pass & pass = m_data->frame.passes[i];
+        success = m_data->Render(commands, pass);
+        if (success && pass.copy != nullptr)
+        {
+            m_data->Render_Copy(commands, pass);
+        }
     }
     m_data->frame = Data::Frame();
 
