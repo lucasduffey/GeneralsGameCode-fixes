@@ -45,8 +45,8 @@ enum CpuType CPP_11(: Int);
 enum GraphicsVenderID CPP_11(: Int);
 
 class TextureClass;	///forward reference
-struct IDirect3DSurface8;
-struct IDirect3DTexture8;
+class W3DFilterInterface;
+struct RenderScreenTexturedVertex;
 /** System for managing complex rendering settings which are either not handled by
 	WW3D2 or need custom paths depending on the video card.  This system will determine
 	the proper shader given video card limitations and also allow the app to query the
@@ -109,17 +109,21 @@ public:
 	static Bool filterSetup(FilterTypes filter, FilterModes mode);
 
 	// Support routines for filter methods.
-	static Bool canRenderToTexture() { return (m_oldRenderSurface && m_newRenderSurface);}
+	static Bool canRenderToTexture() { return m_renderTexture != nullptr;}
 	static void startRenderToTexture(); ///< Sets render target to texture.
-	static IDirect3DTexture8 * endRenderToTexture(); ///< Ends render to texture, & returns texture.
-	static IDirect3DTexture8 * getRenderTexture();	///< returns last used render target texture
+	static TextureClass * endRenderToTexture(); ///< Ends render to texture, & returns texture.
+	static TextureClass * getRenderTexture();	///< returns last used render target texture
 	/// tests on the screen if the device can read the texture that it is rendering to. Only while rendering to texture.
 	static Bool canReadRenderTextureWhileDrawing();
 	static Bool isRenderingToTexture() {return m_renderingToTexture; }
+	static void setViewportCorners(RenderScreenTexturedVertex (&v)[4], UnsignedInt color);	///<current tactical viewport, for drawing the render texture
 	static void drawViewport(Int color);	///<draws 2 triangles covering the current tactical viewport
 
 
 protected:
+	static void initFilters();	///<after m_renderTexture is created
+	static void shutdownFilters();	///<also releases m_renderTexture
+
 	static TextureClass *m_Textures[8];	///textures assigned to each of the possible stages
 	static ChipsetType m_currentChipset;	///<last video card chipset that was detected.
 	static GraphicsVenderID m_currentVendor;	///<last video card vendor
@@ -130,12 +134,7 @@ protected:
 	static FilterTypes m_currentFilter; ///< Last filter that was set.
 	// Info for a render to texture surface for special effects.
 	static Bool m_renderingToTexture;
-	static IDirect3DSurface8 *m_oldRenderSurface;	///<previous render target
-	static IDirect3DTexture8 *m_renderTexture;		///<texture into which rendering will be redirected.
-	static IDirect3DSurface8 *m_newRenderSurface;	///<new render target inside m_renderTexture
-	static IDirect3DSurface8 *m_oldDepthSurface;	///<previous depth buffer surface
-
-
+	static TextureClass *m_renderTexture;		///<texture into which rendering will be redirected.
 };
 
 class W3DFilterInterface
@@ -151,6 +150,9 @@ protected:
 	 ///do any custom resetting necessary to bring W3D in sync.
 	virtual void reset() = 0;
 };
+
+//this table will contain custom versions of each filter tuned for specific video card and user options.
+extern W3DFilterInterface *W3DFilters[];
 
 
 /*=========  ScreenMotionBlurFilter	=============================================================*/
@@ -192,10 +194,8 @@ protected:
 ///converts viewport to black & white.
 class ScreenBWFilter : public W3DFilterInterface
 {
-	DWORD	m_dwBWPixelShader;		///<D3D handle to pixel shader which tints texture to black & white.
 public:
 	virtual Int init() override;			///<perform any one time initialization and validation
-	virtual Int shutdown() override;		///<release resources used by shader
 	virtual Bool preRender(Bool &skipRender, CustomScenePassModes &scenePassMode) override; ///< Set up at start of render.  Only applies to screen filter shaders.
 	virtual Bool postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender) override; ///< Called after render.  Only applies to screen filter shaders.
 	virtual Bool setup(FilterModes mode) override {return true;} ///< Called when the filter is started, one time before the first prerender.
@@ -214,14 +214,14 @@ protected:
 	static Real m_curFadeValue;
 };
 
-class ScreenBWFilterDOT3 : public ScreenBWFilter
+///Version with a pixel shader. Only exists on platforms with Direct3D.
+class ScreenBWFilterPixelShader : public ScreenBWFilter
 {
+	DWORD	m_dwBWPixelShader;		///<D3D handle to pixel shader which tints texture to black & white.
 public:
 	virtual Int init() override;			///<perform any one time initialization and validation
 	virtual Int shutdown() override;		///<release resources used by shader
-	virtual Bool preRender(Bool &skipRender, CustomScenePassModes &scenePassMode) override; ///< Set up at start of render.  Only applies to screen filter shaders.
 	virtual Bool postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender) override; ///< Called after render.  Only applies to screen filter shaders.
-	virtual Bool setup(FilterModes mode) override {return true;} ///< Called when the filter is started, one time before the first prerender.
 protected:
 	virtual Int set(FilterModes mode) override;		///<setup shader for the specified rendering pass.
 	virtual void reset() override;		///<do any custom resetting necessary to bring W3D in sync.

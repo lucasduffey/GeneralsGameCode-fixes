@@ -79,177 +79,20 @@
 // Turn this on to turn off pixel shaders. jba[4/3/2003]
 #define do_not_DISABLE_PIXEL_SHADERS 1
 
-//this table will contain custom versions of each shader tuned for specific video card and user options.
-static W3DFilterInterface *W3DFilters[FT_MAX];
-FilterTypes W3DShaderManager::m_currentFilter=FT_NULL_FILTER; ///< Last filter that was set.
 ChipsetType W3DShaderManager::m_currentChipset;
 GraphicsVenderID W3DShaderManager::m_currentVendor;
 __int64 W3DShaderManager::m_driverVersion;
 
-Bool W3DShaderManager::m_renderingToTexture = false;
-IDirect3DSurface8 *W3DShaderManager::m_oldRenderSurface=nullptr;	///<previous render target
-IDirect3DTexture8 *W3DShaderManager::m_renderTexture=nullptr;		///<texture into which rendering will be redirected.
-IDirect3DSurface8 *W3DShaderManager::m_newRenderSurface=nullptr;	///<new render target inside m_renderTexture
-IDirect3DSurface8 *W3DShaderManager::m_oldDepthSurface=nullptr;	///<previous depth buffer surface
 /*===========================================================================================*/
 /*=========      Screen Shaders	=============================================================*/
 /*===========================================================================================*/
 
-class ScreenDefaultFilter : public W3DFilterInterface
-{
-public:
-	virtual Int init() override;			///<perform any one time initialization and validation
-	virtual Bool preRender(Bool &skipRender, CustomScenePassModes &scenePassMode) override; ///< Set up at start of render.  Only applies to screen filter shaders.
-	virtual Bool postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender) override; ///< Called after render.  Only applies to screen filter shaders.
-	virtual Bool setup(FilterModes mode) override {return true;} ///< Called when the filter is started, one time before the first prerender.
-protected:
-	virtual Int set(FilterModes mode) override;		///<setup shader for the specified rendering pass.
-	virtual void reset() override;		///<do any custom resetting necessary to bring W3D in sync.
-};
+/*=========  ScreenBWFilterPixelShader	=============================================================*/
+///Black & white filter that does the work in one pass and can tint the picture.
 
-ScreenDefaultFilter screenDefaultFilter;
+ScreenBWFilterPixelShader screenBWFilterPixelShader;
 
-///Default filter that just renders screen to off-screen texture and then copies it the the screen.
-///Useful because we added some full-time unit effects (microwave tank smudge) to Generals MD that need access
-///to the background as a texture.  This filter makes that texture always available for these effects.
-W3DFilterInterface *ScreenDefaultFilterList[]=
-{
-	&screenDefaultFilter,
-	nullptr
-};
-
-Int ScreenDefaultFilter::init()
-{
-	if (!W3DShaderManager::canRenderToTexture()) {
-		// Have to be able to render to texture.
-		return FALSE;
-	}
-
-	//Can render to texture, but we don't know if it can read and write to the same texture.
-	//Since there is no D3D caps bit to tell you this, we will just hard-code some specific
-	//cards that we know should work.
-
-	Int res;
-
-	if ((res=W3DShaderManager::getChipset()) != DC_UNKNOWN)
-	{
-		if ( res >=	DC_GEFORCE2)
-		{
-			//Check if their driver is newer than what we tested for this vendor
-/*			if (TheGameLODManager)
-			{
-				if (TheGameLODManager->getTestedDriverVersion(W3DShaderManager::getCurrentVendor()) < W3DShaderManager::getCurrentDriverVersion())
-					return FALSE;
-			}*/
-		}
-	}
-
-	W3DFilters[FT_VIEW_DEFAULT]=&screenDefaultFilter;
-
-	return TRUE;
-}
-
-Bool ScreenDefaultFilter::preRender(Bool &skipRender, CustomScenePassModes &scenePassMode)
-{
-	// TheSuperHackers @bugfix Disable Render To Texture redirection for the default filter
-	// When MSAA is forced by Nvidia driver profile depth buffer is multisampled internally.
-	// Rendering to non-MSAA texture with this depth buffer corrupts depth testing producing black screen
-	// The smudge system has its own Copy path that works without Render To Texture.
-	return FALSE;
-}
-
-Bool ScreenDefaultFilter::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
-{
-	IDirect3DTexture8 * tex =	W3DShaderManager::endRenderToTexture();
-	DEBUG_ASSERTCRASH(tex, ("Require rendered texture."));
-	if (!tex) return false;
-	if (!set(mode)) return false;
-
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(0,tex);	//previously rendered frame inside this texture
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[0].color = 0xffffffff;
-	v[1].color = 0xffffffff;
-	v[2].color = 0xffffffff;
-	v[3].color = 0xffffffff;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-	reset();
-	return true;
-}
-
-Int ScreenDefaultFilter::set(FilterModes mode)
-{
-	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	Renderer::Set_Material(vmat);
-	REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-	Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
-	Renderer::Set_Texture(0,nullptr);
-	Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-	Renderer::Set_Depth_Compare(RenderCompare_Always);
-	Renderer::Set_Depth_Write_Enable(false);
-	Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-	return true;
-}
-
-void ScreenDefaultFilter::reset()
-{
-	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
-	Renderer::Invalidate_Cached_Render_States();
-}
-
-/*=========  ScreenBWFilter	=============================================================*/
-///converts viewport to black & white.
-
-Int ScreenBWFilter::m_fadeFrames;
-Int ScreenBWFilter::m_curFadeFrame;
-Real ScreenBWFilter::m_curFadeValue;
-Int ScreenBWFilter::m_fadeDirection;
-
-ScreenBWFilter screenBWFilter;
-ScreenBWFilterDOT3 screenBWFilterDOT3;	//slower version for older cards without pixel shaders.
-
-///List of different BW shader implementations in order of preference
-W3DFilterInterface *ScreenBWFilterList[]=
-{
-	&screenBWFilter,
-	&screenBWFilterDOT3,	//slower version for older cards without pixel shaders.
-	nullptr
-};
-
-Int ScreenBWFilter::init()
+Int ScreenBWFilterPixelShader::init()
 {
 	Int res;
 	HRESULT hr;
@@ -282,7 +125,7 @@ Int ScreenBWFilter::init()
 			if (FAILED(hr))
 				return FALSE;
 
-			W3DFilters[FT_VIEW_BW_FILTER]=&screenBWFilter;
+			W3DFilters[FT_VIEW_BW_FILTER]=this;
 
 			return TRUE;
 		}
@@ -290,171 +133,72 @@ Int ScreenBWFilter::init()
 	return FALSE;
 }
 
-Bool ScreenBWFilter::preRender(Bool &skipRender, CustomScenePassModes &scenePassMode)
+Bool ScreenBWFilterPixelShader::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
 {
-	skipRender = false;
-	W3DShaderManager::startRenderToTexture();
-	return true;
-}
-
-Bool ScreenBWFilter::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
-{
-	IDirect3DTexture8 * tex =	W3DShaderManager::endRenderToTexture();
+	TextureClass *tex = W3DShaderManager::endRenderToTexture();
 	DEBUG_ASSERTCRASH(tex, ("Require rendered texture."));
 	if (!tex) return false;
 	if (!set(mode)) return false;
 
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
+	RenderScreenTexturedVertex v[4];
+	Renderer::Bind_Texture_Raw(0, tex);	//previously rendered frame inside this texture
 
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
+	W3DShaderManager::setViewportCorners(v, 0xffffffff);
 
-	Int xpos, ypos, width, height;
-
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(0,tex);	//previously rendered frame inside this texture
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[0].color = 0xffffffff;
-	v[1].color = 0xffffffff;
-	v[2].color = 0xffffffff;
-	v[3].color = 0xffffffff;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
+	Renderer::Draw_Screen_Space_Strip(v, 4);
 
 	reset();
 	return true;
 }
 
-Int ScreenBWFilter::set(FilterModes mode)
+Int ScreenBWFilterPixelShader::set(FilterModes mode)
 {
-	HRESULT hr;
+	if (!ScreenBWFilter::set(mode))
+		return false;
 
-	if (mode > FM_NULL_MODE)
+	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBWPixelShader);
+	DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(0,   D3DXVECTOR4(0.3f, 0.59f, 0.11f, 1.0f), 1);
+
+	D3DXVECTOR4	color(1.0f,1.0f,1.0f,1.0f);	//multiply color
+
+	if (mode == FM_VIEW_BW_BLACK_AND_WHITE)
 	{
-		//rendering a quad with redirected rendering surface tinted by pixel shader
-
-		if (m_fadeDirection > 0)
-		{
-			//turning effect on
-			m_curFadeFrame++;
-			Int fade = m_curFadeFrame;
-
-			if (fade<m_fadeFrames)
-			{
-				m_curFadeValue = (Real)fade/(Real)m_fadeFrames;
-			}
-			else
-			{
-				m_curFadeFrame = 0;
-				m_curFadeValue = 1.0f;
-				m_fadeDirection = 0;
-			}
-		}
-		else
-		if (m_fadeDirection < 0)
-		{
-			//turning effect off
-			m_curFadeFrame++;
-			Int fade = m_curFadeFrame;
-			if (fade<m_fadeFrames)
-			{
-				m_curFadeValue = 1.0f - (Real)fade/(Real)m_fadeFrames;
-			}
-			else
-			{	m_curFadeValue = 0.0f;
-				TheTacticalView->setViewFilterMode(FM_NULL_MODE);
-				TheTacticalView->setViewFilter(FT_NULL_FILTER);
-				m_curFadeFrame = 0;
-				m_fadeDirection = 0;
-			}
-		}
-
-		VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-		Renderer::Set_Material(vmat);
-		REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		Renderer::Set_Texture(0,nullptr);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		Renderer::Set_Depth_Compare(RenderCompare_Always);
-		Renderer::Set_Depth_Write_Enable(false);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		hr=DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBWPixelShader);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(0,   D3DXVECTOR4(0.3f, 0.59f, 0.11f, 1.0f), 1);
-
-		D3DXVECTOR4	color(1.0f,1.0f,1.0f,1.0f);	//multiply color
-
-		if (mode == FM_VIEW_BW_BLACK_AND_WHITE)
-		{
-			//back & white mode
-			color.x=1.0f;
-			color.y=1.0f;
-			color.z=1.0f;
-		}
-		if (mode == FM_VIEW_BW_RED_AND_WHITE)
-		{
-			//red is on
-			color.x = 1.0f;
-			color.y = 0.0f;
-			color.z = 0.0f;
-			//inverse red is on
-			//red is on
+		//back & white mode
+		color.x=1.0f;
+		color.y=1.0f;
+		color.z=1.0f;
+	}
+	if (mode == FM_VIEW_BW_RED_AND_WHITE)
+	{
+		//red is on
+		color.x = 1.0f;
+		color.y = 0.0f;
+		color.z = 0.0f;
+		//inverse red is on
+		//red is on
 //			color.x = 0.0f;
 //			color.y = 1.0f;
 //			color.z = 1.0f;
-		}
-		if (mode == FM_VIEW_BW_GREEN_AND_WHITE)
-		{
-			color.x = 0.0f;
-			color.y = 1.0f;
-			color.z = 0.0f;
-		}
-
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(1,   color, 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(2,	D3DXVECTOR4(m_curFadeValue, m_curFadeValue, m_curFadeValue, 1.0f), 1);
-/*		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(2,   D3DXVECTOR4(150.0f/255.0f, 150.0f/255.0f, 150.0f/255.0f, 0.0f), 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(3,   D3DXVECTOR4((765.0f/450.0f)/3, (765.0f/450.0f)/3, (765.0f/450.0f)/3, 1.0f), 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(4,   D3DXVECTOR4(0.5f, 0.5f, 0.5f, 0), 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(5,   D3DXVECTOR4((60.0f)/255.0f, (60.0f)/255.0f, (60.0f)/255.0f, 0), 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(6,   D3DXVECTOR4((157.0f)/255.0f, (157.0f)/255.0f, (157.0f)/255.0f, 0), 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(7,   D3DXVECTOR4((30.0f)/255.0f, (30.0f)/255.0f, (30.0f)/255.0f, 0), 1);
-*/
-		return true;
 	}
-	return false;
+	if (mode == FM_VIEW_BW_GREEN_AND_WHITE)
+	{
+		color.x = 0.0f;
+		color.y = 1.0f;
+		color.z = 0.0f;
+	}
+
+	DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(1,   color, 1);
+	DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(2,	D3DXVECTOR4(m_curFadeValue, m_curFadeValue, m_curFadeValue, 1.0f), 1);
+	return true;
 }
 
-void ScreenBWFilter::reset()
+void ScreenBWFilterPixelShader::reset()
 {
-	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
 	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);	//turn off pixel shader
-	Renderer::Invalidate_Cached_Render_States();
+	ScreenBWFilter::reset();
 }
 
-Int ScreenBWFilter::shutdown()
+Int ScreenBWFilterPixelShader::shutdown()
 {
 	if (m_dwBWPixelShader)
 		DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(m_dwBWPixelShader);
@@ -464,707 +208,16 @@ Int ScreenBWFilter::shutdown()
 	return TRUE;
 }
 
-/**Alternate version of the above filter which does not require pixel shaders - good for older cards*/
-Int ScreenBWFilterDOT3::init()
-{
-	Int res;
-
-	m_curFadeFrame = 0;
-
-	if (!W3DShaderManager::canRenderToTexture()) {
-		// Have to be able to render to texture.
-		return false;
-	}
-
-	if ((res=W3DShaderManager::getChipset()) != 0)
-	{
-			W3DFilters[FT_VIEW_BW_FILTER]=&screenBWFilterDOT3;
-			return TRUE;
-	}
-	return FALSE;
-}
-
-Bool ScreenBWFilterDOT3::preRender(Bool &skipRender, CustomScenePassModes &scenePassMode)
-{
-	skipRender = false;
-	W3DShaderManager::startRenderToTexture();
-	return true;
-}
-
-Bool ScreenBWFilterDOT3::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
-{
-	IDirect3DTexture8 * tex =	W3DShaderManager::endRenderToTexture();
-	DEBUG_ASSERTCRASH(tex, ("Require rendered texture."));
-	if (!tex) return false;
-	if (!set(mode)) return false;
-
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-
-	DWORD currentFade=(((Int)((1.0f-m_curFadeValue) * 255.0f))<<24) | 0x00ffffff;	//store alpha value
-
-	v[0].color = currentFade;
-	v[1].color = currentFade;
-	v[2].color = currentFade;
-	v[3].color = currentFade;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	//Draw B&W version first
-	if (Renderer::Supports_Dot3())
-	{
-		//Override W3D states with customizations for grayscale
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x80A5CA8E);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG0, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP, D3DTOP_MULTIPLYADD);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP, D3DTOP_DOTPRODUCT3);
-	}
-	else
-	{
-		//doesn't have DOT3 blend mode so fake it another way.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x60606060);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-	}
-
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(0,tex);	//previously rendered frame inside this texture
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-	//Draw normal view blended by current fade level
-	ShaderClass::Invalidate();	//reset DOT3 blend from above.
-	ShaderClass shader=ShaderClass::_PresetAlphaShader;
-	shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
-	Renderer::Set_Shader(shader);
-	Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-	//replace texture alpha with vertex alpha
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-	reset();
-	return true;
-}
-
-Int ScreenBWFilterDOT3::set(FilterModes mode)
-{
-	if (mode > FM_NULL_MODE)
-	{
-		//rendering a quad with redirected rendering surface tinted by pixel shader
-
-		if (m_fadeDirection > 0)
-		{
-			//turning effect on
-			m_curFadeFrame++;
-			Int fade = m_curFadeFrame;
-
-			if (fade<m_fadeFrames)
-			{
-				m_curFadeValue = (Real)fade/(Real)m_fadeFrames;
-			}
-			else
-			{
-				m_curFadeFrame = 0;
-				m_curFadeValue = 1.0f;
-				m_fadeDirection = 0;
-			}
-		}
-		else
-		if (m_fadeDirection < 0)
-		{
-			//turning effect off
-			m_curFadeFrame++;
-			Int fade = m_curFadeFrame;
-			if (fade<m_fadeFrames)
-			{
-				m_curFadeValue = 1.0f - (Real)fade/(Real)m_fadeFrames;
-			}
-			else
-			{	m_curFadeValue = 0.0f;
-				TheTacticalView->setViewFilterMode(FM_NULL_MODE);
-				TheTacticalView->setViewFilter(FT_NULL_FILTER);
-				m_curFadeFrame = 0;
-				m_fadeDirection = 0;
-			}
-		}
-
-		VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-		Renderer::Set_Material(vmat);
-		REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		Renderer::Set_Texture(0,nullptr);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		Renderer::Set_Depth_Compare(RenderCompare_Always);
-		Renderer::Set_Depth_Write_Enable(false);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		return true;
-	}
-	return false;
-}
-
-void ScreenBWFilterDOT3::reset()
-{
-	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
-	Renderer::Invalidate_Cached_Render_States();
-}
-
-Int ScreenBWFilterDOT3::shutdown()
-{
-	return TRUE;
-}
-
-/*=========  ScreenCrossFadeFilter	=============================================================*/
-///Fades screen between 2 different views of the scene with both being visible at once.
-
-Int ScreenCrossFadeFilter::m_fadeFrames;
-Int ScreenCrossFadeFilter::m_curFadeFrame;
-Real ScreenCrossFadeFilter::m_curFadeValue;
-Int ScreenCrossFadeFilter::m_fadeDirection;
-TextureClass *ScreenCrossFadeFilter::m_fadePatternTexture=nullptr;
-Bool ScreenCrossFadeFilter::m_skipRender = FALSE;
-
-ScreenCrossFadeFilter screenCrossFadeFilter;
-
-///List of different BW shader implementations in order of preference
-///@todo: Add a version that doesn't require pixel shader
-W3DFilterInterface *ScreenCrossFadeFilterList[]=
-{
-	&screenCrossFadeFilter,
-	nullptr
-};
-
-Int ScreenCrossFadeFilter::init()
-{
-	if (!TheDisplay)
-		return FALSE;	//effect is useless without a view so no point initializing for the WB, etc.
-
-	m_curFadeFrame = 0;
-
-	if (!W3DShaderManager::canRenderToTexture())
-		// Have to be able to render to texture.
-		return FALSE;
-
-	//Load an alpha mask texture that will mix foreground/background views.
-	m_fadePatternTexture=WW3DAssetManager::Get_Instance()->Get_Texture("exmask_g.tga");
-	if (!m_fadePatternTexture)
-		return FALSE;
-	m_fadePatternTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
-	m_fadePatternTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
-	m_fadePatternTexture->Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
-
-	W3DFilters[FT_VIEW_CROSSFADE]=&screenCrossFadeFilter;
-
-	return TRUE;
-}
-
-Bool ScreenCrossFadeFilter::updateFadeLevel()
-{
-	if (m_fadeDirection > 0)
-	{
-		//turning effect on
-		m_curFadeFrame++;
-		Int fade = m_curFadeFrame;
-
-		if (fade<m_fadeFrames)
-		{
-			m_curFadeValue = (Real)fade/(Real)m_fadeFrames;
-		}
-		else
-		{
-			m_curFadeFrame = 0;
-			m_curFadeValue = 1.0f;
-			m_fadeDirection = 0;
-			return false;
-		}
-	}
-	else
-	if (m_fadeDirection < 0)
-	{
-		//turning effect off
-		Int fade = m_curFadeFrame;
-		if (fade<m_fadeFrames)
-		{
-			m_curFadeValue = 1.0f - (Real)fade/(Real)m_fadeFrames;
-			m_curFadeFrame++;
-		}
-		else
-		{	m_curFadeValue = 0.0f;
-			TheTacticalView->setViewFilterMode(FM_NULL_MODE);
-			TheTacticalView->setViewFilter(FT_NULL_FILTER);
-			m_curFadeFrame = 0;
-			m_fadeDirection = 0;
-			return false;
-		}
-	}
-	return true;
-}
-
-Bool ScreenCrossFadeFilter::preRender(Bool &skipRender, CustomScenePassModes &scenePassMode)
-{
-	if (updateFadeLevel())
-	{
-		//if fade has not completed
-		W3DShaderManager::startRenderToTexture();
-		scenePassMode=SCENE_PASS_ALPHA_MASK;
-		skipRender = false;
-		m_skipRender=true;	//tell the postRender function not to draw into framebuffer yet.
-		return true;
-	}
-	//fade must have completed
-	return true;
-}
-
-Bool ScreenCrossFadeFilter::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
-{
-	IDirect3DTexture8 * tex;
-
-	if (m_skipRender)
-	{
-		//don't render anything to frame buffer because we still need to draw the new scene
-		//that we're fading into.  Okay to render on the next call.
-		m_skipRender = false;
-		doExtraRender = TRUE;
-		tex =	W3DShaderManager::endRenderToTexture();
-		return true;
-	}
-
-	tex=W3DShaderManager::getRenderTexture();
-
-	DEBUG_ASSERTCRASH(tex, ("Require last rendered texture."));
-	if (!tex) return false;
-	if (!set(mode)) return false;
-
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-		float	u1;
-		float	v1;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-	Real radius = 0.0f;
-
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(0,tex);	//previously rendered frame inside this texture
-	if (mode == FM_VIEW_CROSSFADE_CIRCLE)
-	{	Renderer::Bind_Texture_Raw(1, m_fadePatternTexture);
-		//Use the current fade level to scale the mask texture, for other modes the texture
-		//comes pre-scaled so doesn't require uv scaling.
-		radius = (1.0f-m_curFadeValue)*2.0f;
-		if (radius <= 0)
-			radius = 0.01f;
-		radius = 0.5f/radius;
-	}
-
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-/*	Real radius = (1.0f-m_curFadeValue);
-	if (radius <= 0)
-		radius = 0.01f;
-	radius = 25.0f-radius*24.75f;
-*/
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	v[0].u1 = 0.5f+radius;	v[0].v1 = 0.5f+radius;
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[1].u1 = 0.5f+radius;	v[1].v1 = 0.5f-radius;
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	v[2].u1 = 0.5f-radius;	v[2].v1 = 0.5f+radius;
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[3].u1 = 0.5f-radius;	v[3].v1 = 0.5f-radius;
-
-	DWORD diffuse = 0xffffffff;//((Int)((m_curFadeValue) * 255.0f) << 24) | 0x00ffffff;	//store alpha value in vertex diffuse
-
-	v[0].color = diffuse;
-	v[1].color = diffuse;
-	v[2].color = diffuse;
-	v[3].color = diffuse;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX2);
-
-//		m_pDev->SetTextureStageState(0,D3DTSS_MAGFILTER,D3DTEXF_POINT);
-//		m_pDev->SetTextureStageState(0,D3DTSS_MINFILTER,D3DTEXF_POINT);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-	reset();
-	return true;
-}
-
-Int ScreenCrossFadeFilter::set(FilterModes mode)
-{
-	if (mode > FM_NULL_MODE)
-	{
-		//rendering a quad with redirected rendering surface
-		VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-		Renderer::Set_Material(vmat);
-		REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-		Renderer::Set_Shader(ShaderClass::_PresetAlphaShader);
-		Renderer::Set_Texture(0,nullptr);
-		Renderer::Set_Texture(1,nullptr);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-
-		if (mode == FM_VIEW_CROSSFADE_CIRCLE)
-		{
-			//cross-fading using circle mask stored in stage 1
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAARG2, D3DTA_CURRENT );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
-			Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-			Renderer::Set_Texture_Mip_Filter(1, RenderTextureFilter_None);
-		}
-
-		Renderer::Set_Depth_Compare(RenderCompare_Always);
-		Renderer::Set_Depth_Write_Enable(false);
-
-		return true;
-	}
-	return false;
-}
-
-void ScreenCrossFadeFilter::reset()
-{
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_DISABLE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
-	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
-	Renderer::Invalidate_Cached_Render_States();
-}
-
-Int ScreenCrossFadeFilter::shutdown()
-{
-	REF_PTR_RELEASE(m_fadePatternTexture);
-
-	return TRUE;
-}
-
-/*=========  ScreenMotionBlurFilter	=============================================================*/
-///applies motion blur to viewport.
-
-ScreenMotionBlurFilter screenMotionBlurFilter;
-
-Coord3D ScreenMotionBlurFilter::m_zoomToPos;
-Bool ScreenMotionBlurFilter::m_zoomToValid = false;
-
-ScreenMotionBlurFilter::ScreenMotionBlurFilter():
-m_decrement(false),
-m_maxCount(0),
-m_lastFrame(0),
-m_skipRender(false)
-{
-}
-///List of different motion blur implementations in order of preference
-W3DFilterInterface *ScreenMotionBlurFilterList[]=
-{
-	&screenMotionBlurFilter,
-	nullptr
-};
-
-Int ScreenMotionBlurFilter::init()
-{
-	if (!W3DShaderManager::canRenderToTexture()) {
-		// Have to be able to render to texture.
-		return false;
-	}
-	W3DFilters[FT_VIEW_MOTION_BLUR_FILTER]=this;
-	return true;
-}
-
-Bool ScreenMotionBlurFilter::preRender(Bool &skipRender, CustomScenePassModes &scenePassMode)
-{
-	skipRender = m_skipRender;
-	W3DShaderManager::startRenderToTexture();
-	return true;
-}
-
-Bool ScreenMotionBlurFilter::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doExtraRender)
-{
-	IDirect3DTexture8 * tex =	W3DShaderManager::endRenderToTexture();
-	DEBUG_ASSERTCRASH(tex, ("Require rendered texture."));
-	if (!tex) return false;
-	if (!set(mode)) return false;
-
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	Bool continueEffect = true;
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(0,tex);	//previously rendered frame inside this texture
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[0].color = 0xffffffff;
-	v[1].color = 0xffffffff;
-	v[2].color = 0xffffffff;
-	v[3].color = 0xffffffff;
-
-
-	if (m_additive) {
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,D3DBLEND_ONE);
-	} else {
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
-	}
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,false);
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	Renderer::Apply_Render_State_Changes();
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	Coord2D center;
-	center.x = 0.5f;
-	center.y = 0.5f;
-	Bool pan = false;
-	if (mode>=FM_VIEW_MB_PAN_ALPHA) {
-		Real len = sqrt(scrollDelta.x*scrollDelta.x + scrollDelta.y*scrollDelta.y);
-		//center.x += 0.5f * (scrollDelta.x/len);
-		center.y -= 0.5f; // * (scrollDelta.y/len);
-		m_decrement = false;
-		m_maxCount = (len*200*m_panFactor/(Real)DEFAULT_PAN_FACTOR);
-		if (m_maxCount<m_panFactor/2)
-			m_maxCount = m_panFactor/2;
-		if (m_maxCount>m_panFactor)
-			m_maxCount=m_panFactor;
-		pan = true;
-		m_priorDelta = scrollDelta;
-	} else if (mode == FM_VIEW_MB_END_PAN_ALPHA) {
-		Real len = sqrt(m_priorDelta.x*m_priorDelta.x + m_priorDelta.y*m_priorDelta.y);
-		center.x += 0.5f * (m_priorDelta.x/len);
-		center.y -= 0.5f * (m_priorDelta.y/len);
-		m_decrement = false;
-		m_maxCount--;
-		if (m_maxCount<2) {
-			continueEffect = false;
-		}
-		pan = true;
-	}
-
-
-	m_skipRender = false;
-	if (!pan && m_lastFrame != TheGameLogic->getFrame()) {
-		if (m_decrement) {
-			m_maxCount-=COUNT_STEP;
-			if (m_maxCount<1) {
-				m_decrement = false;
-				continueEffect = false;
-			}	else {
-				m_skipRender = true;
-			}
-		} else {
-			m_maxCount+=COUNT_STEP;
-			if (m_maxCount>=MAX_COUNT) {
-				m_decrement = true;
-				if (m_doZoomTo && m_zoomToValid) {
-					TheTacticalView->lookAt(&m_zoomToPos);
-				} else {
-					continueEffect = false;
-				}
-			}	else {
-				m_skipRender = true;
-			}
-		}
-	}
-	Int	 i, j;
-	if (!pan) {
-		for (i=0; i<4; i++) {
-			Real factor = 1.0f - (m_maxCount/(Real)MAX_COUNT)*0.90f;
-			factor = sqrt(factor);
-			v[i].u = ((v[i].u-center.x)*factor) + center.x;
-			v[i].v = ((v[i].v-center.y)*factor) + center.y;
-		}
-	}
-	pDev->SetTextureStageState(0,D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-	pDev->SetTextureStageState(0,D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
-	pDev->SetTextureStageState(0,D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,true);
-
-	Renderer::Apply_Render_State_Changes();
-	{
-		Int limit = m_maxCount;
-		if (m_maxCount>30) limit = 30;
-		for (j=0; j<limit; j++) {
-			for (i=0; i<4; i++) {
-				Real factor = 0.99f;
-				if (m_additive) factor = 0.98f;
-				Int alpha = 0x15;
-				if (m_additive) {
-					alpha = 0x09;
-					if (m_maxCount>limit) {
-						alpha += (m_maxCount-limit)/5;
-					}
-					if (m_maxCount==MAX_COUNT) alpha += 60;
-				}
-				v[i].color = (alpha<<24)|0x00ffffff; //
-				if (pan) {
-					v[i].u = ((v[i].u-center.x)*(factor+.006)) + center.x;
-					v[i].v = ((v[i].v-center.y)*factor) + center.y;
-				} else {
-					v[i].u = ((v[i].u-center.x)*factor) + center.x;
-					v[i].v = ((v[i].v-center.y)*factor) + center.y;
-				}
-			}
-			pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-		}
-	}
-	m_lastFrame = TheGameLogic->getFrame();
-	if (pan){
-		m_skipRender = false;
-	}
-	reset();
-	if (!continueEffect) {
-		m_zoomToValid = false;
-	}
-	return continueEffect;
-}
-
-Bool ScreenMotionBlurFilter::setup(FilterModes mode)
-{
-
-	m_additive = false;
-
-	if (mode == FM_VIEW_MB_IN_AND_OUT_SATURATE ||
-			mode == FM_VIEW_MB_IN_SATURATE ||
-			mode == FM_VIEW_MB_OUT_SATURATE) {
-		m_additive = true;
-	}
-
-	m_doZoomTo = false;
-	if (mode == FM_VIEW_MB_IN_AND_OUT_SATURATE ||
-			mode == FM_VIEW_MB_IN_AND_OUT_ALPHA ) {
-		m_doZoomTo = true;
-	}
-	if (mode >= FM_VIEW_MB_PAN_ALPHA)	{
-		m_panFactor = (int)mode - FM_VIEW_MB_PAN_ALPHA;
-		if (m_panFactor<1) m_panFactor = DEFAULT_PAN_FACTOR;
-	}
-	m_skipRender = false;
-	if (mode != FM_VIEW_MB_END_PAN_ALPHA)
-		m_maxCount = 0;
-	m_decrement = false;
-	m_skipRender = false;
-	switch (mode) {
-		case FM_VIEW_MB_OUT_SATURATE:
-		case FM_VIEW_MB_OUT_ALPHA:
-			m_maxCount = MAX_COUNT;
-			m_decrement = TRUE;
-			break;
-	}
-	return true;
-}
-
-Int ScreenMotionBlurFilter::set(FilterModes mode)
-{
-	if (mode > FM_NULL_MODE)
-	{
-		//rendering a quad with redirected rendering surface motion blurred
-
-		VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-		Renderer::Set_Material(vmat);
-		REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		Renderer::Set_Texture(0,nullptr);
-		Renderer::Set_Texture(1,nullptr);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		Renderer::Set_Depth_Compare(RenderCompare_Always);
-		Renderer::Set_Depth_Write_Enable(false);
-		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-	}
-	return TRUE;
-}
-
-void ScreenMotionBlurFilter::reset()
-{
-	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
-	Renderer::Invalidate_Cached_Render_States();
-}
-
-Int ScreenMotionBlurFilter::shutdown()
-{
-	return TRUE;
-}
-
 /*===========================================================================================*/
 /*=========      Shroud Shaders	=============================================================*/
 /*===========================================================================================*/
+
+///List of different mask shader implementations in order of preference
+W3DShaderInterface *MaskShaderList[]=
+{
+	&maskTextureShader,
+	nullptr
+};
 
 ///Shroud layer rendering shader
 ///List of different shroud shader implementations in order of preference
@@ -1173,113 +226,6 @@ W3DShaderInterface *ShroudShaderList[]=
 	&shroudTextureShader,
 	nullptr
 };
-
-///Mask layer rendering shader
-class MaskTextureShader : public W3DShaderInterface
-{
-	virtual Int set(Int pass) override;		///<setup shader for the specified rendering pass.
-	virtual Int init() override;			///<perform any one time initialization and validation
-	virtual void reset() override;		///<do any custom resetting necessary to bring W3D in sync.
-} maskTextureShader;
-
-///List of different shroud shader implementations in order of preference
-W3DShaderInterface *MaskShaderList[]=
-{
-	&maskTextureShader,
-	nullptr
-};
-
-Int MaskTextureShader::init()
-{
-	W3DShaders[W3DShaderManager::ST_MASK_TEXTURE]=&maskTextureShader;
-	W3DShadersPassCount[W3DShaderManager::ST_MASK_TEXTURE]=1;
-
-	return TRUE;
-}
-
-Int MaskTextureShader::set(Int pass)
-{
-	Real fadeLevel=ScreenCrossFadeFilter::getCurrentFadeValue();
-
-	//Use the current fade level to scale the mask texture
-	Real radius = (1.0f-fadeLevel)*2.0f;
-	if (radius <= 0)
-		radius = 0.01f;
-	radius = 0.5f/radius;
-
-	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
-	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	Renderer::Set_Material(vmat);
-	REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-
-	//For now we're always going to project the texture coming from the crossfade effect
-	Renderer::Set_Texture(0, ScreenCrossFadeFilter::getCurrentMaskTexture());
-	ShaderClass shader=ShaderClass::_PresetOpaqueShader;
-	shader.Set_Primary_Gradient(ShaderClass::GRADIENT_DISABLE);
-	Renderer::Set_Shader(shader);
-	Renderer::Apply_Render_State_Changes();
-
-	D3DXMATRIX curView;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
-
-	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_CameraSpacePosition);
-	Renderer::Set_Texture_Transform_Count(0, 2);
-
-	D3DXMATRIX inv;
-	float det;
-
-	//Get inverse view matrix so we can transform camera space points back to world space
-	D3DXMatrixInverse(&inv, &det, &curView);
-
-	D3DXMATRIX scale,offset,offsetTextureCenter;
-	Coord3D centerPos;
-	centerPos.zero();
-
-	//Find center of projection (this should be returned from some other filter, etc. but
-	//for now assume terrain location at center of screen.
-	if (TheTacticalView)
-	{	Int xpos,ypos;
-
-		TheTacticalView->getOrigin(&xpos,&ypos);
-
-		ICoord2D screenPos;
-		screenPos.x=(Real)TheTacticalView->getWidth()*0.5f;
-		screenPos.y=(Real)TheTacticalView->getHeight()*0.5f;
-		TheTacticalView->screenToTerrain(&screenPos,&centerPos);
-	}
-
-	D3DXMatrixTranslation(&offset, -centerPos.x, -centerPos.y,0);
-
-	D3DXMatrixTranslation(&offsetTextureCenter, 0.5f, 0.5f, 0);	//shift coordinates so center of projection falls at uv 0.5,0.5
-
-	Real worldTexelWidth=(1.0f-fadeLevel)*25.0f;	//9 worked well for circle but weird shape requires more stretch to cover.
-	Real worldTexelHeight=(1.0f-fadeLevel)*25.0f;
-
-	///@todo: Fix this to work with non 128x128 textures.
-	if (worldTexelWidth != 0 && worldTexelHeight != 0)
-	{
-		Real widthScale = 1.0f/(worldTexelWidth*128.0f);
-		Real heightScale = 1.0f/(worldTexelHeight*128.0f);
-		D3DXMatrixScaling(&scale, widthScale, heightScale, 1);
-		curView = ((inv * offset) * scale)*offsetTextureCenter;
-	}
-	else
-	{
-		D3DXMatrixScaling(&scale, 0, 0, 1);	//scaling by 0 will set uv coordinates to 0,0
-		curView = ((inv * offset) * scale);
-	}
-
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
-
-	return TRUE;
-}
-
-void MaskTextureShader::reset()
-{
-	Renderer::Set_Texture(0,nullptr);
-	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
-	Renderer::Set_Texture_Transform_Count(0, 0);
-}
 
 /*===========================================================================================*/
 /*=========      Terrain Shaders	=========================================================*/
@@ -1844,18 +790,6 @@ W3DShaderInterface **MasterShaderList[]=
 	nullptr
 };
 
-/** List of all custom filter lists - each list in this list contains variations of the same
-	filter to allow it to work on different hardware configurations.
-*/
-W3DFilterInterface **MasterFilterList[]=
-{
-	ScreenDefaultFilterList,
-	ScreenBWFilterList,
-	ScreenMotionBlurFilterList,
-	ScreenCrossFadeFilterList,
-	nullptr
-};
-
 // W3DShaderManager::W3DShaderManager =========================================
 /** Constructor - just clears some variables */
 //=============================================================================
@@ -1863,10 +797,7 @@ W3DShaderManager::W3DShaderManager()
 {
 	m_currentShader = ST_INVALID;
 	m_currentFilter = FT_NULL_FILTER;
-	m_oldRenderSurface = nullptr;
 	m_renderTexture = nullptr;
-	m_newRenderSurface = nullptr;
-	m_oldDepthSurface = nullptr;
 	m_renderingToTexture = false;
 	Int i;
 	for (i=0; i<W3DShaderManager::ST_MAX; i++)
@@ -1890,7 +821,6 @@ void W3DShaderManager::init()
 {
 	int i,j;
 
-	D3DSURFACE_DESC desc;
 	// For now, check & see if we are gf3 or higher on the food chain.
 
 	ChipsetType res=DC_UNKNOWN;
@@ -1899,45 +829,7 @@ void W3DShaderManager::init()
 		m_currentChipset = res;	//cache the current chipset.
 
 		//Some of our effects require an offscreen render target, so try creating it here.
-		HRESULT hr=DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(&m_oldRenderSurface);
-
-		if (hr != S_OK || !m_oldRenderSurface)
-			return;
-
-		m_oldRenderSurface->GetDesc(&desc);
-		
-		// TheSuperHackers @bugfix Redirecting rendering to a non-multisampled texture
-		// while using a multisampled depth buffer is an API violation in DX8.
-		if (desc.MultiSampleType == D3DMULTISAMPLE_NONE)
-		{
-			hr=DX8Wrapper::_Get_D3D_Device8()->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,&m_renderTexture);
-		}
-		else
-		{
-			// Force failure path to avoid MSAA mismatch
-			hr = E_FAIL;
-		}
-
-		if (hr != S_OK)
-		{
-			SAFE_RELEASE(m_oldRenderSurface);
-			m_renderTexture = nullptr;
-		} else {
-			hr = m_renderTexture->GetSurfaceLevel(0, &m_newRenderSurface);
-			if (hr != S_OK)
-			{
-				SAFE_RELEASE(m_renderTexture);
-				m_newRenderSurface = nullptr;
-			}	else {
-				hr = DX8Wrapper::_Get_D3D_Device8()->GetDepthStencilSurface(&m_oldDepthSurface);
-				if (hr != S_OK)
-				{
-					SAFE_RELEASE(m_newRenderSurface);
-					SAFE_RELEASE(m_renderTexture);
-					m_oldDepthSurface = nullptr;
-				}
-			}
-		}
+		m_renderTexture = Renderer::Create_Screen_Render_Target();
 	}
 
 	W3DShaderInterface **shaders;
@@ -1951,17 +843,9 @@ void W3DShaderManager::init()
 				break;	//found a working shader
 		}
 	}
-	W3DFilterInterface **filters;
 
-	for (i=0; MasterFilterList[i] != nullptr; i++)
-	{
-		filters=MasterFilterList[i];
-		for (j=0; filters[j] != nullptr; j++)
-		{
-			if (filters[j]->init())
-				break;	//found a working shader
-		}
-	}
+	initFilters();
+	screenBWFilterPixelShader.init();	//replaces the version without pixel shader, if the hardware has them.
 
 	DEBUG_LOG(("ShaderManager ChipsetID %d", res));
 }
@@ -1971,12 +855,7 @@ void W3DShaderManager::init()
 //=============================================================================
 void W3DShaderManager::shutdown()
 {
-	SAFE_RELEASE(m_newRenderSurface);
-	SAFE_RELEASE(m_renderTexture);
-	SAFE_RELEASE(m_oldRenderSurface);
-	SAFE_RELEASE(m_oldDepthSurface);
 	m_currentShader = ST_INVALID;
-	m_currentFilter = FT_NULL_FILTER;
 	//release any assets associated with a shader (vertex/pixel shaders, textures, etc.)
 	Int i=0;
 	for (; i<W3DShaderManager::ST_MAX; i++) {
@@ -1985,178 +864,7 @@ void W3DShaderManager::shutdown()
 		}
 	}
 
-	for (i=0; i < FT_MAX; i++)
-	{
-		if (W3DFilters[i])
-		{
-			W3DFilters[i]->shutdown();
-		}
-	}
-}
-
-// W3DShaderManager::filterPreRender =======================================================
-/** Call to view filter shaders before rendering starts.
- */
-//=============================================================================
-Bool W3DShaderManager::filterPreRender(FilterTypes filter, Bool &skipRender, CustomScenePassModes &scenePassMode)
-{
-	if (W3DFilters[filter])
-	{	Bool result=W3DFilters[filter]->preRender(skipRender,scenePassMode);
-		if (result)
-			m_currentFilter = filter;
-		return result;
-	}
-	return FALSE;
-}
-
-// W3DShaderManager::filterPostRender =======================================================
-/** Call to view filter shaders after rendering is complete.
- */
-//=============================================================================
-Bool W3DShaderManager::filterPostRender(FilterTypes filter, FilterModes mode, Coord2D &scrollDelta, Bool &doExtraRender)
-{
-	if (W3DFilters[filter])
-		return W3DFilters[filter]->postRender(mode, scrollDelta,doExtraRender);
-
-	m_currentFilter = FT_NULL_FILTER;
-	return FALSE;
-}
-
-// W3DShaderManager::filterPostRender =======================================================
-/** Call to view filter shaders after rendering is complete.
- */
-//=============================================================================
-	static Bool filterSetup(FilterTypes filter, FilterModes mode);
-Bool W3DShaderManager::filterSetup(FilterTypes filter, FilterModes mode)
-{
-	if (W3DFilters[filter])
-		return W3DFilters[filter]->setup(mode);
-	return FALSE;
-}
-
-/*Draws 2 triangles covering the viewport given the current render states*/
-void W3DShaderManager::drawViewport(Int color)
-{
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[0].color = color;
-	v[1].color = color;
-	v[2].color = color;
-	v[3].color = color;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-}
-
-// W3DShaderManager::startRenderToTexture =======================================================
-/** Starts rendering to a texture.
- */
-//=============================================================================
-void W3DShaderManager::startRenderToTexture()
-{
-	DEBUG_ASSERTCRASH(!m_renderingToTexture, ("Already rendering to texture - cannot nest calls."));
-
-	if (m_renderingToTexture || m_newRenderSurface==nullptr || m_oldDepthSurface==nullptr) return;
-	HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->SetRenderTarget(m_newRenderSurface,m_oldDepthSurface);
-
-	// TheSuperHackers @bugfix If SetRenderTarget fails (e.g. due to MSAA forced by driver
-	// profile causing a depth buffer mismatch that D3DSURFACE_DESC doesn't report), permanently
-	// disable RTT to prevent repeated failures and accidental backbuffer clears.
-	if (hr != S_OK)
-	{
-		// Permanently disable RTT
-		SAFE_RELEASE(m_newRenderSurface);
-		SAFE_RELEASE(m_renderTexture);
-		SAFE_RELEASE(m_oldRenderSurface);
-		SAFE_RELEASE(m_oldDepthSurface);
-		return;
-	}
-
-	m_renderingToTexture = true;
-	if (TheGlobalData->m_showSoftWaterEdge)
-	{
-		//Soft water edges use frame buffer destination alpha so we must clear it to a known value.
-		if (m_currentFilter == FT_VIEW_MOTION_BLUR_FILTER || m_currentFilter == FT_VIEW_CROSSFADE)
-		{
-			//these filters rely on the previous frame being visible so we must be careful about clearing
-			//frame buffer.  Only clear the alpha channel
-			Renderer::Set_Color_Write_Mask(RenderColorWrite_Alpha);	//only clear alpha
-			ShaderClass shader=ShaderClass::_PresetOpaqueSolidShader;
-			shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
-			shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
-			Renderer::Set_Shader(shader);
-
-			VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-			Renderer::Set_Material(vmat);
-			REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-
-			drawViewport(0x00ffffff | (((Int)(TheWaterTransparency->m_minWaterOpacity*255.0f)) <<24));
-			Renderer::Set_Color_Write_Mask(RenderColorWrite_RGB);	//disable writes to alpha
-		}
-		else	//normal clear that overwrites everything.
-			Renderer::Clear(true, false, Vector3( 0.0f, 0.0f, 0.0f ), TheWaterTransparency->m_minWaterOpacity);
-	}
-}
-
-// W3DShaderManager::startRenderToTexture =======================================================
-/** Ends rendering to a texture.
- */
-//=============================================================================
-IDirect3DTexture8 *W3DShaderManager::endRenderToTexture()
-{
-	DEBUG_ASSERTCRASH(m_renderingToTexture, ("Not rendering to texture."));
-	if (!m_renderingToTexture) return nullptr;
-	HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->SetRenderTarget(m_oldRenderSurface,m_oldDepthSurface);	//restore original render target
-	DEBUG_ASSERTCRASH(hr==S_OK, ("Set target failed unexpectedly."));
-	if (hr == S_OK)
-	{
-		//assume render target texture will be in stage 0.  Most hardware has "conditional" support for
-		//non-power-of-2 textures so we must force some required states:
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-		Renderer::Set_Texture_Mip_Filter(0, RenderTextureFilter_None);
-
-		m_renderingToTexture = false;
-	}
-	return m_renderTexture;
-}
-
-/**Returns texture containing the image that was last rendered using any of the effects requiring render target
-textures.  Used mostly for cross-fading effects that need an unmodified version of the view before the effect
-was applied.  NOTE: This texture does not survive device reset.. so quit effect on reset!*/
-IDirect3DTexture8 *W3DShaderManager::getRenderTexture()
-{
-	return m_renderTexture;
+	shutdownFilters();
 }
 
 /*Copies a portion of the current render target into a specified buffer*/
@@ -2288,7 +996,7 @@ Bool W3DShaderManager::canReadRenderTextureWhileDrawing()
 		return FALSE;
 	}
 
-	DX8Wrapper::Set_DX8_Texture(0,m_renderTexture);
+	DX8Wrapper::Set_DX8_Texture(0,m_renderTexture->Peek_D3D_Base_Texture());
 
 	DWORD testData[BLOCK_SIZE*BLOCK_SIZE];
 	memset(testData,0xff,sizeof(testData));

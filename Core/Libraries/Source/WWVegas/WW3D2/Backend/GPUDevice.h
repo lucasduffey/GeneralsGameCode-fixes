@@ -90,9 +90,10 @@ public:
     std::shared_ptr<GPUTexture> Create_Target_Texture(const GPUImage & image);
 
     // Everything that follows is drawn to this texture, which Create_Target_Texture made. Null is the picture.
-    // The viewport becomes the whole target. A texture has its own depth and stencil buffer, which starts cleared.
+    // The viewport becomes the whole target. A texture has its own depth and stencil buffer, which starts cleared, or uses
+    // that of the picture, which must have the same size.
     // While a texture is the target, draw calls that also read it read opaque black.
-    bool Set_Target(const std::shared_ptr<GPUTexture> & texture);
+    bool Set_Target(const std::shared_ptr<GPUTexture> & texture, bool use_picture_depth = false);
     void Set_Viewport(const RenderViewport & viewport);
     // The viewport within the limits of the target.
     const RenderViewport & Get_Viewport() const;

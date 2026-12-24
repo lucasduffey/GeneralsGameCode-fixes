@@ -114,6 +114,15 @@ class RoadShader2Stage : public W3DShaderInterface
 };
 extern RoadShader2Stage roadShader2Stage;
 
+///Shader that projects the pattern of ScreenCrossFadeFilter on the ground
+class MaskTextureShader : public W3DShaderInterface
+{
+	virtual Int set(Int pass) override;		///<setup shader for the specified rendering pass.
+	virtual Int init() override;			///<perform any one time initialization and validation
+	virtual void reset() override;		///<do any custom resetting necessary to bring W3D in sync.
+};
+extern MaskTextureShader maskTextureShader;
+
 // These turn a position in view space into the coordinates of a texture that lies on the ground.
 Matrix4x4 W3DGetCloudTextureTransform();	///<clouds, which move
 Matrix4x4 W3DGetNoiseTextureTransform();	///<light map
