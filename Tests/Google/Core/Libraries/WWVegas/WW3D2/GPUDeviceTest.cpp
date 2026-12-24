@@ -115,10 +115,10 @@ protected:
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 
-    void Clear(std::uint32_t color, float depth = 1.0f)
+    void Clear(std::uint32_t color, float depth = 1.0f, unsigned stencil = 0)
     {
         const float rgba[4] = {(color >> 16 & 255) / 255.0f, (color >> 8 & 255) / 255.0f, (color & 255) / 255.0f, (color >> 24) / 255.0f};
-        m_device->Clear(true, true, rgba, depth);
+        m_device->Clear(true, true, rgba, depth, stencil);
     }
 
     // Draws with the diffuse color of the vertices. As in the 2D code of the engine, the projection moves everything by
@@ -273,6 +273,29 @@ protected:
         draw.vertex_count = unsigned(vertices.size());
         m_device->Draw(draw);
         return At(Finish(), 8, 4);
+    }
+
+    // A draw call that changes only the stencil buffer.
+    static GPUDraw Make_Stencil_Draw(RenderStencilOp op, unsigned reference = 0)
+    {
+        GPUDraw draw = Make_Draw();
+        draw.pipeline.color_write_mask = RenderColorWrite_None;
+        draw.pipeline.depth_write = 0;
+        draw.pipeline.stencil_enable = 1;
+        draw.pipeline.stencil_pass = op;
+        draw.stencil_reference = reference;
+        return draw;
+    }
+
+    // Colors the pixels that have this value in the stencil buffer.
+    void Show_Stencil(unsigned value, std::uint32_t color)
+    {
+        GPUDraw draw = Make_Draw();
+        draw.pipeline.depth_test = 0;
+        draw.pipeline.stencil_enable = 1;
+        draw.pipeline.stencil_compare = RenderCompare_Equal;
+        draw.stencil_reference = value;
+        Draw_Picture(draw, color);
     }
 
     std::unique_ptr<GPUDevice> m_device;
@@ -519,6 +542,101 @@ TEST_F(GPUDeviceTest, StagesFollowEachOther)
     draw.pixel_state.alpha_stage[1] = {StageOperation_SelectArg2, StageArgument_Texture, StageArgument_Current, StageArgument_Current};
     Draw_Picture(draw, WHITE);
     Expect_Color(At(Finish(), 5, 5), 0xff814223);
+}
+
+TEST_F(GPUDeviceTest, StencilLimitsDrawing)
+{
+    Draw_Rectangle(Make_Stencil_Draw(RenderStencilOp_Replace, 5), 2, 1, 9, 5, WHITE);
+    Show_Stencil(5, RED);
+    Show_Stencil(4, GREEN); // There is no such pixel.
+    Expect_Rectangle(Finish(), 2, 1, 9, 5, RED, BLACK);
+}
+
+TEST_F(GPUDeviceTest, StencilOperations)
+{
+    const struct
+    {
+        RenderStencilOp op;
+        unsigned before;
+        unsigned after;
+    } cases[] = {
+        {RenderStencilOp_Keep, 7, 7},
+        {RenderStencilOp_Zero, 7, 0},
+        {RenderStencilOp_Replace, 7, 0x42},
+        {RenderStencilOp_IncrementSaturate, 7, 8},
+        {RenderStencilOp_IncrementSaturate, 255, 255},
+        {RenderStencilOp_DecrementSaturate, 7, 6},
+        {RenderStencilOp_DecrementSaturate, 0, 0},
+        {RenderStencilOp_Invert, 7, 0xf8},
+        {RenderStencilOp_Increment, 7, 8},
+        {RenderStencilOp_Increment, 255, 0},
+        {RenderStencilOp_Decrement, 7, 6},
+        {RenderStencilOp_Decrement, 0, 255},
+    };
+    for (const auto & test : cases)
+    {
+        Clear(BLACK, 1.0f, test.before);
+        Draw_Picture(Make_Stencil_Draw(test.op, 0x42), WHITE);
+        Show_Stencil(test.after, GREEN);
+        EXPECT_EQ(At(Finish(), 5, 5), GREEN) << "Operation " << test.op << " on " << test.before;
+    }
+}
+
+// The picture has three parts: the stencil test fails, only the depth test fails, and both pass.
+TEST_F(GPUDeviceTest, StencilKnowsWhyPixelsFail)
+{
+    Clear(BLACK, 1.0f, 1);
+    Draw_Rectangle(Make_Stencil_Draw(RenderStencilOp_Replace, 9), 0, 0, 4, 8, WHITE);
+    Draw_Rectangle(Make_Draw(), 4, 0, 8, 8, BLACK, 0.2f);
+
+    GPUDraw draw = Make_Stencil_Draw(RenderStencilOp_Replace, 1);
+    draw.pipeline.stencil_compare = RenderCompare_Equal;
+    draw.pipeline.stencil_fail = RenderStencilOp_Zero;
+    draw.pipeline.stencil_depth_fail = RenderStencilOp_Invert;
+    draw.pipeline.stencil_pass = RenderStencilOp_Increment;
+    Draw_Picture(draw, WHITE);
+    Show_Stencil(0, RED);
+    Show_Stencil(0xfe, GREEN);
+    Show_Stencil(2, BLUE);
+    const std::vector<std::uint32_t> pixels = Finish();
+    EXPECT_EQ(At(pixels, 2, 4), RED);
+    EXPECT_EQ(At(pixels, 6, 4), GREEN);
+    EXPECT_EQ(At(pixels, 12, 4), BLUE);
+}
+
+TEST_F(GPUDeviceTest, StencilMasksSelectBits)
+{
+    Clear(BLACK, 1.0f, 0x3a);
+    GPUDraw draw = Make_Stencil_Draw(RenderStencilOp_Replace, 0xff);
+    draw.pipeline.stencil_write_mask = 0x81;
+    Draw_Picture(draw, WHITE);
+    Show_Stencil(0xbb, RED);
+    EXPECT_EQ(At(Finish(), 5, 5), RED);
+
+    // The mask applies to the reference as well. The reference is on the left side of the comparison.
+    draw = Make_Draw();
+    draw.pipeline.stencil_enable = 1;
+    draw.pipeline.stencil_read_mask = 0x38;
+    draw.pipeline.stencil_compare = RenderCompare_Less;
+    draw.stencil_reference = 0x80;
+    Draw_Picture(draw, GREEN);
+    EXPECT_EQ(At(Finish(), 5, 5), GREEN);
+    draw.stencil_reference = 0x38;
+    Draw_Picture(draw, BLUE);
+    EXPECT_EQ(At(Finish(), 5, 5), GREEN);
+}
+
+TEST_F(GPUDeviceTest, ClearsStencilWithDepth)
+{
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    Clear(BLACK, 1.0f, 3);
+    m_device->Clear(true, false, black, 1.0f, 9); // Only the color.
+    m_device->Set_Viewport({3, 2, 5, 4, 0.0f, 1.0f});
+    m_device->Clear(false, true, black, 1.0f, 7);
+    m_device->Set_Viewport({0, 0, WIDTH, HEIGHT, 0.0f, 1.0f});
+    Show_Stencil(7, RED);
+    Show_Stencil(3, GREEN);
+    Expect_Rectangle(Finish(), 3, 2, 8, 6, RED, GREEN);
 }
 
 TEST_F(GPUDeviceTest, LightsWithAmbientAndEmissiveColor)

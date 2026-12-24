@@ -120,9 +120,15 @@ protected:
         Renderer::Set_Vertex_Buffer(m_vertices);
         Renderer::Set_Index_Buffer(m_indices, 0);
         Renderer::Draw_Triangles(0, 2, 0, 4);
-        SurfaceClass * picture = Renderer::Get_Back_Buffer();
+        const std::uint32_t color = Finish();
         Renderer::End_Scene(false);
+        return color;
+    }
 
+    // Returns the color in the middle of the picture so far.
+    static std::uint32_t Finish()
+    {
+        SurfaceClass * picture = Renderer::Get_Back_Buffer();
         int pitch = 0;
         const unsigned char * bytes = static_cast<const unsigned char *>(picture->Lock(&pitch));
         std::uint32_t color = 0;
@@ -211,4 +217,63 @@ TEST_F(RendererTest, ShaderSelectsFog)
     m_shader.Set_Fog_Func(ShaderClass::FOG_ENABLE);
     Renderer::Set_Fog(false, Vector3(1.0f, 0.0f, 0.0f), -10000.0f, 10020.0f);
     Expect_Color(Draw(), 0xffffffff);
+}
+
+// The way in which W3DScene.cpp shows units behind buildings: every pixel remembers the player whose unit it hides, and
+// a rectangle over the whole screen then adds the color of the player.
+TEST_F(RendererTest, ShowsUnitsBehindBuildings)
+{
+    const unsigned player = 3 << 3;
+    Renderer::Set_Ambient(Vector3(1.0f, 1.0f, 1.0f)); // Everything is white.
+    Expect_Color(Draw(), 0xffffffff);
+
+    const auto draw_surface = [this](float distance)
+    {
+        Matrix4x4 world(true);
+        world[2][3] = -distance;
+        Renderer::Set_Transform(RenderTransform_World, world);
+        Renderer::Set_Shader(m_shader);
+        Renderer::Set_Material(m_material);
+        Renderer::Set_Vertex_Buffer(m_vertices);
+        Renderer::Set_Index_Buffer(m_indices, 0);
+        Renderer::Draw_Triangles(0, 2, 0, 4);
+    };
+
+    Renderer::Begin_Scene();
+    Renderer::Clear(true, true, Vector3(0, 0, 0), 1.0f);
+    draw_surface(0.0f); // The building
+    Renderer::Set_Stencil_Enable(true);
+    Renderer::Set_Stencil_Ref(player);
+    Renderer::Set_Stencil_Mask(0xffffffff);
+    Renderer::Set_Stencil_Write_Mask(0xffffffff);
+    Renderer::Set_Stencil_Compare(RenderCompare_Always);
+    Renderer::Set_Stencil_Fail_Op(RenderStencilOp_Keep);
+    Renderer::Set_Stencil_ZFail_Op(RenderStencilOp_Replace);
+    Renderer::Set_Stencil_Pass_Op(RenderStencilOp_Keep);
+    draw_surface(20.0f); // The unit
+
+    RenderScreenVertex corners[4];
+    corners[0].Set(SIZE, SIZE, 0.0f, 1.0f, 0x80ff0000);
+    corners[1].Set(SIZE, 0, 0.0f, 1.0f, 0x80ff0000);
+    corners[2].Set(0, SIZE, 0.0f, 1.0f, 0x80ff0000);
+    corners[3].Set(0, 0, 0.0f, 1.0f, 0x80ff0000);
+    VertexMaterialClass * prelit = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+    Renderer::Set_Material(prelit);
+    REF_PTR_RELEASE(prelit);
+    Renderer::Apply_Render_State_Changes();
+    Renderer::Set_Stencil_Compare(RenderCompare_Equal);
+    Renderer::Set_Stencil_ZFail_Op(RenderStencilOp_Keep);
+    Renderer::Set_Alpha_Blend_Enable(true);
+    Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+    Renderer::Set_Stencil_Ref(player + 8);
+    Renderer::Draw_Screen_Space_Strip(corners, 4); // Another player
+    Expect_Color(Finish(), 0xffffffff);
+    Renderer::Set_Stencil_Ref(player);
+    Renderer::Draw_Screen_Space_Strip(corners, 4);
+    Expect_Color(Finish(), 0xffff7f7f);
+
+    Renderer::Set_Stencil_Enable(false);
+    Renderer::Set_Alpha_Blend_Enable(false);
+    Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_Zero);
+    Renderer::End_Scene(false);
 }
