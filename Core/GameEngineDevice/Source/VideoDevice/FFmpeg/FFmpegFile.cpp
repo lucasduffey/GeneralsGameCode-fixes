@@ -127,6 +127,10 @@ Bool FFmpegFile::open(File *file)
 			return false;
 		}
 
+		// From here on, close() frees it.
+		FFmpegStream &output_stream = m_streams[stream_idx];
+		output_stream.codec_ctx = codec_ctx;
+
 		result = avcodec_parameters_to_context(codec_ctx, av_stream->codecpar);
 		if (result < 0) {
 			char error_buffer[1024];
@@ -145,8 +149,6 @@ Bool FFmpegFile::open(File *file)
 			return false;
 		}
 
-		FFmpegStream &output_stream = m_streams[stream_idx];
-		output_stream.codec_ctx = codec_ctx;
 		output_stream.codec = input_codec;
 		output_stream.stream_type = input_codec->type;
 		output_stream.stream_idx = stream_idx;
