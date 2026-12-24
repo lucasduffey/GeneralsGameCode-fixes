@@ -23,6 +23,7 @@
 #include "GameClient/VideoPlayer.h"
 #include "StdDevice/GameClient/StdKeyboard.h"
 #include "StdDevice/GameClient/StdMouse.h"
+#include "VideoDevice/FFmpeg/FFmpegVideoPlayer.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 
 Keyboard *W3DGameClient::createKeyboard()
@@ -37,7 +38,5 @@ Mouse *W3DGameClient::createMouse()
 
 VideoPlayerInterface *W3DGameClient::createVideoPlayer()
 {
-	// Bink exists for Windows only. This player knows the list of the movies but cannot open one, so they are skipped.
-	DEBUG_LOG(("Movies are not available on this platform yet"));
-	return NEW NullVideoPlayer;
+	return NEW FFmpegVideoPlayer;
 }

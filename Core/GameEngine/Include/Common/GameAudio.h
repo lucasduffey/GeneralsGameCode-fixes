@@ -51,6 +51,7 @@
 
 class AsciiString;
 class AudioEventRTS;
+class AudioQueue;
 class DebugDisplayInterface;
 class Drawable;
 class MusicManager;
@@ -246,6 +247,9 @@ class AudioManager : public SubsystemInterface
 
  		virtual void *getHandleForBink() = 0;
  		virtual void releaseHandleForBink() = 0;
+
+		// Returns null if the device cannot do this.
+		virtual AudioQueue *createQueue(UnsignedInt channelCount, UnsignedInt sampleRate) { return nullptr; }
 
 		// this function will play an audio event rts by loading it into memory. It should not be used
 		// by anything except for the load screens.

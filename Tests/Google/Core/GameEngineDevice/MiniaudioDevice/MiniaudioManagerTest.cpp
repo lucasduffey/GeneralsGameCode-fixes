@@ -33,6 +33,7 @@
 #include "Common/AudioEventInfo.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/AudioHandleSpecialValues.h"
+#include "Common/AudioQueue.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameMemory.h"
 #include "Common/GameMusic.h"
@@ -554,6 +555,44 @@ TEST_F(MiniaudioManagerTest, PlaysForcedAudio)
 	m_audio->friend_forcePlayAudioEventRTS(&event);
 	m_audio->stopEverything();
 	EXPECT_EQ(0, countLoudFrames(mix(400)));
+}
+
+TEST_F(MiniaudioManagerTest, PlaysQueueOnTime)
+{
+	const std::unique_ptr<AudioQueue> queue(m_audio->createQueue(1, RATE));
+	ASSERT_NE(nullptr, queue);
+	std::vector<float> samples(4000);
+	for (size_t i = 0; i < samples.size(); ++i)
+		samples[i] = i / 8000.0f;
+
+	queue->add(samples.data(), 1000);
+	EXPECT_EQ(0, countLoudFrames(mix(400))); // Not started
+	queue->start();
+	std::vector<float> mixed = mix(2000);
+	EXPECT_NEAR(samples[500], mixed[2 * 500], 0.001f);
+	EXPECT_EQ(0.0f, mixed[2 * 1500]);
+
+	// These come 1000 frames late, so the first 1000 are left out. The mixer reads a little ahead.
+	queue->add(&samples[1000], 3000);
+	mixed = mix(1000);
+	EXPECT_NEAR(samples[2500], mixed[2 * 500], 0.001f);
+
+	// After this the new samples play at once, but for the few frames of silence that the mixer has read already.
+	queue->clear();
+	mix(400);
+	queue->clear();
+	queue->add(samples.data(), 4000);
+	mixed = mix(1000);
+	const Int delay = static_cast<Int>(800 - mixed[2 * 800] * 8000.0f + 0.5f);
+	EXPECT_GE(delay, 0);
+	EXPECT_LT(delay, 500);
+	queue->setVolume(0.5f);
+	mixed = mix(1000);
+	EXPECT_NEAR(samples[1800 - delay] * 0.5f, mixed[2 * 800], 0.001f);
+
+	EXPECT_EQ(nullptr, m_audio->createQueue(0, RATE));
+	EXPECT_EQ(nullptr, m_audio->createQueue(1, 0));
+	EXPECT_EQ(nullptr, m_audio->createQueue(1, 4000000000u));
 }
 
 TEST_F(MiniaudioManagerTest, ReplacesOldestSoundAtLimit)
