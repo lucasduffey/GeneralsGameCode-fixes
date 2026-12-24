@@ -1,5 +1,6 @@
-# miniaudio reads WAV and MP3 files on the platforms without Win32.
-# The game uses it only behind an interface: Core/GameEngineDevice/Include/StdDevice/Common/AudioFileReader.h.
+# miniaudio plays the sound and reads WAV and MP3 files on the platforms without Win32.
+# The game uses it only behind two interfaces: Core/GameEngineDevice/Include/AudioDevice/DeviceAudioManager.h and
+# Core/GameEngineDevice/Include/StdDevice/Common/AudioFileReader.h.
 
 FetchContent_Declare(
     miniaudio
@@ -21,14 +22,13 @@ target_include_directories(miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
 
 # Build only the parts that the game uses. The definitions must be the same for the library and its users.
 target_compile_definitions(miniaudio PUBLIC
-    MA_NO_DEVICE_IO
     MA_NO_ENCODING
-    MA_NO_ENGINE
     MA_NO_FLAC
     MA_NO_GENERATION
-    MA_NO_NODE_GRAPH
     MA_NO_RESOURCE_MANAGER
 )
+# On Linux and macOS it loads the sound libraries of the system when the game starts.
 if(NOT APPLE)
-    target_link_libraries(miniaudio PUBLIC m)
+    find_package(Threads REQUIRED)
+    target_link_libraries(miniaudio PUBLIC m Threads::Threads ${CMAKE_DL_LIBS})
 endif()

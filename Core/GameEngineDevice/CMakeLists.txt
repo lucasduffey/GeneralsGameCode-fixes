@@ -206,11 +206,13 @@ if(WIN32)
     )
 else()
     list(APPEND GAMEENGINEDEVICE_SRC
+        Include/MiniaudioDevice/MiniaudioManager.h
         Include/StdDevice/Common/AudioFileReader.h
         Include/StdDevice/Common/StdAudioManagerDummy.h
         Include/StdDevice/Common/StdGameEngine.h
         Include/StdDevice/GameClient/StdKeyboard.h
         Include/StdDevice/GameClient/StdMouse.h
+        Source/MiniaudioDevice/MiniaudioManager.cpp
         Source/StdDevice/Common/AudioFileReader.cpp
         Source/StdDevice/Common/StdAudioManagerDummy.cpp
         Source/StdDevice/Common/StdGameEngine.cpp
