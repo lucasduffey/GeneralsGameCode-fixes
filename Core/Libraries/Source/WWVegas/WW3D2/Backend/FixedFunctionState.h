@@ -191,9 +191,10 @@ struct PipelineState
     std::uint32_t stencil_pass = RenderStencilOp_Keep;
     std::uint32_t stencil_read_mask = STENCIL_MASK;
     std::uint32_t stencil_write_mask = STENCIL_MASK;
+    std::uint32_t sample_count = 1; // The device sets this to the value of the target.
 };
 
-static_assert(sizeof(PipelineState) == 27 * 4, "The structure has padding");
+static_assert(sizeof(PipelineState) == 28 * 4, "The structure has padding");
 
 struct SamplerState
 {
