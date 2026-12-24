@@ -20,13 +20,26 @@
 
 #include "GameClient/Keyboard.h"
 
-/** The keyboard for the platforms without Win32. There is no window yet that gives it keys, so it never reports one. */
+#include <deque>
+
+/** The keyboard for the platforms without Win32. It gets its keys from the window, see AppWindow.h. */
 class StdKeyboard : public Keyboard
 {
 public:
-	virtual void init() override;
+	StdKeyboard();
+
 	virtual Bool getCapsState() override;
+
+	/// Keeps a key for the next update of the keyboard.
+	void addKey(KeyDefType key, Bool down);
+
+	/// Forgets the keys that no update has used yet.
+	void removeWaitingKeys();
 
 protected:
 	virtual void getKey(KeyboardIO *key) override;
+
+private:
+	std::deque<KeyboardIO> m_waitingKeys;
+	Int m_keysThisUpdate;
 };

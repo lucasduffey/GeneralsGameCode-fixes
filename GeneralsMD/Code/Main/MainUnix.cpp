@@ -26,6 +26,7 @@
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "Common/version.h"
+#include "GameClient/AppWindow.h"
 #include "GameClient/ClientInstance.h"
 #include "StdDevice/Common/StdGameEngine.h"
 #include "BuildVersion.h"
@@ -65,12 +66,6 @@ static Int runGame()
 	// This also sets the working directory. It reads the arguments of the process, so main does not pass them on.
 	CommandLine::parseCommandLineForStartup();
 
-	if (!TheGlobalData->m_headless)
-	{
-		// The window opens here once there is one.
-		fprintf(stderr, "This platform has no window, sound or input yet. Use -headless to run without them.\n");
-	}
-
 	TheVersion = NEW Version;
 	TheVersion->setVersion(VERSION_MAJOR, VERSION_MINOR, VERSION_BUILDNUM, VERSION_LOCALBUILDNUM,
 		AsciiString(VERSION_BUILDUSER), AsciiString(VERSION_BUILDLOC),
@@ -83,8 +78,17 @@ static Int runGame()
 
 		installQuitSignals();
 
-		// run the game main loop
-		exitcode = GameMain();
+		if (TheGlobalData->m_headless
+			|| AppWindow::open("Command and Conquer Generals", DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, TheGlobalData->m_windowed))
+		{
+			// run the game main loop
+			exitcode = GameMain();
+			AppWindow::close();
+		}
+		else
+		{
+			fprintf(stderr, "The game cannot open a window. Use -headless to run without one.\n");
+		}
 	}
 	else
 	{
@@ -133,6 +137,6 @@ int main(int, char **)
 
 GameEngine *CreateGameEngine()
 {
-	// The engine starts as inactive. The window activates it when it gets the focus.
+	// The engine starts as inactive. The window activates it when it reports the focus.
 	return NEW StdGameEngine;
 }

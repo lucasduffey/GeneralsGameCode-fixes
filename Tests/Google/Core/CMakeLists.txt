@@ -36,6 +36,14 @@ if(WIN32)
     )
 endif()
 
+# The window and the input devices of the platforms without Win32.
+if(NOT WIN32)
+    list(APPEND COREI_GOOGLETEST_SRC
+        GameEngine/GameClient/AppWindowTest.cpp
+        GameEngineDevice/StdDevice/GameClient/StdInputTest.cpp
+    )
+endif()
+
 # On other platforms than Windows, the base libraries also build without a game, so their tests have a program of their own.
 if(NOT WIN32)
     add_executable(core_googletest ${CORE_LIBRARIES_GOOGLETEST_SRC})
@@ -69,5 +77,12 @@ if(WIN32)
         imm32
         vfw32
         winmm
+    )
+endif()
+
+if(NOT WIN32)
+    # The test of the window sends SDL events.
+    target_link_libraries(corei_googletest INTERFACE
+        SDL3::SDL3
     )
 endif()

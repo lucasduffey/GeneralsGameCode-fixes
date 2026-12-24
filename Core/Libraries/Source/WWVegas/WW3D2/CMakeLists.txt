@@ -152,6 +152,8 @@ set(WW3D2_SRC
     render2dsentence.h
     Renderer.h
     RenderResources.h
+    RenderSubsystems.cpp
+    RenderSubsystems.h
     rendererdefs.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h

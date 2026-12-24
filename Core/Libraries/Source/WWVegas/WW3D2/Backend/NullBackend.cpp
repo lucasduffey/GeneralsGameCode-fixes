@@ -27,6 +27,7 @@
 #include "WW3D2/rddesc.h"
 #include "WW3D2/renderstate.h"
 #include "WW3D2/RenderResources.h"
+#include "WW3D2/RenderSubsystems.h"
 #include "WW3D2/surfaceclass.h"
 #include "Lib/BaseType.h"
 #include "WWDebug/wwdebug.h"
@@ -52,6 +53,7 @@ struct Resolution
 };
 
 bool Initialized = false;
+bool Subsystems_Initialized = false;
 bool Triangle_Draw_Enabled = true;
 unsigned Render_Thread_ID = 0;
 int Texture_Bitdepth = 32;
@@ -171,6 +173,11 @@ void Renderer::Shutdown()
     {
         Release_Render_State();
     }
+    if (Subsystems_Initialized)
+    {
+        RenderSubsystems::Shutdown();
+        Subsystems_Initialized = false;
+    }
     Initialized = false;
 }
 
@@ -245,12 +252,21 @@ bool Renderer::Set_Next_Render_Device()
 
 bool Renderer::Set_Render_Device(const char * /*device_name*/, int width, int height, int bits, int windowed, bool resize_window)
 {
-    return Set_Device_Resolution(width, height, bits, windowed, resize_window);
+    return Set_Render_Device(0, width, height, bits, windowed, resize_window);
 }
 
 bool Renderer::Set_Render_Device(int /*device*/, int width, int height, int bits, int windowed, bool resize_window, bool /*reset_device*/, bool /*restore_assets*/)
 {
-    return Set_Device_Resolution(width, height, bits, windowed, resize_window);
+    if (!Set_Device_Resolution(width, height, bits, windowed, resize_window))
+    {
+        return false;
+    }
+    if (!Subsystems_Initialized)
+    {
+        RenderSubsystems::Init();
+        Subsystems_Initialized = true;
+    }
+    return true;
 }
 
 bool Renderer::Set_Device_Resolution(int width, int height, int bits, int windowed, bool /*resize_window*/)

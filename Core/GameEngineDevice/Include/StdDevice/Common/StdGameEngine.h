@@ -19,9 +19,10 @@
 #pragma once
 
 #include "Common/GameEngine.h"
+#include "GameClient/AppWindow.h"
 
 /** The game engine for the platforms without Win32. It creates the devices of the game and owns the event loop. */
-class StdGameEngine : public GameEngine
+class StdGameEngine : public GameEngine, private AppWindow::EventHandler
 {
 public:
 	virtual void update() override;
@@ -41,4 +42,17 @@ protected:
 	virtual Radar *createRadar(Bool dummy) override;
 	virtual AudioManager *createAudioManager(Bool dummy) override;
 	virtual ParticleSystemManager *createParticleSystemManager(Bool dummy) override;
+
+private:
+	virtual void onKey(KeyDefType key, Bool down) override;
+	virtual void onText(const UnicodeString& text) override;
+	virtual void onMouseMoved(const ICoord2D& pos) override;
+	virtual void onMouseButton(AppWindow::MouseButton button, MouseButtonState state, const ICoord2D& pos) override;
+	virtual void onMouseWheel(Int delta, const ICoord2D& pos) override;
+	virtual void onMouseLeft() override;
+	virtual void onFocusChanged(Bool focused) override;
+	virtual void onPlacementChanged() override;
+	virtual void onCloseRequested() override;
+
+	void waitWhileMinimized();
 };

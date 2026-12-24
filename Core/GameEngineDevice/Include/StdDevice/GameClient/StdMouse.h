@@ -18,19 +18,34 @@
 
 #pragma once
 
+#include "GameClient/AppWindow.h"
 #include "GameClient/Mouse.h"
 
-/** The mouse for the platforms without Win32. There is no window yet that gives it events, so it never reports one. */
+#include <deque>
+
+/** The mouse for the platforms without Win32. It gets its events from the window, see AppWindow.h. */
 class StdMouse : public Mouse
 {
 public:
+	StdMouse();
+
 	virtual void init() override;
 	virtual void initCursorResources() override;
 	virtual void draw() override;
 	virtual void setCursor(MouseCursor cursor) override;
+	virtual void setVisibility(Bool visible) override;
+
+	/// Keep an event for the next update of the mouse.
+	void addMove(const ICoord2D& pos);
+	void addButton(AppWindow::MouseButton button, MouseButtonState state, const ICoord2D& pos);
+	void addWheel(Int delta, const ICoord2D& pos);
 
 protected:
 	virtual void capture() override;
 	virtual void releaseCapture() override;
 	virtual UnsignedByte getMouseEvent(MouseIO *result, Bool flush) override;
+
+private:
+	std::deque<MouseIO> m_waitingEvents;
+	Int m_eventsThisUpdate;
 };

@@ -76,6 +76,10 @@ endif()
 include(cmake/lzhl.cmake)
 include(cmake/stb.cmake)
 
+if(NOT WIN32)
+    include(cmake/sdl3.cmake)
+endif()
+
 if(RTS_BUILD_OPTION_PROFILE_TRACY)
     include(cmake/tracy.cmake)
 else()
