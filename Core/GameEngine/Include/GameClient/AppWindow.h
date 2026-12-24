@@ -19,6 +19,7 @@
 #pragma once
 
 #include "Common/UnicodeString.h"
+#include "GameClient/CursorFile.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Mouse.h"
 
@@ -86,6 +87,16 @@ void* getHandle();
 /// Keeps the mouse inside the window. Returns FALSE when this is not possible.
 Bool setMouseCaptured(Bool captured);
 void setCursorVisible(Bool visible);
+
+/// A cursor that the system draws and animates by itself. Destroy all cursors before the window closes.
+struct Cursor;
+
+/// Returns null and logs the reason when the system cannot show the cursor. All images must have the same size.
+Cursor* createCursor(const CursorAnimation& animation);
+void destroyCursor(Cursor* cursor);
+
+/// Null is the arrow of the system.
+void setCursor(Cursor* cursor);
 
 Bool isCapsLockOn();
 

@@ -372,7 +372,7 @@ void W3DMouse::setCursor( MouseCursor cursor )
 		m_currentD3DCursor=NONE;
 		m_currentW3DCursor=NONE;
 		m_currentPolygonCursor=NONE;
-		setCursorDirection(cursor);
+		m_directionFrame=getCursorDirection(cursor);
 		if (m_drawing)	//only allow cursor to change when drawing the cursor (once per frame) to fix flickering.
 			Win32Mouse::setCursor(cursor);
 		m_currentCursor = cursor;
@@ -666,33 +666,4 @@ void W3DMouse::setRedrawMode(RedrawMode mode)
 
 	setCursor(NONE);
 	setCursor(cursor);
-}
-
-void W3DMouse::setCursorDirection(MouseCursor cursor)
-{
-	Coord2D offset = {0, 0};
-	//Check if we have a directional cursor that needs different images for each direction
-	if (m_cursorInfo[cursor].numDirections > 1 && TheInGameUI && TheInGameUI->isScrolling())
-	{
-		offset = TheInGameUI->getScrollAmount();
-		if (offset.x || offset.y)
-		{
-			offset.normalize();
-			Real theta = WWMath::Atan2(offset.y, offset.x);
-			theta = fmod(theta+WWMATH_TWO_PI,WWMATH_TWO_PI);
-			Int numDirections=m_cursorInfo[m_currentCursor].numDirections;
-			//Figure out which of our predrawn cursor orientations best matches the
-			//actual cursor direction.  Frame 0 is assumed to point right and continue
-			//clockwise.
-			m_directionFrame=(Int)(theta/(WWMATH_TWO_PI/(Real)numDirections)+0.5f);
-			if (m_directionFrame >= numDirections)
-				m_directionFrame = 0;
-		}
-		else
-		{
-			m_directionFrame=0;
-		}
-	}
-	else
-		m_directionFrame = 0;
 }

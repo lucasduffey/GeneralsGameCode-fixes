@@ -1204,9 +1204,11 @@ else()
         Source/Common/System/SystemProcessUnix.cpp
         Source/Common/WorkerProcessUnix.cpp
         Include/GameClient/AppWindow.h
+        Include/GameClient/CursorFile.h
         Source/GameClient/AppWindowSDL3.cpp
         Source/GameClient/ClientInstanceUnix.cpp
         Source/GameClient/GUI/IMEManagerUnix.cpp
+        Source/GameClient/Input/CursorFile.cpp
         Source/GameClient/SystemDesktopUnix.cpp
         Source/GameNetwork/GameSpy/LocalChatAddressUnix.cpp
         Source/GameNetwork/GameSpy/Thread/PingUnix.cpp

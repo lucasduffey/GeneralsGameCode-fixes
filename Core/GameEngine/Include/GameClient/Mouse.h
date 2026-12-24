@@ -379,6 +379,7 @@ protected:
 	// internal methods
 	void updateMouseData();													///< update the mouse with the current device data
 	void processMouseEvent( Int eventToProcess );			///< combine mouse events into final data
+	Int getCursorDirection( MouseCursor cursor ) const;	///< which image of an oriented cursor fits the current scrolling
 	void checkForDrag();												///< check for mouse drag
 	void moveMouse( Int x, Int y, Int relOrAbs );			///< move mouse by delta or absolute
 

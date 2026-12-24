@@ -100,7 +100,6 @@ private:
 	void initPolygonAssets();		///< load images for cursor polygon.
 	void freePolygonAssets();		///< free images for cursor polygon.
 
-	void setCursorDirection(MouseCursor cursor);	///figure out direction for oriented 2D cursors.
 
 };
 

@@ -1369,6 +1369,30 @@ void Mouse::setCursor( MouseCursor cursor )
 }
 
 //-------------------------------------------------------------------------------------------------
+/** Some cursors have another image for each direction. Image 0 is assumed to point right and the others
+	* continue clockwise. */
+//-------------------------------------------------------------------------------------------------
+Int Mouse::getCursorDirection( MouseCursor cursor ) const
+{
+	if (m_cursorInfo[cursor].numDirections > 1 && TheInGameUI && TheInGameUI->isScrolling())
+	{
+		Coord2D offset = TheInGameUI->getScrollAmount();
+		if (offset.x || offset.y)
+		{
+			offset.normalize();
+			Real theta = WWMath::Atan2(offset.y, offset.x);
+			theta = fmod(theta+WWMATH_TWO_PI,WWMATH_TWO_PI);
+			Int numDirections=m_cursorInfo[m_currentCursor].numDirections;
+			// Figure out which of our predrawn cursor orientations best matches the actual cursor direction.
+			Int direction=(Int)(theta/(WWMATH_TWO_PI/(Real)numDirections)+0.5f);
+			if (direction < numDirections)
+				return direction;
+		}
+	}
+	return 0;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Parse MouseCursor entry */
 //-------------------------------------------------------------------------------------------------
 void INI::parseMouseCursorDefinition( INI* ini )
