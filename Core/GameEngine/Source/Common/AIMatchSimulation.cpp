@@ -30,6 +30,7 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
+#include "Common/SystemFiles.h"
 #include "GameClient/ChallengeGenerals.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
@@ -81,12 +82,6 @@ AsciiString getPlayerTemplateName(Int playerTemplate)
 			return pt->getName();
 	}
 	return "Random";
-}
-
-// TheSuperHackers @info INVALID_FILE_ATTRIBUTES is not available in the VC6 headers.
-Bool doesReplayFileExist(const AsciiString &path)
-{
-	return GetFileAttributes(path.str()) != 0xFFFFFFFF;
 }
 
 // Resolves "Tournament Desert" and "Maps\Tournament Desert\Tournament Desert.map" to the name that the map cache uses.
@@ -229,7 +224,7 @@ Bool setupSkirmishGame(const AsciiString &mapName, const MapMetaData &mapData, c
 	TheSkirmishGameInfo->enterGame();
 
 	GameSlot observerSlot;
-	observerSlot.setState(SLOT_PLAYER, UnicodeString(L"Observer"));
+	observerSlot.setState(SLOT_PLAYER, UnicodeString(UNITEXT("Observer")));
 	observerSlot.setPlayerTemplate(PLAYERTEMPLATE_OBSERVER);
 	TheSkirmishGameInfo->setSlot(0, observerSlot);
 
@@ -378,7 +373,7 @@ int AIMatchSimulation::simulateMatch()
 	replayPath.concat(replayName);
 
 	// Remove the replay of an earlier match, so that it cannot be mistaken for the replay of this match.
-	if (doesReplayFileExist(replayPath) && !DeleteFile(replayPath.str()))
+	if (SystemFiles::exists(replayPath.str()) && !SystemFiles::deleteFile(replayPath.str()))
 	{
 		printf("Cannot replace replay \"%s\"\n", replayPath.str());
 		return EXITCODE_ERROR;
@@ -457,7 +452,7 @@ int AIMatchSimulation::simulateMatch()
 			hasStarted = TRUE;
 
 			// RecorderClass::startRecording does not report it when it cannot create the replay file.
-			if (!doesReplayFileExist(replayPath))
+			if (!SystemFiles::exists(replayPath.str()))
 			{
 				printf("Cannot create replay \"%s\"\n", replayPath.str());
 				hasError = TRUE;
@@ -530,14 +525,14 @@ int AIMatchSimulation::simulateMatch()
 	{
 		// Do not leave an unfinished replay behind. The reset closes the file without archiving it.
 		TheRecorder->reset();
-		DeleteFile(replayPath.str());
+		SystemFiles::deleteFile(replayPath.str());
 
 		printf("AI Match Result: Error\n");
 		fflush(stdout);
 		return EXITCODE_ERROR;
 	}
 
-	if (!doesReplayFileExist(replayPath))
+	if (!SystemFiles::exists(replayPath.str()))
 	{
 		printf("The match did not record replay \"%s\"\n", replayPath.str());
 		printf("AI Match Result: Error\n");
@@ -556,7 +551,7 @@ int AIMatchSimulation::simulateMatch()
 		{
 			// The replay already has the requested name.
 		}
-		else if (CopyFile(replayPath.str(), copyPath.str(), FALSE))
+		else if (SystemFiles::copyFile(replayPath.str(), copyPath.str(), FALSE))
 		{
 			replayPath = copyPath;
 		}

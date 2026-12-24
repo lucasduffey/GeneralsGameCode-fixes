@@ -5,7 +5,9 @@ engine can be tested without a copy of the game. Nothing here comes from the ori
 
 The engine stops during startup when one of these files is missing. Most of them only have to exist.
 The menu layouts in `Window` are only used when the game opens a window.
-The only sound is the click of a button, and the only movie is a logo that `make-movie.py` has written. There are no units, maps or pictures, so this data cannot start a match.
+The only sound is the click of a button, and the only movie is a logo that `make-movie.py` has written. There are two
+sides with a command center and tanks, and a map for them that `make-map.py` has written. They have no pictures or
+models, so a match only works without a window.
 
 `boot-test.sh` starts the game with this data, lets it run for a few seconds, and asks it to quit:
 
@@ -16,3 +18,20 @@ Tests/StandInData/boot-test.sh --window build/native/GeneralsMD/generalszh
 
 With `--window`, the variable `SCREENSHOT` can name a PNG file for a picture of the screen. `check-menu.py` checks
 that such a picture, converted to BMP, shows the main menu.
+
+`match-test.sh` lets two computer players fight on the map until one of them wins, and then plays two replays:
+
+```sh
+Tests/StandInData/match-test.sh build/native/GeneralsMD/generalszh
+```
+
+One is the replay of that match. The other, `Replays/StandInMatch.rep`, was recorded on Linux with an x64 processor.
+A replay holds check sums of the whole match, so the test fails on a system that calculates anything differently.
+
+A change of the game logic, the units or the map can make the recorded replay useless. When such a change is intended,
+record it again:
+
+- After a change of the map, let a debug build write `Maps/MapCache.ini` again: copy `Data`, `Maps` and `Window` next to
+  the program and start it with `-headless -buildmapcache`.
+- Run `RECORD=Tests/StandInData/Replays/StandInMatch.rep Tests/StandInData/match-test.sh <program>`. This run still
+  fails, because it plays the old replay at its end. The next run uses the new one.
