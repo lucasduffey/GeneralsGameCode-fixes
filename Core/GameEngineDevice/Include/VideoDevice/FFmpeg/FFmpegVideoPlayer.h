@@ -67,7 +67,6 @@ class FFmpegVideoStream : public VideoStream
 		std::vector<UnsignedByte> m_picture;	///< Scaled frame
 		FFmpegFile		*m_ffmpegFile;			///< Owned
 		Bool 			m_gotFrame = false;		///< Has the decoder given the next frame
-		Bool			m_isSkipping = false;	///< Go to a later frame without the sound of those before it
 		Int				m_frameIndex = 0;		///< Zero based index of the current frame
 		Int				m_frameCount = 0;
 		Clock::time_point m_startTime;			///< When the frame with index 0 was or would have been due

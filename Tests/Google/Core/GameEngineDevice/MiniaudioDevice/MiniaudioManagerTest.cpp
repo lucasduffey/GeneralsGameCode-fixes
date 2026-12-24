@@ -583,7 +583,8 @@ TEST_F(MiniaudioManagerTest, PlaysQueueInTime)
 	queue.reset(m_audio->createQueue(1, RATE));
 	queue->start();
 	mix(4000);
-	queue->add(samples.data(), 8000);
+	for (Int i = 0; i < 8; ++i)
+		queue->add(&samples[i * 1000], 1000);
 	mixed = mix(1000);
 	const float first = *std::find_if(mixed.begin(), mixed.end(), [](float value) { return value > 0.1f; }) * 8000.0f;
 	EXPECT_GE(first, 4000 - 1200 - 10);
@@ -698,6 +699,9 @@ TEST_F(MiniaudioManagerTest, PlaysWithThreads)
 	shot->m_lowPassFreq = 0.5f;
 	addInfo("Song", AT_Music, "song.wav");
 
+	std::unique_ptr<AudioQueue> queue;
+	const std::vector<float> movieSamples(400, 0.001f);
+
 	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
 	for (Int i = 0; std::chrono::steady_clock::now() < end; ++i)
 	{
@@ -706,6 +710,16 @@ TEST_F(MiniaudioManagerTest, PlaysWithThreads)
 		playAt("Shot", Real(i % 100), 50.0f);
 		if (i % 20 == 0)
 			play("Song");
+		if (i % 10 == 0)
+		{
+			queue.reset(m_audio->createQueue(2, RATE));
+			ASSERT_NE(nullptr, queue);
+			queue->start();
+		}
+		queue->add(movieSamples.data(), 200);
+		queue->setVolume(Real(i % 5) / 5.0f);
+		if (i % 7 == 0)
+			queue->clear();
 		std::this_thread::sleep_for(std::chrono::milliseconds(i % 23));
 
 		if (i % 3 == 0)

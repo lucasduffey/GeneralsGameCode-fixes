@@ -373,7 +373,7 @@ void FFmpegVideoStream::onFrame(AVFrame *frame, int stream_idx, int stream_type,
 		videoStream->m_frame = av_frame_clone(frame);
 		videoStream->m_gotFrame = true;
 	}
-	else if (videoStream->m_audioQueue != nullptr && !videoStream->m_isSkipping
+	else if (videoStream->m_audioQueue != nullptr
 		&& stream_idx == videoStream->m_ffmpegFile->getAudioStreamIndex()) {
 		videoStream->playAudio(frame);
 	}
@@ -566,14 +566,13 @@ void FFmpegVideoStream::frameGoto( Int index )
 	index = std::max(0, std::min(index, m_frameCount - 1));
 
 	// Only the first frame can be found directly.
-	m_isSkipping = true;
 	if (index < m_frameIndex)
 		returnToStart();
 	while (m_frameIndex < index && m_frameIndex + 1 < m_frameCount)
 		frameNext();
-	m_isSkipping = false;
 
 	m_startTime = Clock::now() - getFrameOffset(m_frameIndex);
+	// Nobody wants to hear what has been skipped.
 	if (m_audioQueue)
 		m_audioQueue->clear();
 }
