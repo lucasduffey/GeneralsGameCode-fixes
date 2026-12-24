@@ -130,7 +130,8 @@ WaterRenderObjClass::WaterRenderObjClass()
 	m_skyBox=nullptr;
 	m_vertexBufferD3D=nullptr;
 	m_indexBufferD3D=nullptr;
-	m_vertexBufferD3DOffset=0;
+	m_gridVertexBuffer=nullptr;
+	m_gridIndexBuffer=nullptr;
 
 	m_dwWavePixelShader=0;
 	m_dwWaveVertexShader=0;
@@ -149,7 +150,9 @@ WaterRenderObjClass::WaterRenderObjClass()
 
 	Int i=NUM_BUMP_FRAMES;
 	while (i--)
-		m_pBumpTexture[i]=nullptr;
+	{	m_pBumpTexture[i]=nullptr;
+		m_pBumpTexture2[i]=nullptr;
+	}
 
 	m_riverVOrigin=0;
 	m_riverTexture=nullptr;
@@ -645,7 +648,11 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
-	switch(m_waterType)
+	WaterType waterType = m_waterType;
+	if (waterType == WATER_TYPE_2_PVSHADER && m_pReflectionTexture == nullptr)
+		waterType = WATER_TYPE_0_TRANSLUCENT;	//the reflecting sea does not work on this computer
+
+	switch(waterType)
 	{
 		case WATER_TYPE_0_TRANSLUCENT:
 		case WATER_TYPE_1_FB_REFLECTION:

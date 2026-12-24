@@ -165,6 +165,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DView.cpp
     Source/W3DDevice/GameClient/stb_image_write_impl.cpp
 #    Source/W3DDevice/GameClient/W3dWaypointBuffer.cpp
+    Source/W3DDevice/GameClient/Water/W3DWater.cpp
     Source/W3DDevice/GameClient/Water/W3DWaterData.cpp
     Source/W3DDevice/GameClient/Water/W3DWaterTracks.cpp
     Source/W3DDevice/GameClient/WorldHeightMap.cpp
@@ -191,7 +192,7 @@ if(WIN32)
         Source/W3DDevice/GameClient/W3DScreenshot.cpp
         Source/W3DDevice/GameClient/W3DShaderManager.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderDX8.cpp
-        Source/W3DDevice/GameClient/Water/W3DWater.cpp
+        Source/W3DDevice/GameClient/Water/W3DWaterSea.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputWin32.cpp
         Source/Win32Device/Common/Win32GameEngine.cpp
         Source/Win32Device/Common/Win32LocalFile.cpp
@@ -209,11 +210,11 @@ else()
         Source/StdDevice/GameClient/StdKeyboard.cpp
         Source/StdDevice/GameClient/StdMouse.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
+        Source/W3DDevice/GameClient/Water/W3DWaterSeaNull.cpp
         # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
         Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
         Source/W3DDevice/GameClient/W3DShaderManagerNull.cpp
-        Source/W3DDevice/GameClient/Water/W3DWaterNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )
 endif()

@@ -16,50 +16,30 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// The part of WaterRenderObjClass that needs Direct3D, for builds without it. No water surface is drawn.
+// What W3DWaterSea.cpp does on platforms without Direct3D 8. There is no reflecting sea, so water type 2 looks like type 0,
+// and there are no pixel shaders, so water has no sparkles, as on graphics cards without them.
 
 #include "W3DDevice/GameClient/W3DWater.h"
-#include "W3DDevice/GameClient/W3DWaterTracks.h"
 
-void WaterRenderObjClass::ReleaseResources()
+void WaterRenderObjClass::createDeviceResources()
 {
-	if (m_waterTrackSystem)
-		m_waterTrackSystem->ReleaseResources();
 }
 
-void WaterRenderObjClass::ReAcquireResources()
+void WaterRenderObjClass::releaseDeviceResources()
 {
-	if (m_waterTrackSystem)
-		m_waterTrackSystem->ReAcquireResources();
 }
 
 void WaterRenderObjClass::releaseBumpTextures()
 {
 }
 
-void WaterRenderObjClass::allocateGridBuffers()
-{
-}
-
-void WaterRenderObjClass::fillWhiteTexture()
+void WaterRenderObjClass::bindPixelShader(DWORD pixelShader)
 {
 }
 
 void WaterRenderObjClass::setTimeOfDay(TimeOfDay tod)
 {
 	m_tod=tod;
-}
-
-void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
-{
-}
-
-void WaterRenderObjClass::renderWater()
-{
-}
-
-void WaterRenderObjClass::renderWaterMesh()
-{
 }
 
 void WaterRenderObjClass::drawSea(RenderInfoClass & rinfo)

@@ -141,6 +141,7 @@ enum RenderStageOp
     RenderStageOp_SelectArg1,
     RenderStageOp_SelectArg2,
     RenderStageOp_Modulate,
+    RenderStageOp_Add,
     RenderStageOp_BlendCurrentAlpha // Mixes both by the alpha of the previous stage, where 1 is all of the first.
 };
 
@@ -383,6 +384,8 @@ public:
     static void Set_Fill_Mode(RenderFillMode mode);
     // Overrides the cull mode of the applied shader, so the caller invalidates the shader after drawing.
     static void Set_Cull_Mode(RenderCullMode mode);
+    // The cull mode of the device, so call Apply_Render_State_Changes first to get that of the current shader.
+    static RenderCullMode Get_Cull_Mode();
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
     static RenderColorWriteMask Get_Color_Write_Mask();
     static void Set_Alpha_Blend_Enable(bool enable);

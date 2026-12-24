@@ -152,6 +152,8 @@ StageOperation To_Stage_Operation(RenderStageOp op)
         return StageOperation_SelectArg2;
     case RenderStageOp_Modulate:
         return StageOperation_Modulate;
+    case RenderStageOp_Add:
+        return StageOperation_Add;
     case RenderStageOp_BlendCurrentAlpha:
         return StageOperation_BlendCurrentAlpha;
     default:
@@ -760,7 +762,7 @@ bool Renderer::Has_Stencil()
 
 WW3DFormat Renderer::Get_Back_Buffer_Format()
 {
-    return WW3D_FORMAT_X8R8G8B8;
+    return WW3D_FORMAT_A8R8G8B8; // The soft edge of water needs the alpha.
 }
 
 SurfaceClass * Renderer::Get_Back_Buffer()
@@ -1148,6 +1150,19 @@ void Renderer::Set_Cull_Mode(RenderCullMode mode)
     case RenderCullMode_CounterClockwise:
         GPUBackend::Pipeline.cull_mode = CullMode_CounterClockwise;
         break;
+    }
+}
+
+RenderCullMode Renderer::Get_Cull_Mode()
+{
+    switch (GPUBackend::Pipeline.cull_mode)
+    {
+    case CullMode_Clockwise:
+        return RenderCullMode_Clockwise;
+    case CullMode_CounterClockwise:
+        return RenderCullMode_CounterClockwise;
+    default:
+        return RenderCullMode_None;
     }
 }
 
