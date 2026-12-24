@@ -138,7 +138,7 @@ DECLARE_PERF_TIMER(MemoryPoolInitFilling)
 
 #ifdef MEMORYPOOL_BOUNDINGWALL
 
-	#define WALLCOUNT (2)	// default setting of 8 requires 4*4*2==32 extra bytes PER BLOCK
+	#define WALLCOUNT ((Int)(sizeof(void*) / 2))	// 2, or 4 in 64 bit programs to keep the user data aligned. default setting of 8 requires 4*4*2==32 extra bytes PER BLOCK
 	#define WALLSIZE	(WALLCOUNT * sizeof(Int))
 
 #endif
@@ -203,7 +203,9 @@ static Bool theMainInitFlag = false;
 // PRIVATE PROTOTYPES
 // ----------------------------------------------------------------------------
 
-#define MEM_BOUND_ALIGNMENT 8
+// 8 bytes in 32 bit programs and 16 bytes in 64 bit programs. System libraries such as graphics drivers use the
+// global operator new of the game too, and rely on the alignment that the compiler promises.
+#define MEM_BOUND_ALIGNMENT ((Int)(2 * sizeof(void*)))
 static_assert((MEM_BOUND_ALIGNMENT & (MEM_BOUND_ALIGNMENT-1)) == 0, "MEM_BOUND_ALIGNMENT must be a power of two");
 #ifdef MEMORYPOOL_BOUNDINGWALL
 static_assert(WALLSIZE % MEM_BOUND_ALIGNMENT == 0, "WALLSIZE must keep user data aligned");
