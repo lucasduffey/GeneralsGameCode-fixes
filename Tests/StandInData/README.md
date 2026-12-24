@@ -33,5 +33,4 @@ record it again:
 
 - After a change of the map, let a debug build write `Maps/MapCache.ini` again: copy `Data`, `Maps` and `Window` next to
   the program and start it with `-headless -buildmapcache`.
-- Run `RECORD=Tests/StandInData/Replays/StandInMatch.rep Tests/StandInData/match-test.sh <program>`. This run still
-  fails, because it plays the old replay at its end. The next run uses the new one.
+- Run `RECORD=Tests/StandInData/Replays/StandInMatch.rep Tests/StandInData/match-test.sh <program>`.
