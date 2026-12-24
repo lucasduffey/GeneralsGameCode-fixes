@@ -23,6 +23,7 @@
 
 #include "../../../GameEngine/Common/FileSystemTestFixture.h"
 #include "ToneFiles.h"
+#include "WavFile.h"
 
 #include "Common/GameMemory.h"
 #include "StdDevice/Common/AudioFileReader.h"
@@ -32,40 +33,6 @@
 
 namespace
 {
-void append16(std::string& data, unsigned value)
-{
-	data += static_cast<char>(value & 0xff);
-	data += static_cast<char>(value >> 8 & 0xff);
-}
-
-void append32(std::string& data, unsigned value)
-{
-	append16(data, value & 0xffff);
-	append16(data, value >> 16);
-}
-
-// Returns a WAV file with 16 bit samples.
-std::string makeWav(unsigned channelCount, unsigned sampleRate, const std::vector<short>& samples)
-{
-	const unsigned dataSize = static_cast<unsigned>(samples.size() * 2);
-
-	std::string wav = "RIFF";
-	append32(wav, 36 + dataSize);
-	wav += "WAVEfmt ";
-	append32(wav, 16);
-	append16(wav, 1);
-	append16(wav, channelCount);
-	append32(wav, sampleRate);
-	append32(wav, sampleRate * channelCount * 2);
-	append16(wav, channelCount * 2);
-	append16(wav, 16);
-	wav += "data";
-	append32(wav, dataSize);
-	for (short sample : samples)
-		append16(wav, static_cast<unsigned short>(sample));
-	return wav;
-}
-
 template <size_t Size>
 std::string toString(const unsigned char (&data)[Size])
 {

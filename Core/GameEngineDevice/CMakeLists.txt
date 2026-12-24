@@ -1,4 +1,5 @@
 set(GAMEENGINEDEVICE_SRC
+    Include/AudioDevice/DeviceAudioManager.h
     Include/W3DDevice/Common/W3DConvert.h
     Include/W3DDevice/Common/W3DFunctionLexicon.h
     Include/W3DDevice/Common/W3DModuleFactory.h
@@ -82,6 +83,7 @@ set(GAMEENGINEDEVICE_SRC
 #    Include/W3DDevice/GameLogic/W3DGameLogic.h
 #    Include/W3DDevice/GameLogic/W3DGhostObject.h
 #    Include/W3DDevice/GameLogic/W3DTerrainLogic.h
+    Source/AudioDevice/DeviceAudioManager.cpp
     Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp
     Source/W3DDevice/Common/System/W3DRadar.cpp
     Source/W3DDevice/Common/Thing/W3DModuleFactory.cpp
@@ -204,11 +206,13 @@ if(WIN32)
     )
 else()
     list(APPEND GAMEENGINEDEVICE_SRC
+        Include/MiniaudioDevice/MiniaudioManager.h
         Include/StdDevice/Common/AudioFileReader.h
         Include/StdDevice/Common/StdAudioManagerDummy.h
         Include/StdDevice/Common/StdGameEngine.h
         Include/StdDevice/GameClient/StdKeyboard.h
         Include/StdDevice/GameClient/StdMouse.h
+        Source/MiniaudioDevice/MiniaudioManager.cpp
         Source/StdDevice/Common/AudioFileReader.cpp
         Source/StdDevice/Common/StdAudioManagerDummy.cpp
         Source/StdDevice/Common/StdGameEngine.cpp

@@ -35,6 +35,10 @@ public:
 
 	// Returns FALSE if the file does not exist or is not a sound file that this class can read.
 	Bool open(const AsciiString& filename);
+
+	// Reads a file that is in memory already. The data must stay there until the reader is closed.
+	Bool open(const void *data, UnsignedInt size);
+
 	void close();
 	Bool isOpen() const { return m_decoder != nullptr; }
 
@@ -54,6 +58,8 @@ public:
 	Bool rewind();
 
 private:
+	Bool finishOpening(ma_decoder *decoder, Bool success);
+
 	AudioFileReader(const AudioFileReader&);
 	AudioFileReader& operator=(const AudioFileReader&);
 

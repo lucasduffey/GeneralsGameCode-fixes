@@ -20,7 +20,7 @@
 
 #include "Common/GameAudio.h"
 
-// Audio manager without an audio device. Is used on the platforms that have no sound yet, and in headless mode there.
+// Audio manager without an audio device. Is used in headless mode on the platforms without the Miles Sound System.
 //
 // It accepts all requests and drops them. It does not turn the audio off, because the AudioManager then skips the code
 // that picks the file of a scripted sound, and that code is part of the CRC computation of the retail game.
@@ -52,7 +52,7 @@ public:
 	virtual void openDevice() override;
 	virtual void closeDevice() override {}
 	virtual void *getDevice() override { return nullptr; }
-	virtual void notifyOfAudioCompletion(UnsignedInt audioCompleted, UnsignedInt flags) override {}
+	virtual void notifyOfAudioCompletion(void *audioCompleted, UnsignedInt flags) override {}
 
 	virtual UnsignedInt getProviderCount() const override { return 0; }
 	virtual AsciiString getProviderName(UnsignedInt providerNum) const override { return AsciiString::TheEmptyString; }

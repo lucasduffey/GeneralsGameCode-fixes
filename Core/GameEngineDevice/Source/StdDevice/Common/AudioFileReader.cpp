@@ -114,7 +114,22 @@ Bool AudioFileReader::open(const AsciiString& filename)
 	const ma_decoder_config config = ma_decoder_config_init(ma_format_s16, 0, 0);
 	ma_decoder *decoder = new ma_decoder;
 
-	if (ma_decoder_init_vfs(&s_gameFiles, filename.str(), &config, decoder) != MA_SUCCESS)
+	return finishOpening(decoder, ma_decoder_init_vfs(&s_gameFiles, filename.str(), &config, decoder) == MA_SUCCESS);
+}
+
+Bool AudioFileReader::open(const void *data, UnsignedInt size)
+{
+	close();
+
+	const ma_decoder_config config = ma_decoder_config_init(ma_format_s16, 0, 0);
+	ma_decoder *decoder = new ma_decoder;
+
+	return finishOpening(decoder, ma_decoder_init_memory(data, size, &config, decoder) == MA_SUCCESS);
+}
+
+Bool AudioFileReader::finishOpening(ma_decoder *decoder, Bool success)
+{
+	if (!success)
 	{
 		delete decoder;
 		return FALSE;
