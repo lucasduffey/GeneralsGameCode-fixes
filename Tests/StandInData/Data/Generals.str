@@ -111,3 +111,11 @@ END
 GUI:ButtonDiffBack
 "Back"
 END
+
+ERROR:D3DFailurePrompt
+"Graphics error"
+END
+
+ERROR:D3DFailureMessage
+"The game could not start the graphics card."
+END
