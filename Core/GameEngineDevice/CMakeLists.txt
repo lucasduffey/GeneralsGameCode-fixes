@@ -151,6 +151,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DPropBuffer.cpp
     Source/W3DDevice/GameClient/W3DScorch.cpp
     Source/W3DDevice/GameClient/W3DScreenFilters.cpp
+    Source/W3DDevice/GameClient/W3DScreenshot.cpp
     Source/W3DDevice/GameClient/W3DRoadBuffer.cpp
 #    Source/W3DDevice/GameClient/W3DScene.cpp
 #    Source/W3DDevice/GameClient/W3DShroud.cpp
@@ -190,7 +191,6 @@ if(WIN32)
         Source/VideoDevice/Bink/BinkVideoPlayer.cpp
         Source/W3DDevice/GameClient/W3DMouse.cpp
         Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
-        Source/W3DDevice/GameClient/W3DScreenshot.cpp
         Source/W3DDevice/GameClient/W3DShaderManager.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderDX8.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterSea.cpp
@@ -213,9 +213,7 @@ else()
         Source/W3DDevice/GameClient/W3DShaderManagerGPU.cpp
         Source/W3DDevice/GameClient/W3DTreeShaderGPU.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterSeaNull.cpp
-        # Stand-ins that draw nothing, because there is no Direct3D.
         Source/W3DDevice/GameClient/W3DProfilerFrameCaptureNull.cpp
-        Source/W3DDevice/GameClient/W3DScreenshotNull.cpp
         Source/W3DDevice/GameClient/Water/W3DWaterTracksInputUnix.cpp
     )
 endif()
