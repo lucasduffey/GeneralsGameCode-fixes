@@ -1060,6 +1060,72 @@ TEST_F(GPUDeviceTest, GammaRampKeepsPlaceInLargerWindow)
     }
 }
 
+// The edge of the rectangle goes through the middle of the pixels in column 4.
+TEST_F(GPUDeviceTest, SmoothsEdges)
+{
+    const std::shared_ptr<GPUTexture> copy = m_device->Create_Target_Texture({std::vector<std::uint32_t>(WIDTH * HEIGHT, RED).data(), WIDTH * HEIGHT * 4, WIDTH, HEIGHT});
+    unsigned previous = 1;
+    for (unsigned wanted : {2, 4, 8})
+    {
+        SCOPED_TRACE(wanted);
+        const unsigned count = m_device->Set_Sample_Count(wanted);
+        EXPECT_TRUE(count == wanted || count == previous) << count;
+        EXPECT_GE(count, wanted == 4 ? 4u : 1u); // Every graphics card with Metal or Vulkan supports 4.
+        previous = count;
+        if (count == 1)
+        {
+            continue;
+        }
+        ASSERT_TRUE(m_device->Set_Size(WIDTH, HEIGHT));
+        Clear(BLACK);
+        Draw_Rectangle(Make_Draw(), 0, 0, 4.5f, HEIGHT, WHITE);
+        // The samples must survive a copy in between.
+        EXPECT_TRUE(m_device->Copy_Picture(copy));
+        Draw_Rectangle(Make_Draw(), 8, 2, 12, 4, GREEN);
+        const std::vector<std::uint32_t> pixels = Finish();
+        EXPECT_EQ(At(pixels, 3, 3), WHITE);
+        Expect_Color(At(pixels, 4, 3), 0xff808080);
+        EXPECT_EQ(At(pixels, 5, 3), BLACK);
+        // Edges between the pixels stay sharp.
+        EXPECT_EQ(At(pixels, 7, 2), BLACK);
+        EXPECT_EQ(At(pixels, 8, 2), GREEN);
+        EXPECT_EQ(At(pixels, 11, 3), GREEN);
+        EXPECT_EQ(At(pixels, 12, 3), BLACK);
+
+        std::vector<unsigned char> bytes;
+        ASSERT_TRUE(m_device->Read_Pixels(*copy, bytes));
+        const std::vector<std::uint32_t> copied = To_Pixels(bytes, WIDTH * HEIGHT);
+        Expect_Color(At(copied, 4, 3), 0xff808080);
+        EXPECT_EQ(At(copied, 8, 2), BLACK);
+
+        // The next frame continues with the same samples: the other half of the pixels becomes white.
+        Draw_Rectangle(Make_Draw(), 4.5f, 0, 6, HEIGHT, WHITE);
+        EXPECT_EQ(At(Finish(), 4, 3), WHITE);
+    }
+
+    EXPECT_EQ(m_device->Set_Sample_Count(1), 1u);
+    ASSERT_TRUE(m_device->Set_Size(WIDTH, HEIGHT));
+    Clear(BLACK);
+    Draw_Rectangle(Make_Draw(), 0, 0, 4.25f, HEIGHT, WHITE);
+    EXPECT_EQ(At(Finish(), 4, 3), BLACK);
+}
+
+// A texture has one sample per pixel, also when the picture has more.
+TEST_F(GPUDeviceTest, DrawsToTextureBesideSmoothPicture)
+{
+    ASSERT_EQ(m_device->Set_Sample_Count(4), 4u);
+    ASSERT_TRUE(m_device->Set_Size(WIDTH, HEIGHT));
+    const std::shared_ptr<GPUTexture> target = m_device->Create_Target_Texture({std::vector<std::uint32_t>(WIDTH * HEIGHT, RED).data(), WIDTH * HEIGHT * 4, WIDTH, HEIGHT});
+    EXPECT_FALSE(m_device->Set_Target(target, true));
+
+    ASSERT_TRUE(m_device->Set_Target(target));
+    Draw_Rectangle(Make_Draw(), 0, 0, 4.75f, HEIGHT, BLUE);
+    ASSERT_TRUE(m_device->Set_Target(nullptr));
+    Clear(BLACK);
+    Draw_Picture(Make_Textured_Draw(target), WHITE);
+    Expect_Rectangle(Finish(), 0, 0, 5, HEIGHT, BLUE, RED);
+}
+
 // A program may keep a texture longer than the device.
 TEST_F(GPUDeviceTest, TextureOutlivesDevice)
 {

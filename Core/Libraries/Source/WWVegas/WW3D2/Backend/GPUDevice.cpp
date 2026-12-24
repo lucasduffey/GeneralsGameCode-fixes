@@ -155,6 +155,11 @@ SDL_GPUBlendOp To_SDL_Blend_Op(std::uint32_t op)
     }
 }
 
+SDL_GPUSampleCount To_SDL_Sample_Count(unsigned count)
+{
+    return count >= 8 ? SDL_GPU_SAMPLECOUNT_8 : count >= 4 ? SDL_GPU_SAMPLECOUNT_4 : count >= 2 ? SDL_GPU_SAMPLECOUNT_2 : SDL_GPU_SAMPLECOUNT_1;
+}
+
 SDL_GPUStencilOp To_SDL_Stencil_Op(std::uint32_t op)
 {
     switch (op)
@@ -286,6 +291,10 @@ struct GPUDevice::Data
     {
         std::shared_ptr<GPUTexture> color;
         std::shared_ptr<GPUTexture> depth; // Has the size of the color texture.
+        // With more than one sample per pixel, this is what the draw calls change. Every pass ends with its average in the
+        // color texture. The depth texture has as many samples.
+        std::shared_ptr<GPUTexture> samples;
+        unsigned sample_count = 1;
     };
 
     // Clears the whole target as asked, then draws, and then copies the target if there is a texture for it.
@@ -332,7 +341,7 @@ struct GPUDevice::Data
     bool Render_Picture(SDL_GPUCommandBuffer * commands, SDL_GPUTexture * screen, SDL_GPUTextureFormat format, Uint32 width, Uint32 height);
     SDL_GPUGraphicsPipeline * Get_Pipeline(const PipelineState & state);
     SDL_GPUSampler * Get_Sampler(const SamplerState & state);
-    std::shared_ptr<GPUTexture> Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count = 1) const;
+    std::shared_ptr<GPUTexture> Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count = 1, unsigned sample_count = 1) const;
     void Add_Upload(const std::shared_ptr<GPUTexture> & texture, unsigned level, const GPUImage & image);
     Pass & Add_Pass();
     bool Resize_Stream(StreamBuffer & stream, std::size_t size) const;
@@ -356,6 +365,7 @@ struct GPUDevice::Data
     StreamBuffer indices = {SDL_GPU_BUFFERUSAGE_INDEX};
     std::shared_ptr<GPUTexture> missing_texture;
 
+    unsigned sample_count = 1; // For the next picture.
     Target picture; // Empty until the first Set_Size.
     Target target;
     std::shared_ptr<GPUTexture> texture_depth; // The depth buffer of the last target that was a texture.
@@ -534,6 +544,7 @@ SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & st
     info.vertex_input_state.vertex_attributes = attributes.data();
     info.vertex_input_state.num_vertex_attributes = Uint32(attributes.size());
     info.primitive_type = state.is_strip ? SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    info.multisample_state.sample_count = To_SDL_Sample_Count(state.sample_count);
     info.rasterizer_state.fill_mode = state.is_wireframe ? SDL_GPU_FILLMODE_LINE : SDL_GPU_FILLMODE_FILL;
     info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     info.rasterizer_state.cull_mode = state.cull_mode == CullMode_None ? SDL_GPU_CULLMODE_NONE
@@ -597,7 +608,7 @@ SDL_GPUSampler * GPUDevice::Data::Get_Sampler(const SamplerState & state)
     return sampler;
 }
 
-std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count) const
+std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count, unsigned sample_count) const
 {
     SDL_GPUTextureCreateInfo info = {};
     info.type = SDL_GPU_TEXTURETYPE_2D;
@@ -607,6 +618,7 @@ std::shared_ptr<GPUTexture> GPUDevice::Data::Create_Texture(SDL_GPUTextureFormat
     info.height = height;
     info.layer_count_or_depth = 1;
     info.num_levels = level_count;
+    info.sample_count = To_SDL_Sample_Count(sample_count);
     SDL_GPUTexture * texture = SDL_CreateGPUTexture(device.get(), &info);
     if (texture == nullptr)
     {
@@ -775,9 +787,14 @@ bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
 
     SDL_GPUColorTargetInfo color = {};
     color.texture = pass.target.color->Get();
+    if (pass.target.samples != nullptr)
+    {
+        color.texture = pass.target.samples->Get();
+        color.resolve_texture = pass.target.color->Get();
+    }
     color.clear_color = pass.clear.color_value;
     color.load_op = pass.clear.color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-    color.store_op = SDL_GPU_STOREOP_STORE;
+    color.store_op = pass.target.samples != nullptr ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_STORE;
 
     SDL_GPUDepthStencilTargetInfo depth = {};
     depth.texture = pass.target.depth->Get();
@@ -901,6 +918,21 @@ bool GPUDevice::Supports_Format(GPUTextureFormat format) const
     return SDL_GPUTextureSupportsFormat(m_data->device.get(), To_SDL_Format(format), SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
 }
 
+unsigned GPUDevice::Set_Sample_Count(unsigned count)
+{
+    SDL_GPUDevice * device = m_data->device.get();
+    m_data->sample_count = 1;
+    for (unsigned candidate : {2, 4, 8})
+    {
+        const SDL_GPUSampleCount samples = To_SDL_Sample_Count(candidate);
+        if (candidate <= count && SDL_GPUTextureSupportsSampleCount(device, COLOR_FORMAT, samples) && SDL_GPUTextureSupportsSampleCount(device, m_data->depth_format, samples))
+        {
+            m_data->sample_count = candidate;
+        }
+    }
+    return m_data->sample_count;
+}
+
 bool GPUDevice::Set_Size(unsigned width, unsigned height)
 {
     // The textures that were drawn to stay valid.
@@ -910,8 +942,13 @@ bool GPUDevice::Set_Size(unsigned width, unsigned height)
     }
     Data::Target picture;
     picture.color = m_data->Create_Texture(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
-    picture.depth = m_data->Create_Texture(m_data->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
-    if (picture.color == nullptr || picture.depth == nullptr)
+    picture.depth = m_data->Create_Texture(m_data->depth_format, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height, 1, m_data->sample_count);
+    if (m_data->sample_count > 1)
+    {
+        picture.sample_count = m_data->sample_count;
+        picture.samples = m_data->Create_Texture(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width, height, 1, m_data->sample_count);
+    }
+    if (picture.color == nullptr || picture.depth == nullptr || (picture.sample_count > 1 && picture.samples == nullptr))
     {
         return false;
     }
@@ -974,7 +1011,7 @@ bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture, bool use
     const bool has_own_depth = texture != nullptr && !use_picture_depth;
     if (texture != nullptr && use_picture_depth)
     {
-        if (target.color == nullptr || target.color->Get_Width() != texture->Get_Width() || target.color->Get_Height() != texture->Get_Height())
+        if (target.color == nullptr || target.color->Get_Width() != texture->Get_Width() || target.color->Get_Height() != texture->Get_Height() || target.sample_count > 1)
         {
             return false;
         }
@@ -991,6 +1028,7 @@ bool GPUDevice::Set_Target(const std::shared_ptr<GPUTexture> & texture, bool use
         {
             return false;
         }
+        target = Data::Target();
         target.color = texture;
         target.depth = depth;
     }
@@ -1092,7 +1130,9 @@ void GPUDevice::Draw(const GPUDraw & draw)
     }
 
     Data::DrawCommand command;
-    command.pipeline = m_data->Get_Pipeline(draw.pipeline);
+    PipelineState pipeline = draw.pipeline;
+    pipeline.sample_count = m_data->target.sample_count;
+    command.pipeline = m_data->Get_Pipeline(pipeline);
     if (command.pipeline == nullptr)
     {
         return;

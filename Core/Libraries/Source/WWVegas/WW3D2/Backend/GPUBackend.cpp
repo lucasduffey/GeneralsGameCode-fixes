@@ -22,7 +22,7 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: cube, volume and bump textures, border colors, and anti-aliasing.
+// Not supported yet: cube, volume and bump textures, and border colors.
 // The first use of each is written to the debug log.
 
 #include "GPUBackend.h"
@@ -656,9 +656,13 @@ bool Renderer::Set_Device_Resolution(int width, int height, int bits, int window
         Device_Resolution.windowed = windowed != 0;
     }
     DX8Wrapper_IsWindowed = Device_Resolution.windowed;
-    if (Device != nullptr && !Device->Set_Size(Device_Resolution.width, Device_Resolution.height))
+    if (Device != nullptr)
     {
-        return false;
+        Multisample_Count = Device->Set_Sample_Count(Multisample_Count);
+        if (!Device->Set_Size(Device_Resolution.width, Device_Resolution.height))
+        {
+            return false;
+        }
     }
     Render2DClass::Set_Screen_Resolution(RectClass(0, 0, Device_Resolution.width, Device_Resolution.height));
     return true;
@@ -982,6 +986,11 @@ void Renderer::Set_Default_Render_Target()
 
 TextureClass * Renderer::Create_Screen_Render_Target()
 {
+    // As with Direct3D 8, a texture cannot share the depth buffer of a picture with anti-aliasing.
+    if (Multisample_Count > 1)
+    {
+        return nullptr;
+    }
     return Create_Render_Target(Device_Resolution.width, Device_Resolution.height);
 }
 

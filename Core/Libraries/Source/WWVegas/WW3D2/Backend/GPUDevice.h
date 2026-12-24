@@ -78,6 +78,9 @@ public:
     const char * Get_Driver_Name() const;
     bool Supports_Format(GPUTextureFormat format) const;
 
+    // The samples per pixel of the picture: 1, 2, 4 or 8, where 1 is no anti-aliasing. Takes effect with the next Set_Size.
+    // Returns the count that will be used, which is lower when the graphics card does not support so many.
+    unsigned Set_Sample_Count(unsigned count);
     // The size of the picture. The window shows it scaled to its own size. This drops the current picture and makes
     // the new one the target.
     bool Set_Size(unsigned width, unsigned height);
@@ -91,7 +94,7 @@ public:
 
     // Everything that follows is drawn to this texture, which Create_Target_Texture made. Null is the picture.
     // The viewport becomes the whole target. A texture has its own depth and stencil buffer, which starts cleared, or uses
-    // that of the picture, which must have the same size.
+    // that of the picture, which must have the same size and one sample per pixel.
     // While a texture is the target, draw calls that also read it read opaque black.
     bool Set_Target(const std::shared_ptr<GPUTexture> & texture, bool use_picture_depth = false);
     void Set_Viewport(const RenderViewport & viewport);
