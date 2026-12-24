@@ -58,6 +58,7 @@
 #include "WWMath/matrix4.h"
 #include "vertmaterial.h"
 #include "rddesc.h"
+#include "RenderSubsystems.h"
 #include "lightenvironment.h"
 #include "statistics.h"
 #include "WWLib/registry.h"
@@ -394,18 +395,7 @@ void DX8Wrapper::Do_Onetime_Device_Dependent_Inits()
    /*
 	** Initialize any other subsystems inside of WW3D
 	*/
-	MissingTexture::_Init();
-	TextureFilterClass::_Init_Filters(
-		(TextureFilterClass::TextureFilterMode)WW3D::Get_Texture_Filter(),
-		(TextureFilterClass::AnisotropicFilterMode)WW3D::Get_Anisotropy_Level()
-	);
-	TheDX8MeshRenderer.Init();
-	SHD_INIT;
-	BoxRenderObjClass::Init();
-	VertexMaterialClass::Init();
-	PointGroupClass::_Init(); // This needs the VertexMaterialClass to be initted
-	ShatterSystem::Init();
-	TextureLoader::Init();
+	RenderSubsystems::Init();
 
 	Set_Default_Global_Render_States();
 }
@@ -481,17 +471,7 @@ void DX8Wrapper::Do_Onetime_Device_Dependent_Shutdowns()
 	for (i=0;i<CurrentCaps->Get_Max_Textures_Per_Pass();++i) REF_PTR_RELEASE(render_state.Textures[i]);
 
 
-	TextureLoader::Deinit();
-	SortingRendererClass::Deinit();
-	DynamicVBAccessClass::_Deinit();
-	DynamicIBAccessClass::_Deinit();
-	ShatterSystem::Shutdown();
-	PointGroupClass::_Shutdown();
-	VertexMaterialClass::Shutdown();
-	BoxRenderObjClass::Shutdown();
-	SHD_SHUTDOWN;
-	TheDX8MeshRenderer.Shutdown();
-	MissingTexture::_Deinit();
+	RenderSubsystems::Shutdown();
 
 	delete CurrentCaps;
 	CurrentCaps=nullptr;
