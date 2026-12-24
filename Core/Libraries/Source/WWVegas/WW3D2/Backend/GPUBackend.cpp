@@ -22,7 +22,7 @@
 // Without a window there is no device, as in headless mode. Then it only keeps the state, claims to support
 // everything that the game can use, and draws nothing.
 //
-// Not supported yet: cube, volume and bump textures, border colors, gamma, and anti-aliasing.
+// Not supported yet: cube, volume and bump textures, border colors, and anti-aliasing.
 // The first use of each is written to the debug log.
 
 #include "GPUBackend.h"
@@ -47,6 +47,7 @@
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/gammaramp.h"
 #include "WW3D2/PixelProgram.h"
 #include "WW3D2/VertexSway.h"
 #include "WW3D2/ww3d.h"
@@ -874,11 +875,13 @@ bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability /*capabilit
 void Renderer::Begin_Statistics() {}
 void Renderer::End_Statistics() {}
 
-void Renderer::Set_Gamma(float gamma, float bright, float contrast, bool /*calibrate*/, bool /*uselimit*/)
+void Renderer::Set_Gamma(float gamma, float bright, float contrast, bool /*calibrate*/, bool uselimit)
 {
-    if (gamma != 1.0f || bright != 0.0f || contrast != 1.0f)
+    if (Device != nullptr)
     {
-        Report_Missing("Gamma");
+        unsigned short ramp[GAMMA_RAMP_SIZE];
+        Calculate_Gamma_Ramp(ramp, gamma, bright, contrast, uselimit);
+        Device->Set_Gamma_Ramp(ramp);
     }
 }
 

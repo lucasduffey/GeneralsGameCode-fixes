@@ -79,6 +79,7 @@
 #include "dx8convert.h"
 #include "renderlight.h"
 #include "formconv.h"
+#include "gammaramp.h"
 #include "dx8texman.h"
 #include "DbgHelpGuard.h"
 #include <Utility/bit_adapter.h>
@@ -3407,39 +3408,15 @@ unsigned int DX8Wrapper::Get_Free_Texture_RAM()
 // Contrast - controls the difference between the maximum and the minimum of the curve
 void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrate,bool uselimit)
 {
-	gamma=clamp(0.6f,gamma,6.0f);
-	bright=clamp(-0.5f,bright,0.5f);
-	contrast=clamp(0.5f,contrast,2.0f);
-	float oo_gamma=1.0f/gamma;
-
 	DX8_Assert();
 	DX8_RECORD_DX8_CALLS();
 
 	DWORD flag=(calibrate?D3DSGR_CALIBRATE:D3DSGR_NO_CALIBRATION);
 
 	D3DGAMMARAMP ramp;
-	float			 limit;
-
-	// IML: I'm not really sure what the intent of the 'limit' variable is. It does not produce useful results for my purposes.
-	if (uselimit) {
-		limit=(contrast-1)/2*contrast;
-	} else {
-		limit = 0.0f;
-	}
-
-	// HY - arrived at this equation after much trial and error.
-	for (int i=0; i<256; i++) {
-		float in,out;
-		in=i/256.0f;
-		float x=in-limit;
-		x=clamp(0.0f,x,1.0f);
-		x=powf(x,oo_gamma);
-		out=contrast*x+bright;
-		out=clamp(0.0f,out,1.0f);
-		ramp.red[i]=(WORD) (out*65535);
-		ramp.green[i]=(WORD) (out*65535);
-		ramp.blue[i]=(WORD) (out*65535);
-	}
+	Calculate_Gamma_Ramp(ramp.red,gamma,bright,contrast,uselimit);
+	memcpy(ramp.green,ramp.red,sizeof(ramp.green));
+	memcpy(ramp.blue,ramp.red,sizeof(ramp.blue));
 
 	if (Get_Current_Caps()->Support_Gamma())	{
 		DX8Wrapper::_Get_D3D_Device8()->SetGammaRamp(flag,&ramp);

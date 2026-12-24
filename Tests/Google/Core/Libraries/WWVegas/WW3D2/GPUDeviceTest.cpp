@@ -178,7 +178,20 @@ protected:
         std::vector<unsigned char> bytes;
         EXPECT_TRUE(m_device->End_Frame());
         EXPECT_TRUE(m_device->Read_Pixels(bytes));
-        std::vector<std::uint32_t> pixels(WIDTH * HEIGHT);
+        return To_Pixels(bytes, WIDTH * HEIGHT);
+    }
+
+    // What a window of this size shows of the last finished picture.
+    std::vector<std::uint32_t> Read_Presented(unsigned width, unsigned height)
+    {
+        std::vector<unsigned char> bytes;
+        EXPECT_TRUE(m_device->Read_Presented_Pixels(width, height, bytes));
+        return To_Pixels(bytes, width * height);
+    }
+
+    static std::vector<std::uint32_t> To_Pixels(const std::vector<unsigned char> & bytes, std::size_t count)
+    {
+        std::vector<std::uint32_t> pixels(count);
         EXPECT_EQ(bytes.size(), pixels.size() * 4);
         for (std::size_t i = 0; i < pixels.size() && i * 4 + 3 < bytes.size(); ++i)
         {
@@ -985,6 +998,65 @@ TEST_F(GPUDeviceTest, ConvertsTextureFormats)
         Draw_Picture(Make_Textured_Draw(ImageConversion::Create_GPU_Texture(*m_device, *texture)), WHITE);
         Expect_Color(At(Finish(), 3, 3), test.expected);
         RenderResources::Release_Texture(texture);
+    }
+}
+
+// Every color channel goes through the ramp on its own. The picture itself stays the same.
+TEST_F(GPUDeviceTest, PresentsWithGammaRamp)
+{
+    std::vector<std::uint32_t> colors(WIDTH * HEIGHT);
+    unsigned short ramp[256];
+    for (std::uint32_t i = 0; i < 256; ++i)
+    {
+        ramp[i] = static_cast<unsigned short>((i * 7 & 255) * 257);
+    }
+    // The blue values cover all even numbers, the green ones all odd numbers.
+    for (std::uint32_t i = 0; i < colors.size(); ++i)
+    {
+        colors[i] = 0xff000000 | (255 - i) << 16 | (i * 2 + 1) << 8 | i * 2;
+    }
+    Draw_Picture(Make_Textured_Draw(Create_Texture(WIDTH, HEIGHT, colors)), WHITE);
+    EXPECT_EQ(Finish(), colors);
+    EXPECT_EQ(Read_Presented(WIDTH, HEIGHT), colors);
+
+    m_device->Set_Gamma_Ramp(ramp);
+    const std::vector<std::uint32_t> screen = Read_Presented(WIDTH, HEIGHT);
+    for (std::size_t i = 0; i < colors.size(); ++i)
+    {
+        std::uint32_t expected = 0xff000000;
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            expected |= ((colors[i] >> shift & 255) * 7 & 255) << shift;
+        }
+        Expect_Color(screen[i], expected, 0);
+    }
+    EXPECT_EQ(Finish(), colors);
+
+    m_device->Set_Gamma_Ramp(nullptr);
+    EXPECT_EQ(Read_Presented(WIDTH, HEIGHT), colors);
+}
+
+// A window of another size shows the same places with a ramp as without one.
+TEST_F(GPUDeviceTest, GammaRampKeepsPlaceInLargerWindow)
+{
+    unsigned short ramp[256];
+    for (int i = 0; i < 256; ++i)
+    {
+        ramp[i] = static_cast<unsigned short>(i * 257);
+    }
+    Draw_Rectangle(Make_Draw(), 0, 0, 5, 3, RED);
+    Draw_Rectangle(Make_Draw(), 5, 0, 16, 3, GREEN);
+    Draw_Rectangle(Make_Draw(), 0, 3, 5, 8, BLUE);
+    Finish();
+    const std::vector<std::uint32_t> without_ramp = Read_Presented(WIDTH * 3, HEIGHT * 2);
+    EXPECT_EQ(without_ramp.front(), RED);
+    EXPECT_EQ(without_ramp.back(), BLACK);
+    m_device->Set_Gamma_Ramp(ramp);
+    const std::vector<std::uint32_t> with_ramp = Read_Presented(WIDTH * 3, HEIGHT * 2);
+    ASSERT_EQ(with_ramp.size(), without_ramp.size());
+    for (std::size_t i = 0; i < with_ramp.size(); ++i)
+    {
+        Expect_Color(with_ramp[i], without_ramp[i], 2);
     }
 }
 

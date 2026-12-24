@@ -19,6 +19,7 @@
 #include "GPUDevice.h"
 
 #include "Shaders/FixedFunctionShaders.h"
+#include "Shaders/PresentShaders.h"
 #include "WWDebug/wwdebug.h"
 
 #include <SDL3/SDL.h>
@@ -53,6 +54,24 @@ struct DefaultVertex
     std::uint32_t diffuse = 0xffffffff;
     std::uint32_t specular = 0;
 };
+
+// The same shader for Vulkan and Metal.
+struct ShaderSource
+{
+    SDL_GPUShaderStage stage;
+    const unsigned char * spirv;
+    std::size_t spirv_size;
+    const char * msl;
+    unsigned uniform_buffer_count;
+    unsigned sampler_count;
+};
+
+const ShaderSource FIXED_FUNCTION_VERTEX = {SDL_GPU_SHADERSTAGE_VERTEX, FIXED_FUNCTION_VERTEX_SPIRV, sizeof(FIXED_FUNCTION_VERTEX_SPIRV), FIXED_FUNCTION_VERTEX_MSL, 1, 0};
+const ShaderSource FIXED_FUNCTION_FRAGMENT = {SDL_GPU_SHADERSTAGE_FRAGMENT, FIXED_FUNCTION_FRAGMENT_SPIRV, sizeof(FIXED_FUNCTION_FRAGMENT_SPIRV), FIXED_FUNCTION_FRAGMENT_MSL, 1, STAGE_COUNT};
+const ShaderSource PRESENT_VERTEX = {SDL_GPU_SHADERSTAGE_VERTEX, PRESENT_VERTEX_SPIRV, sizeof(PRESENT_VERTEX_SPIRV), PRESENT_VERTEX_MSL, 0, 0};
+const ShaderSource PRESENT_FRAGMENT = {SDL_GPU_SHADERSTAGE_FRAGMENT, PRESENT_FRAGMENT_SPIRV, sizeof(PRESENT_FRAGMENT_SPIRV), PRESENT_FRAGMENT_MSL, 1, 1};
+
+const std::size_t RAMP_SIZE = 256;
 
 struct ClearVertex
 {
@@ -308,7 +327,9 @@ struct GPUDevice::Data
     ~Data();
 
     bool Init();
-    SDL_GPUShader * Create_Shader(SDL_GPUShaderStage stage) const;
+    SDL_GPUShader * Create_Shader(const ShaderSource & source) const;
+    SDL_GPUGraphicsPipeline * Get_Present_Pipeline(SDL_GPUTextureFormat format);
+    bool Render_Picture(SDL_GPUCommandBuffer * commands, SDL_GPUTexture * screen, SDL_GPUTextureFormat format, Uint32 width, Uint32 height);
     SDL_GPUGraphicsPipeline * Get_Pipeline(const PipelineState & state);
     SDL_GPUSampler * Get_Sampler(const SamplerState & state);
     std::shared_ptr<GPUTexture> Create_Texture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, unsigned width, unsigned height, unsigned level_count = 1) const;
@@ -326,6 +347,8 @@ struct GPUDevice::Data
     SDL_Window * window = nullptr;
     SDL_GPUShader * vertex_shader = nullptr;
     SDL_GPUShader * fragment_shader = nullptr;
+    std::map<SDL_GPUTextureFormat, SDL_GPUGraphicsPipeline *> present_pipelines;
+    std::vector<float> gamma_ramp; // From 0 to 1. Empty without a ramp.
     SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     std::map<PipelineState, SDL_GPUGraphicsPipeline *, LessBytes<PipelineState>> pipelines;
     std::map<SamplerState, SDL_GPUSampler *, LessBytes<SamplerState>> samplers;
@@ -352,6 +375,10 @@ GPUDevice::Data::~Data()
     {
         SDL_ReleaseGPUGraphicsPipeline(device.get(), entry.second);
     }
+    for (const auto & entry : present_pipelines)
+    {
+        SDL_ReleaseGPUGraphicsPipeline(device.get(), entry.second);
+    }
     for (const auto & entry : samplers)
     {
         SDL_ReleaseGPUSampler(device.get(), entry.second);
@@ -373,8 +400,8 @@ GPUDevice::Data::~Data()
 
 bool GPUDevice::Data::Init()
 {
-    vertex_shader = Create_Shader(SDL_GPU_SHADERSTAGE_VERTEX);
-    fragment_shader = Create_Shader(SDL_GPU_SHADERSTAGE_FRAGMENT);
+    vertex_shader = Create_Shader(FIXED_FUNCTION_VERTEX);
+    fragment_shader = Create_Shader(FIXED_FUNCTION_FRAGMENT);
     if (vertex_shader == nullptr || fragment_shader == nullptr)
     {
         return Report_Failure("SDL_CreateGPUShader");
@@ -391,30 +418,60 @@ bool GPUDevice::Data::Init()
     return depth_format != SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
-SDL_GPUShader * GPUDevice::Data::Create_Shader(SDL_GPUShaderStage stage) const
+SDL_GPUShader * GPUDevice::Data::Create_Shader(const ShaderSource & source) const
 {
-    const bool is_vertex = stage == SDL_GPU_SHADERSTAGE_VERTEX;
     SDL_GPUShaderCreateInfo info = {};
-    info.stage = stage;
-    info.num_uniform_buffers = 1;
-    info.num_samplers = is_vertex ? 0 : STAGE_COUNT;
-
+    info.stage = source.stage;
+    info.num_uniform_buffers = source.uniform_buffer_count;
+    info.num_samplers = source.sampler_count;
     if ((SDL_GetGPUShaderFormats(device.get()) & SDL_GPU_SHADERFORMAT_MSL) != 0)
     {
-        const char * source = is_vertex ? FIXED_FUNCTION_VERTEX_MSL : FIXED_FUNCTION_FRAGMENT_MSL;
         info.format = SDL_GPU_SHADERFORMAT_MSL;
-        info.code = reinterpret_cast<const Uint8 *>(source);
-        info.code_size = std::strlen(source);
+        info.code = reinterpret_cast<const Uint8 *>(source.msl);
+        info.code_size = std::strlen(source.msl);
         info.entrypoint = "main0"; // The compiler renames main, because Metal reserves that name.
     }
     else
     {
         info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-        info.code = is_vertex ? FIXED_FUNCTION_VERTEX_SPIRV : FIXED_FUNCTION_FRAGMENT_SPIRV;
-        info.code_size = is_vertex ? sizeof(FIXED_FUNCTION_VERTEX_SPIRV) : sizeof(FIXED_FUNCTION_FRAGMENT_SPIRV);
+        info.code = source.spirv;
+        info.code_size = source.spirv_size;
         info.entrypoint = "main";
     }
     return SDL_CreateGPUShader(device.get(), &info);
+}
+
+// Draws a picture to a texture of this format.
+SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Present_Pipeline(SDL_GPUTextureFormat format)
+{
+    const auto found = present_pipelines.find(format);
+    if (found != present_pipelines.end())
+    {
+        return found->second;
+    }
+
+    SDL_GPUColorTargetDescription color_target_description = {};
+    color_target_description.format = format;
+    SDL_GPUGraphicsPipelineCreateInfo info = {};
+    info.vertex_shader = Create_Shader(PRESENT_VERTEX);
+    info.fragment_shader = Create_Shader(PRESENT_FRAGMENT);
+    info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    info.target_info.color_target_descriptions = &color_target_description;
+    info.target_info.num_color_targets = 1;
+    SDL_GPUGraphicsPipeline * pipeline = nullptr;
+    if (info.vertex_shader != nullptr && info.fragment_shader != nullptr)
+    {
+        pipeline = SDL_CreateGPUGraphicsPipeline(device.get(), &info);
+    }
+    if (pipeline == nullptr)
+    {
+        Report_Failure("SDL_CreateGPUGraphicsPipeline");
+    }
+    SDL_ReleaseGPUShader(device.get(), info.vertex_shader);
+    SDL_ReleaseGPUShader(device.get(), info.fragment_shader);
+    // A failure is kept as well, so that it is reported only once.
+    present_pipelines.emplace(format, pipeline);
+    return pipeline;
 }
 
 SDL_GPUGraphicsPipeline * GPUDevice::Data::Get_Pipeline(const PipelineState & state)
@@ -740,6 +797,50 @@ bool GPUDevice::Data::Render(SDL_GPUCommandBuffer * commands, const Pass & pass)
     {
         Render_Draw(commands, render_pass, draw);
     }
+    SDL_EndGPURenderPass(render_pass);
+    return true;
+}
+
+// Fills the screen with the picture. Without a ramp, or when the ramp cannot be drawn, the colors stay the same.
+bool GPUDevice::Data::Render_Picture(SDL_GPUCommandBuffer * commands, SDL_GPUTexture * screen, SDL_GPUTextureFormat format, Uint32 width, Uint32 height)
+{
+    const bool is_same_size = width == picture.color->Get_Width() && height == picture.color->Get_Height();
+    SamplerState sampler_state;
+    sampler_state.u_address = sampler_state.v_address = RenderTextureAddress_Clamp;
+    sampler_state.min_filter = sampler_state.mag_filter = is_same_size ? RenderTextureFilter_Point : RenderTextureFilter_Linear;
+    SDL_GPUGraphicsPipeline * pipeline = !gamma_ramp.empty() ? Get_Present_Pipeline(format) : nullptr;
+    SDL_GPUSampler * sampler = pipeline != nullptr ? Get_Sampler(sampler_state) : nullptr;
+    if (sampler == nullptr)
+    {
+        SDL_GPUBlitInfo info = {};
+        info.source.texture = picture.color->Get();
+        info.source.w = picture.color->Get_Width();
+        info.source.h = picture.color->Get_Height();
+        info.destination.texture = screen;
+        info.destination.w = width;
+        info.destination.h = height;
+        info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        info.filter = is_same_size ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+        SDL_BlitGPUTexture(commands, &info);
+        return true;
+    }
+
+    SDL_GPUColorTargetInfo color = {};
+    color.texture = screen;
+    color.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    color.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass * render_pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr);
+    if (render_pass == nullptr)
+    {
+        return Report_Failure("SDL_BeginGPURenderPass");
+    }
+    SDL_GPUTextureSamplerBinding binding = {};
+    binding.texture = picture.color->Get();
+    binding.sampler = sampler;
+    SDL_BindGPUGraphicsPipeline(render_pass, pipeline);
+    SDL_BindGPUFragmentSamplers(render_pass, 0, &binding, 1);
+    SDL_PushGPUFragmentUniformData(commands, 0, gamma_ramp.data(), Uint32(gamma_ramp.size() * sizeof(float)));
+    SDL_DrawGPUPrimitives(render_pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(render_pass);
     return true;
 }
@@ -1088,6 +1189,15 @@ bool GPUDevice::End_Frame()
     return success;
 }
 
+void GPUDevice::Set_Gamma_Ramp(const unsigned short * ramp)
+{
+    m_data->gamma_ramp.clear();
+    for (std::size_t i = 0; ramp != nullptr && i < RAMP_SIZE; ++i)
+    {
+        m_data->gamma_ramp.push_back(ramp[i] / 65535.0f);
+    }
+}
+
 bool GPUDevice::Present()
 {
     if (m_data->window == nullptr || m_data->picture.color == nullptr)
@@ -1104,31 +1214,42 @@ bool GPUDevice::Present()
     SDL_GPUTexture * screen = nullptr;
     Uint32 screen_width = 0;
     Uint32 screen_height = 0;
-    const bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(commands, m_data->window, &screen, &screen_width, &screen_height);
-    if (!acquired)
+    bool success = SDL_WaitAndAcquireGPUSwapchainTexture(commands, m_data->window, &screen, &screen_width, &screen_height);
+    if (!success)
     {
         Report_Failure("SDL_WaitAndAcquireGPUSwapchainTexture");
     }
     // There is no screen texture while the window is minimized.
     if (screen != nullptr)
     {
-        const GPUTexture & picture = *m_data->picture.color;
-        SDL_GPUBlitInfo info = {};
-        info.source.texture = picture.Get();
-        info.source.w = picture.Get_Width();
-        info.source.h = picture.Get_Height();
-        info.destination.texture = screen;
-        info.destination.w = screen_width;
-        info.destination.h = screen_height;
-        info.load_op = SDL_GPU_LOADOP_DONT_CARE;
-        info.filter = screen_width == picture.Get_Width() && screen_height == picture.Get_Height() ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
-        SDL_BlitGPUTexture(commands, &info);
+        const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(m_data->device.get(), m_data->window);
+        success = m_data->Render_Picture(commands, screen, format, screen_width, screen_height);
     }
     if (!SDL_SubmitGPUCommandBuffer(commands))
     {
         return Report_Failure("SDL_SubmitGPUCommandBuffer");
     }
-    return acquired;
+    return success;
+}
+
+bool GPUDevice::Read_Presented_Pixels(unsigned width, unsigned height, std::vector<unsigned char> & pixels)
+{
+    if (m_data->picture.color == nullptr)
+    {
+        return false;
+    }
+    const std::shared_ptr<GPUTexture> screen = m_data->Create_Texture(COLOR_FORMAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+    SDL_GPUCommandBuffer * commands = screen != nullptr ? SDL_AcquireGPUCommandBuffer(m_data->device.get()) : nullptr;
+    if (commands == nullptr)
+    {
+        return Report_Failure("SDL_AcquireGPUCommandBuffer");
+    }
+    const bool success = m_data->Render_Picture(commands, screen->Get(), COLOR_FORMAT, width, height);
+    if (!SDL_SubmitGPUCommandBuffer(commands))
+    {
+        return Report_Failure("SDL_SubmitGPUCommandBuffer");
+    }
+    return success && Read_Pixels(*screen, pixels);
 }
 
 bool GPUDevice::Read_Pixels(std::vector<unsigned char> & pixels)
