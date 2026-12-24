@@ -1203,6 +1203,8 @@ else()
         Source/Common/System/SystemLibraryUnix.cpp
         Source/Common/System/SystemProcessUnix.cpp
         Source/Common/WorkerProcessUnix.cpp
+        Include/GameClient/AppWindow.h
+        Source/GameClient/AppWindowSDL3.cpp
         Source/GameClient/ClientInstanceUnix.cpp
         Source/GameClient/GUI/IMEManagerUnix.cpp
         Source/GameClient/SystemDesktopUnix.cpp
@@ -1225,6 +1227,13 @@ target_include_directories(corei_gameengine_private INTERFACE
 target_link_libraries(corei_gameengine_private INTERFACE
     corei_always
 )
+
+if(NOT WIN32)
+    # Only the implementation of AppWindow.h includes SDL.
+    target_link_libraries(corei_gameengine_private INTERFACE
+        SDL3::SDL3
+    )
+endif()
 
 target_compile_definitions(corei_gameengine_private INTERFACE
     IG_DEBUG_STACKTRACE

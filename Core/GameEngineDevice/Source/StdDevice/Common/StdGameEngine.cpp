@@ -19,10 +19,19 @@
 #include "StdDevice/Common/StdGameEngine.h"
 
 #include "Common/AudioManagerDummy.h"
+#include "Common/AudioSettings.h"
 #include "Common/BIGFileSystem.h"
 #include "Common/Debug.h"
 #include "Common/GameMemory.h"
+#include "Common/MessageStream.h"
+#include "GameClient/Display.h"
+#include "GameClient/GameWindowManager.h"
+#include "GameClient/IMEManager.h"
+#include "GameLogic/GameLogic.h"
+#include "GameNetwork/LANAPICallbacks.h"
 #include "StdDevice/Common/StdLocalFileSystem.h"
+#include "StdDevice/GameClient/StdKeyboard.h"
+#include "StdDevice/GameClient/StdMouse.h"
 #include "W3DDevice/Common/W3DFunctionLexicon.h"
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/Common/W3DRadar.h"
@@ -43,19 +52,163 @@ void StdGameEngine::requestQuit()
 void StdGameEngine::update()
 {
 	GameEngine::update();
+
+	// The game sets its display mode when it starts and in the options menu. The window follows it.
+	if (AppWindow::isOpen() && TheDisplay)
+		AppWindow::setDisplayMode(TheDisplay->getWidth(), TheDisplay->getHeight(), TheDisplay->getWindowed());
+
+	waitWhileMinimized();
 	serviceWindowsOS();
+}
+
+// Like Win32GameEngine::update.
+void StdGameEngine::waitWhileMinimized()
+{
+	while (AppWindow::isMinimized())
+	{
+		Sleep(5);
+		serviceWindowsOS();
+
+		// Keep answering the other players in the lobby.
+		if (TheLAN)
+		{
+			TheLAN->setIsActive(isActive());
+			TheLAN->update();
+		}
+
+		// A multiplayer game goes on. The client does not draw it.
+		if (getQuitting() || TheGameLogic->isInInternetGame() || TheGameLogic->isInLanGame())
+			break;
+	}
 }
 
 // This is the only place where events of the window system enter the game. The engine calls it once for each update,
 // and also while it loads a map or plays a movie, so it must handle all waiting events and return without a wait.
-// There is no window yet, so there are no events. A window must do here what WndProc and Win32GameEngine::update do:
-// - give key and mouse events to the keyboard and the mouse, which keep them until their next update
-// - tell the engine, the keyboard, the mouse and the audio when the window gains or loses the focus
-// - ask the player to quit when the window is closed
-// - keep the network alive, but not the drawing, while the window is minimized
 void StdGameEngine::serviceWindowsOS()
 {
 	if (s_quitRequested)
+		setQuitting(TRUE);
+
+	AppWindow::processEvents(*this);
+}
+
+// The window opens before the engine creates its devices, and only a headless game uses other ones.
+static StdKeyboard *getKeyboard()
+{
+	return dynamic_cast<StdKeyboard *>(TheKeyboard);
+}
+
+static StdMouse *getMouse()
+{
+	return dynamic_cast<StdMouse *>(TheMouse);
+}
+
+void StdGameEngine::onKey(KeyDefType key, Bool down)
+{
+	if (StdKeyboard *keyboard = getKeyboard())
+		keyboard->addKey(key, down);
+
+	// Windows reports the enter key as text, and the text fields rely on that.
+	if (down && (key == KEY_ENTER || key == KEY_KPENTER))
+		onText(UnicodeString(UNITEXT("\r")));
+}
+
+void StdGameEngine::onText(const UnicodeString& text)
+{
+	if (TheIMEManager == nullptr || TheWindowManager == nullptr)
+		return;
+
+	for (const WideChar *c = text.str(); *c; ++c)
+	{
+		// A character can make the game close the text field.
+		GameWindow *window = TheIMEManager->isEnabled() ? TheIMEManager->getWindow() : nullptr;
+		if (window == nullptr)
+			break;
+		TheWindowManager->winSendInputMsg(window, GWM_IME_CHAR, *c, 0);
+	}
+}
+
+void StdGameEngine::onMouseMoved(const ICoord2D& pos)
+{
+	StdMouse *mouse = getMouse();
+	if (mouse == nullptr || !isActive())
+		return;
+
+	if (!mouse->isCursorInside())
+		mouse->onCursorMovedInside();
+
+	mouse->addMove(pos);
+}
+
+void StdGameEngine::onMouseButton(AppWindow::MouseButton button, MouseButtonState state, const ICoord2D& pos)
+{
+	if (StdMouse *mouse = getMouse())
+		mouse->addButton(button, state, pos);
+}
+
+void StdGameEngine::onMouseWheel(Int delta, const ICoord2D& pos)
+{
+	if (StdMouse *mouse = getMouse())
+		mouse->addWheel(delta, pos);
+}
+
+void StdGameEngine::onMouseLeft()
+{
+	StdMouse *mouse = getMouse();
+	if (mouse && mouse->isCursorInside())
+		mouse->onCursorMovedOutside();
+}
+
+void StdGameEngine::onFocusChanged(Bool focused)
+{
+	setIsActive(focused);
+
+	// The game has not seen the keys that changed while another window had the focus.
+	if (StdKeyboard *keyboard = getKeyboard())
+	{
+		keyboard->removeWaitingKeys();
+		keyboard->resetKeys();
+	}
+
+	if (TheAudio)
+	{
+		if (focused)
+			TheAudio->unmuteAudio(AudioManager::MuteAudioReason_WindowFocus);
+		else if (!TheAudio->getAudioSettings()->m_playAudioInBackground)
+			TheAudio->muteAudio(AudioManager::MuteAudioReason_WindowFocus);
+	}
+
+	if (StdMouse *mouse = getMouse())
+	{
+		if (focused)
+		{
+			mouse->regainFocus();
+			mouse->refreshCursorCapture();
+		}
+		else
+		{
+			mouse->loseFocus();
+			if (mouse->isCursorInside())
+				mouse->onCursorMovedOutside();
+		}
+	}
+}
+
+void StdGameEngine::onPlacementChanged()
+{
+	if (StdMouse *mouse = getMouse())
+		mouse->refreshCursorCapture();
+}
+
+// In a match this first shows the quit menu, and ends the game when the player repeats it. See WM_CLOSE in WinMain.cpp.
+void StdGameEngine::onCloseRequested()
+{
+	if (getQuitting())
+		return;
+
+	if (TheMessageStream && TheMessageStream->isReadyForMessages())
+		TheMessageStream->appendMessage(GameMessage::MSG_META_DEMO_INSTANT_QUIT);
+	else
 		setQuitting(TRUE);
 }
 

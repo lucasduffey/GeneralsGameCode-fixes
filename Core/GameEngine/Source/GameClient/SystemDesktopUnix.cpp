@@ -18,9 +18,9 @@
 
 #include "PreRTS.h"
 
+#include "GameClient/AppWindow.h"
 #include "GameClient/SystemDesktop.h"
 
-// The game has no window on these platforms yet. Until it does, these functions act as without a desktop.
 namespace SystemDesktop
 {
 
@@ -51,25 +51,33 @@ Bool isLimitedToSystemLanguageText()
 
 void setWindowTitle(const UnicodeString& title)
 {
+	AppWindow::setTitle(title);
 }
 
 void hideWindow()
 {
+	AppWindow::hide();
 }
 
 Bool isWindowMinimized()
 {
-	return FALSE;
+	return AppWindow::isMinimized();
 }
 
 void* getWindow()
 {
-	return nullptr;
+	return AppWindow::getHandle();
 }
 
 void showErrorMessage(const Char* title, const Char* text)
 {
 	fprintf(stderr, "%s\n%s\n", title, text);
+
+	UnicodeString titleW;
+	UnicodeString textW;
+	titleW.translate(title);
+	textW.translate(text);
+	AppWindow::showErrorMessage(titleW, textW);
 }
 
 void showErrorMessage(const UnicodeString& title, const UnicodeString& text)
@@ -78,7 +86,9 @@ void showErrorMessage(const UnicodeString& title, const UnicodeString& text)
 	AsciiString textA;
 	titleA.translate(title);
 	textA.translate(text);
-	showErrorMessage(titleA.str(), textA.str());
+	fprintf(stderr, "%s\n%s\n", titleA.str(), textA.str());
+
+	AppWindow::showErrorMessage(title, text);
 }
 
 } // namespace SystemDesktop

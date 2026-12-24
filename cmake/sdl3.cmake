@@ -1,0 +1,29 @@
+# SDL3 opens the window and reads the keyboard and the mouse on the platforms without Win32.
+# The game uses it only behind Core/GameEngine/Include/GameClient/AppWindow.h.
+
+# Build only the parts that the game uses. The names are options of the SDL build.
+set(SDL_SHARED OFF)
+set(SDL_STATIC ON)
+set(SDL_TEST_LIBRARY OFF)
+set(SDL_INSTALL OFF)
+set(SDL_AUDIO OFF)
+set(SDL_CAMERA OFF)
+set(SDL_DIALOG OFF)
+set(SDL_GPU OFF)
+set(SDL_HAPTIC OFF)
+set(SDL_HIDAPI OFF)
+set(SDL_JOYSTICK OFF)
+set(SDL_POWER OFF)
+set(SDL_RENDER OFF)
+set(SDL_SENSOR OFF)
+set(SDL_TRAY OFF)
+
+# The release archive is much smaller than the history of the repository.
+FetchContent_Declare(
+    sdl3
+    URL      https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+    URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+)
+
+FetchContent_MakeAvailable(sdl3)

@@ -18,20 +18,44 @@
 
 #include "StdDevice/GameClient/StdKeyboard.h"
 
-#include "Common/Debug.h"
+#include "GameClient/AppWindow.h"
 
-void StdKeyboard::init()
+StdKeyboard::StdKeyboard()
+	: m_keysThisUpdate(0)
 {
-	Keyboard::init();
-	DEBUG_LOG(("The keyboard is not available on this platform yet"));
 }
 
 Bool StdKeyboard::getCapsState()
 {
-	return FALSE;
+	return AppWindow::isCapsLockOn();
+}
+
+void StdKeyboard::addKey(KeyDefType key, Bool down)
+{
+	KeyboardIO event;
+	event.key = key;
+	event.status = KeyboardIO::STATUS_UNUSED;
+	event.state = down ? KEY_STATE_DOWN : KEY_STATE_UP;
+	m_waitingKeys.push_back(event);
+}
+
+void StdKeyboard::removeWaitingKeys()
+{
+	m_waitingKeys.clear();
 }
 
 void StdKeyboard::getKey(KeyboardIO *key)
 {
-	key->key = KEY_NONE; // The keyboard asks for keys until it gets this one.
+	// The keyboard asks for keys until it gets KEY_NONE and does not check the size of its list.
+	// The list also needs space for KEY_NONE and for one repeated key. Other keys wait for the next update.
+	if (m_waitingKeys.empty() || m_keysThisUpdate >= NUM_KEYS - 2)
+	{
+		m_keysThisUpdate = 0;
+		key->key = KEY_NONE;
+		return;
+	}
+
+	*key = m_waitingKeys.front();
+	m_waitingKeys.pop_front();
+	++m_keysThisUpdate;
 }

@@ -18,14 +18,31 @@
 
 #include "StdDevice/GameClient/StdMouse.h"
 
-#include "Common/Debug.h"
+static MouseIO makeEvent(const ICoord2D& pos)
+{
+	MouseIO event = {};
+	event.pos = pos;
+	event.time = timeGetTime();
+	event.leftState = MBS_None;
+	event.middleState = MBS_None;
+	event.rightState = MBS_None;
+	return event;
+}
+
+StdMouse::StdMouse()
+	: m_eventsThisUpdate(0)
+{
+}
 
 void StdMouse::init()
 {
 	Mouse::init();
-	DEBUG_LOG(("The mouse is not available on this platform yet"));
+
+	// The window reports positions and not distances.
+	m_inputMovesAbsolute = TRUE;
 }
 
+// TheSuperHackers @todo Load the animated cursors of the game. Until then the cursor is the arrow of the system.
 void StdMouse::initCursorResources()
 {
 }
@@ -42,18 +59,62 @@ void StdMouse::setCursor(MouseCursor cursor)
 {
 	Mouse::setCursor(cursor);
 	m_currentCursor = cursor;
+	AppWindow::setCursorVisible(cursor != NONE && m_visible);
 }
 
-// The mouse only counts as captured after a call to onCursorCaptured, so without a window it never does.
+void StdMouse::setVisibility(Bool visible)
+{
+	Mouse::setVisibility(visible);
+	StdMouse::setCursor(getMouseCursor());
+}
+
+void StdMouse::addMove(const ICoord2D& pos)
+{
+	m_waitingEvents.push_back(makeEvent(pos));
+}
+
+void StdMouse::addButton(AppWindow::MouseButton button, MouseButtonState state, const ICoord2D& pos)
+{
+	MouseIO event = makeEvent(pos);
+	switch (button)
+	{
+	case AppWindow::MOUSE_BUTTON_LEFT: event.leftState = state; break;
+	case AppWindow::MOUSE_BUTTON_MIDDLE: event.middleState = state; break;
+	case AppWindow::MOUSE_BUTTON_RIGHT: event.rightState = state; break;
+	}
+	m_waitingEvents.push_back(event);
+}
+
+void StdMouse::addWheel(Int delta, const ICoord2D& pos)
+{
+	MouseIO event = makeEvent(pos);
+	event.wheelPos = delta;
+	m_waitingEvents.push_back(event);
+}
+
 void StdMouse::capture()
 {
+	if (AppWindow::setMouseCaptured(TRUE))
+		onCursorCaptured(TRUE);
 }
 
 void StdMouse::releaseCapture()
 {
+	if (AppWindow::setMouseCaptured(FALSE))
+		onCursorCaptured(FALSE);
 }
 
 UnsignedByte StdMouse::getMouseEvent(MouseIO *result, Bool flush)
 {
-	return MOUSE_NONE;
+	// The mouse drops the last event when its list is full, so other events wait for the next update.
+	if (m_waitingEvents.empty() || m_eventsThisUpdate >= NUM_MOUSE_EVENTS - 1)
+	{
+		m_eventsThisUpdate = 0;
+		return MOUSE_NONE;
+	}
+
+	*result = m_waitingEvents.front();
+	m_waitingEvents.pop_front();
+	++m_eventsThisUpdate;
+	return MOUSE_OK;
 }
