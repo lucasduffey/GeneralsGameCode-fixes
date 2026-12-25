@@ -156,13 +156,6 @@ extern WindowMsgHandledType LanMapSelectMenuInput( GameWindow *window, UnsignedI
 extern void GameInfoWindowInit( WindowLayout *layout, void *userData );
 extern WindowMsgHandledType GameInfoWindowSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 
-// (Patch) Download Menu ----------------------------------------------------------------------------------
-extern void DownloadMenuInit( WindowLayout *layout, void *userData );
-extern void DownloadMenuUpdate( WindowLayout *layout, void *userData );
-extern void DownloadMenuShutdown( WindowLayout *layout, void *userData );
-extern WindowMsgHandledType DownloadMenuSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
-extern WindowMsgHandledType DownloadMenuInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
-
 // Popup host Game Internet -----------------------------------------------------------------------------------
 extern void DifficultySelectInit( WindowLayout *layout, void *userData );
 extern WindowMsgHandledType DifficultySelectSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
