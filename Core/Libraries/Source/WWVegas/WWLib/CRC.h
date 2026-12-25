@@ -72,7 +72,7 @@ class CRCEngine {
 			return(Index != 0);
 		};
 
-		long Value() const {
+		int32_t Value() const {
 			if (Buffer_Needs_Data()) {
 				return(_lrotl(CRC, 1) + StagingBuffer.Composite);
 			}
@@ -83,7 +83,7 @@ class CRCEngine {
 		**	Current accumulator of the CRC value. This value doesn't take into
 		**	consideration any pending data in the staging buffer.
 		*/
-		long CRC;
+		int32_t CRC;
 
 		/*
 		**	This is the sub index into the staging buffer used to keep track of
@@ -97,8 +97,8 @@ class CRCEngine {
 		**	in preparation for additional data.
 		*/
 		union {
-			long Composite;
-			char Buffer[sizeof(long)];
+			int32_t Composite;
+			char Buffer[sizeof(int32_t)];
 		} StagingBuffer;
 };
 

@@ -1,5 +1,22 @@
+# Tests of the base libraries, which do not need a game.
+set(CORE_LIBRARIES_GOOGLETEST_SRC
+    Libraries/Compression/CompressionManagerTest.cpp
+    Libraries/WWVegas/WWLib/chunkio_test.cpp
+    Libraries/WWVegas/WWLib/crc_test.cpp
+    Libraries/WWVegas/WWLib/mempool_test.cpp
+    Libraries/WWVegas/WWLib/targa_test.cpp
+    Libraries/WWVegas/WWLib/thread_test.cpp
+    Libraries/WWVegas/WWLib/widestring_test.cpp
+    Libraries/WWVegas/WWMath/WWMathCalls.h
+    Libraries/WWVegas/WWMath/WWMathDumps.h
+    Libraries/WWVegas/WWMath/WWMathKeys.h
+    Libraries/WWVegas/WWMath/WWMathTest.cpp
+    Libraries/WWVegas/WWMath/WWMathTestCase.h
+)
+
 # Core GameEngine code needs a game to compile, so g_googletest and z_googletest compile these sources.
 set(COREI_GOOGLETEST_SRC
+    ${CORE_LIBRARIES_GOOGLETEST_SRC}
     GoogleTestMain.cpp
     GameEngine/Common/AsciiStringTest.cpp
     GameEngine/Common/FileSystemTest.cpp
@@ -8,16 +25,29 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameClient/DisplayStringDummyTest.cpp
     GameEngine/GameLogic/PathfindTieBreakingTest.cpp
     GameEngineDevice/StdDevice/Common/StdLocalFileSystemTest.cpp
-    Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WWVegas/WW3D2/TextureAtlasTest.cpp
     Libraries/WWVegas/WW3D2/hlod_test.cpp
     Libraries/WWVegas/WW3D2/soundrobj_test.cpp
-    Libraries/WWVegas/WWMath/WWMathCalls.h
-    Libraries/WWVegas/WWMath/WWMathDumps.h
-    Libraries/WWVegas/WWMath/WWMathKeys.h
-    Libraries/WWVegas/WWMath/WWMathTest.cpp
-    Libraries/WWVegas/WWMath/WWMathTestCase.h
 )
+
+# The games do not build on other platforms than Windows yet, so the tests of the base libraries get their own program.
+if(NOT WIN32)
+    add_executable(core_googletest ${CORE_LIBRARIES_GOOGLETEST_SRC})
+    target_link_libraries(core_googletest PRIVATE
+        core_wwcommon
+        corei_always
+        core_compression
+        core_wwmath
+        core_wwlib
+        core_wwdebug
+        core_wwlib # wwdebug and wwlib need each other.
+        core_wwstub
+        depsi_googletest
+        GTest::gtest_main
+    )
+    add_test(NAME core_googletest COMMAND core_googletest)
+    return()
+endif()
 
 add_library(corei_googletest INTERFACE)
 

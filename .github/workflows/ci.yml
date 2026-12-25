@@ -271,3 +271,19 @@ jobs:
     with:
       game: "GeneralsMD"
       preset: "mingw-w64-i686"
+
+  build-native:
+    name: Build Native${{ matrix.os && '' }}
+    needs: detect-changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.detect-changes.outputs.shared == 'true' }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: ["macos-15", "ubuntu-24.04"]
+        config: ["Release", "Debug"]
+      fail-fast: false
+    uses: ./.github/workflows/reusable-build-native.yml
+    with:
+      os: ${{ matrix.os }}
+      config: ${{ matrix.config }}

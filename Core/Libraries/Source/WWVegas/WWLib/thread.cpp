@@ -50,7 +50,10 @@ ThreadClass::~ThreadClass()
 void __cdecl ThreadClass::Internal_Thread_Function(void* params)
 {
 	ThreadClass* tc=reinterpret_cast<ThreadClass*>(params);
+#ifdef _WIN32
+	// The other platforms set this before the thread starts, so that a Stop() that comes earlier is not lost.
 	tc->running=true;
+#endif
 	tc->ThreadID = GetCurrentThreadId();
 
 #ifdef _WIN32
@@ -80,16 +83,25 @@ void __cdecl ThreadClass::Internal_Thread_Function(void* params)
 #ifdef _WIN32
 	Unregister_Thread_ID(tc->ThreadID, tc->ThreadName);
 #endif // _WIN32
+#ifdef _WIN32
 	tc->handle=0;
 	tc->ThreadID = 0;
+#else
+	tc->ThreadID = 0;
+	tc->handle=false; // Must be last, because the owner of the thread may continue now.
+#endif
 }
 
 void ThreadClass::Execute()
 {
 	WWASSERT(!handle);	// Only one thread at a time!
-	#ifdef _UNIX
-		// assert(0);
-		return;
+	#ifndef _WIN32
+		if (native_thread.joinable()) {
+			native_thread.join(); // The previous run has returned already.
+		}
+		running=true;
+		handle=true;
+		native_thread=std::thread(&Internal_Thread_Function,this);
 	#else
 		handle=_beginthread(&Internal_Thread_Function,0,this);
 		SetThreadPriority((HANDLE)handle,THREAD_PRIORITY_NORMAL+thread_priority);
@@ -99,9 +111,8 @@ void ThreadClass::Execute()
 
 void ThreadClass::Set_Priority(int priority)
 {
-	#ifdef _UNIX
-		// assert(0);
-		return;
+	#ifndef _WIN32
+		thread_priority=priority;
 	#else
 		thread_priority=priority;
 		if (handle) SetThreadPriority((HANDLE)handle,THREAD_PRIORITY_NORMAL+thread_priority);
@@ -110,9 +121,20 @@ void ThreadClass::Set_Priority(int priority)
 
 void ThreadClass::Stop(unsigned ms)
 {
-	#ifdef _UNIX
-		// assert(0);
-		return;
+	#ifndef _WIN32
+		running=false;
+		if (!native_thread.joinable()) {
+			return;
+		}
+		const unsigned time=TIMEGETTIME();
+		while (handle) {
+			if ((TIMEGETTIME()-time)>ms) {
+				WWDEBUG_SAY(("ThreadClass::Stop: Thread %s does not respond, waiting for it", ThreadName));
+				break;
+			}
+			Sleep(1);
+		}
+		native_thread.join();
 	#else
 		running=false;
 		unsigned time=TIMEGETTIME();
@@ -133,14 +155,14 @@ void ThreadClass::Sleep_Ms(unsigned ms)
 	Sleep(ms);
 }
 
-#ifndef _UNIX
+#ifdef _WIN32
 HANDLE test_event = ::CreateEvent (nullptr, FALSE, FALSE, "");
 #endif
 
 void ThreadClass::Switch_Thread()
 {
-	#ifdef _UNIX
-		return;
+	#ifndef _WIN32
+		Sleep(1);
 	#else
 		//	::SwitchToThread ();
 		::WaitForSingleObject (test_event, 1);
@@ -151,11 +173,7 @@ void ThreadClass::Switch_Thread()
 // Return calling thread's unique thread id
 unsigned ThreadClass::_Get_Current_Thread_ID()
 {
-	#ifdef _UNIX
-		return 0;
-	#else
-		return GetCurrentThreadId();
-	#endif
+	return GetCurrentThreadId();
 }
 
 bool ThreadClass::Is_Running()

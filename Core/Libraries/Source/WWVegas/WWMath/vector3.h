@@ -39,9 +39,6 @@
 #include "wwmath.h"
 #include <assert.h>
 #include <algorithm>
-#ifdef _UNIX
-#include "osdep.h"
-#endif
 
 
 /*

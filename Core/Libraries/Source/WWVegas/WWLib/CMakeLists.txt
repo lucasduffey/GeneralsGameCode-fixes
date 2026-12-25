@@ -138,10 +138,15 @@ target_precompile_headers(core_wwlib PRIVATE
     [["WWLib/win.h"]]
     [["WWLib/WWCommon.h"]]
     [["WWLib/wwstring.h"]]
-    <windows.h>
+    $<$<BOOL:${WIN32}>:<windows.h$<ANGLE-R>>
 )
 
 target_link_libraries(core_wwlib PRIVATE
     core_wwcommon
     corei_always
 )
+
+if(NOT WIN32)
+    # Converts between narrow and wide strings. Windows uses Win32 functions for that.
+    target_link_libraries(core_wwlib PRIVATE deps_icu)
+endif()

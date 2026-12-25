@@ -20,14 +20,18 @@
 #include "WWDebug/wwdebug.h"
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <chrono>
+#include <mutex>
 #endif
 
 // ----------------------------------------------------------------------------
 
 MutexClass::MutexClass(const char* name) : handle(nullptr), locked(false)
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		WWASSERT(name == nullptr); // Mutexes that are shared with other processes are not implemented.
+		handle=new std::recursive_timed_mutex;
 	#else
 		handle=CreateMutex(nullptr,false,name);
 		WWASSERT(handle);
@@ -36,8 +40,9 @@ MutexClass::MutexClass(const char* name) : handle(nullptr), locked(false)
 
 MutexClass::~MutexClass()
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		WWASSERT(!locked); // Can't delete locked mutex!
+		delete static_cast<std::recursive_timed_mutex*>(handle);
 	#else
 		WWASSERT(!locked); // Can't delete locked mutex!
 		CloseHandle(handle);
@@ -46,8 +51,14 @@ MutexClass::~MutexClass()
 
 bool MutexClass::Lock(int time)
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		std::recursive_timed_mutex& mutex=*static_cast<std::recursive_timed_mutex*>(handle);
+		if (time==WAIT_INFINITE) {
+			mutex.lock();
+		} else if (!mutex.try_lock_for(std::chrono::milliseconds(time))) {
+			return false;
+		}
+		locked++;
 		return true;
 	#else
 		int res = WaitForSingleObject(handle,time==WAIT_INFINITE ? INFINITE : time);
@@ -59,8 +70,10 @@ bool MutexClass::Lock(int time)
 
 void MutexClass::Unlock()
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		WWASSERT(locked);
+		locked--;
+		static_cast<std::recursive_timed_mutex*>(handle)->unlock();
 	#else
 		WWASSERT(locked);
 		locked--;
@@ -92,8 +105,8 @@ MutexClass::LockClass::~LockClass()
 
 CriticalSectionClass::CriticalSectionClass() : handle(nullptr), locked(false)
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		handle=new std::recursive_mutex;
 	#else
 		handle=W3DNEWARRAY char[sizeof(CRITICAL_SECTION)];
 		InitializeCriticalSection((CRITICAL_SECTION*)handle);
@@ -102,8 +115,9 @@ CriticalSectionClass::CriticalSectionClass() : handle(nullptr), locked(false)
 
 CriticalSectionClass::~CriticalSectionClass()
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		WWASSERT(!locked); // Can't delete locked mutex!
+		delete static_cast<std::recursive_mutex*>(handle);
 	#else
 		WWASSERT(!locked); // Can't delete locked mutex!
 		DeleteCriticalSection((CRITICAL_SECTION*)handle);
@@ -113,8 +127,9 @@ CriticalSectionClass::~CriticalSectionClass()
 
 void CriticalSectionClass::Lock()
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		static_cast<std::recursive_mutex*>(handle)->lock();
+		locked++;
 	#else
 		EnterCriticalSection((CRITICAL_SECTION*)handle);
 		locked++;
@@ -123,8 +138,10 @@ void CriticalSectionClass::Lock()
 
 void CriticalSectionClass::Unlock()
 {
-	#ifdef _UNIX
-		//assert(0);
+	#ifndef _WIN32
+		WWASSERT(locked);
+		locked--;
+		static_cast<std::recursive_mutex*>(handle)->unlock();
 	#else
 		WWASSERT(locked);
 		locked--;

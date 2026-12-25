@@ -43,6 +43,17 @@ add_library(deps_utility INTERFACE)
 target_include_directories(deps_utility INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_sources(deps_utility PRIVATE ${UTILITY_SRC})
 
+if(NOT WIN32)
+    # stringex.h provides these functions only when the C library does not.
+    include(CheckCXXSymbolExists)
+    check_cxx_symbol_exists(strlcpy "string.h" HAVE_STRLCPY)
+    check_cxx_symbol_exists(strlcat "string.h" HAVE_STRLCAT)
+    target_compile_definitions(deps_utility INTERFACE
+        $<$<BOOL:${HAVE_STRLCPY}>:HAVE_STRLCPY>
+        $<$<BOOL:${HAVE_STRLCAT}>:HAVE_STRLCAT>
+    )
+endif()
+
 target_link_libraries(deps_utility INTERFACE
     depsi_always # Gives force included headers. Link early.
 )

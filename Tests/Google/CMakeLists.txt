@@ -1,7 +1,7 @@
 add_subdirectory(Dependencies)
 add_subdirectory(Core)
 
-if(RTS_BUILD_ZEROHOUR)
+if(WIN32 AND RTS_BUILD_ZEROHOUR)
     add_executable(z_googletest)
     target_link_libraries(z_googletest PRIVATE
         corei_googletest
@@ -12,7 +12,7 @@ if(RTS_BUILD_ZEROHOUR)
     add_test(NAME z_googletest COMMAND z_googletest)
 endif()
 
-if(RTS_BUILD_GENERALS)
+if(WIN32 AND RTS_BUILD_GENERALS)
     add_executable(g_googletest)
     target_link_libraries(g_googletest PRIVATE
         corei_googletest

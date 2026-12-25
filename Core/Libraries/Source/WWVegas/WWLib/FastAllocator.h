@@ -39,7 +39,10 @@
 #include "always.h"
 #include "WWDebug/wwdebug.h"
 #include "mutex.h"
+#ifdef _WIN32
 #include <malloc.h>
+#endif
+#include <stdlib.h>
 #include <stddef.h> //size_t & ptrdiff_t definition
 
 ///////////////////////////////////////////////////////////////////////////////

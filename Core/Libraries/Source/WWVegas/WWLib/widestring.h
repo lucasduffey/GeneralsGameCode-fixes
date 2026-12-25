@@ -59,51 +59,54 @@ public:
 	////////////////////////////////////////////////////////////
 	WideStringClass (int initial_len = 0,				bool hint_temporary = false);
 	WideStringClass (const WideStringClass &string,	bool hint_temporary = false);
-	WideStringClass (const WCHAR *string,				bool hint_temporary = false);
-	WideStringClass (WCHAR ch,								bool hint_temporary = false);
+	WideStringClass (const unichar *string,				bool hint_temporary = false);
+	WideStringClass (unichar ch,								bool hint_temporary = false);
 	WideStringClass (const char *string,				bool hint_temporary = false);
 	~WideStringClass ();
 
 	////////////////////////////////////////////////////////////
 	//	Public operators
 	////////////////////////////////////////////////////////////
-	bool operator== (const WCHAR *rvalue) const;
-	bool operator!= (const WCHAR *rvalue) const;
+	bool operator== (const unichar *rvalue) const;
+	bool operator!= (const unichar *rvalue) const;
 
 	inline const WideStringClass &operator= (const WideStringClass &string);
-	inline const WideStringClass &operator= (const WCHAR *string);
-	inline const WideStringClass &operator= (WCHAR ch);
+	inline const WideStringClass &operator= (const unichar *string);
+	inline const WideStringClass &operator= (unichar ch);
 	inline const WideStringClass &operator= (const char *string);
 
 	const WideStringClass &operator+= (const WideStringClass &string);
-	const WideStringClass &operator+= (const WCHAR *string);
-	const WideStringClass &operator+= (WCHAR ch);
+	const WideStringClass &operator+= (const unichar *string);
+	const WideStringClass &operator+= (unichar ch);
 
 	friend WideStringClass operator+ (const WideStringClass &string1, const WideStringClass &string2);
-	friend WideStringClass operator+ (const WCHAR *string1, const WideStringClass &string2);
-	friend WideStringClass operator+ (const WideStringClass &string1, const WCHAR *string2);
+	friend WideStringClass operator+ (const unichar *string1, const WideStringClass &string2);
+	friend WideStringClass operator+ (const WideStringClass &string1, const unichar *string2);
 
-	bool operator < (const WCHAR *string) const;
-	bool operator <= (const WCHAR *string) const;
-	bool operator > (const WCHAR *string) const;
-	bool operator >= (const WCHAR *string) const;
+	bool operator < (const unichar *string) const;
+	bool operator <= (const unichar *string) const;
+	bool operator > (const unichar *string) const;
+	bool operator >= (const unichar *string) const;
 
-	WCHAR operator[] (int index) const;
-	WCHAR& operator[] (int index);
-	operator const WCHAR * () const;
+	unichar operator[] (int index) const;
+	unichar& operator[] (int index);
+	operator const unichar * () const;
 
 	////////////////////////////////////////////////////////////
 	//	Public methods
 	////////////////////////////////////////////////////////////
-	int			Compare (const WCHAR *string) const;
-	int			Compare_No_Case (const WCHAR *string) const;
+	int			Compare (const unichar *string) const;
+	int			Compare_No_Case (const unichar *string) const;
 
 	inline int	Get_Length () const;
 	bool			Is_Empty () const;
 
 	void			Erase (int start_index, int char_count);
-	int __cdecl  Format (const WCHAR *format, ...);
-	int __cdecl  Format_Args (const WCHAR *format, va_list arg_list );
+#ifdef _WIN32
+	// There is no standard library function that formats UTF-16 text on the other platforms.
+	int __cdecl  Format (const unichar *format, ...);
+	int __cdecl  Format_Args (const unichar *format, va_list arg_list );
+#endif
 	bool			Convert_From (const char *text);
 	bool			Convert_To (StringClass &string);
 	bool			Convert_To (StringClass &string) const;
@@ -114,8 +117,8 @@ public:
 	// Check if the string is composed of ANSI range characters. (0-255)
 	bool Is_ANSI();
 
-	WCHAR *		Get_Buffer (int new_length);
-	WCHAR *		Peek_Buffer ();
+	unichar *		Get_Buffer (int new_length);
+	unichar *		Peek_Buffer ();
 
 	////////////////////////////////////////////////////////////
 	//	Static methods
@@ -140,14 +143,14 @@ private:
 	{
 		MAX_TEMP_STRING	= 4,
 		MAX_TEMP_LEN		= 256,
-		MAX_TEMP_BYTES		= (MAX_TEMP_LEN * sizeof (WCHAR)) + sizeof (HEADER),
+		MAX_TEMP_BYTES		= (MAX_TEMP_LEN * sizeof (unichar)) + sizeof (HEADER),
 	};
 
 	////////////////////////////////////////////////////////////
 	//	Private methods
 	////////////////////////////////////////////////////////////
 	void			Get_String (int length, bool is_temp);
-	WCHAR *		Allocate_Buffer (int length);
+	unichar *		Allocate_Buffer (int length);
 	void			Resize (int size);
 	void			Uninitialised_Grow (int length);
 	void			Free_String ();
@@ -157,12 +160,12 @@ private:
 	inline HEADER * Get_Header () const;
 	int			Get_Allocated_Length () const;
 
-	void			Set_Buffer_And_Allocated_Length (WCHAR *buffer, int length);
+	void			Set_Buffer_And_Allocated_Length (unichar *buffer, int length);
 
 	////////////////////////////////////////////////////////////
 	//	Private member data
 	////////////////////////////////////////////////////////////
-	WCHAR *		m_Buffer;
+	unichar *		m_Buffer;
 
 	////////////////////////////////////////////////////////////
 	//	Static member data
@@ -171,14 +174,14 @@ private:
 	static char		m_TempString2[MAX_TEMP_BYTES];
 	static char		m_TempString3[MAX_TEMP_BYTES];
 	static char		m_TempString4[MAX_TEMP_BYTES];
-	static WCHAR *	m_FreeTempPtr[MAX_TEMP_STRING];
-	static WCHAR *	m_ResTempPtr[MAX_TEMP_STRING];
+	static unichar *	m_FreeTempPtr[MAX_TEMP_STRING];
+	static unichar *	m_ResTempPtr[MAX_TEMP_STRING];
 
 	static int		m_UsedTempStringCount;
 	static FastCriticalSectionClass m_TempMutex;
 
-	static WCHAR	m_NullChar;
-	static WCHAR *	m_EmptyString;
+	static unichar	m_NullChar;
+	static unichar *	m_EmptyString;
 };
 
 ///////////////////////////////////////////////////////////////////
@@ -196,7 +199,7 @@ WideStringClass::WideStringClass (int initial_len, bool hint_temporary)
 //	WideStringClass
 ///////////////////////////////////////////////////////////////////
 inline
-WideStringClass::WideStringClass (WCHAR ch, bool hint_temporary)
+WideStringClass::WideStringClass (unichar ch, bool hint_temporary)
 	:	m_Buffer (m_EmptyString)
 {
 	Get_String (2, hint_temporary);
@@ -221,7 +224,7 @@ WideStringClass::WideStringClass (const WideStringClass &string, bool hint_tempo
 //	WideStringClass
 ///////////////////////////////////////////////////////////////////
 inline
-WideStringClass::WideStringClass (const WCHAR *string, bool hint_temporary)
+WideStringClass::WideStringClass (const unichar *string, bool hint_temporary)
 	:	m_Buffer (m_EmptyString)
 {
 	int len=string ? wcslen(string) : 0;
@@ -270,7 +273,7 @@ WideStringClass::Is_Empty () const
 //	Compare
 ///////////////////////////////////////////////////////////////////
 inline int
-WideStringClass::Compare (const WCHAR *string) const
+WideStringClass::Compare (const unichar *string) const
 {
 	if (string) {
 		return wcscmp (m_Buffer, string);
@@ -283,7 +286,7 @@ WideStringClass::Compare (const WCHAR *string) const
 //	Compare_No_Case
 ///////////////////////////////////////////////////////////////////
 inline int
-WideStringClass::Compare_No_Case (const WCHAR *string) const
+WideStringClass::Compare_No_Case (const unichar *string) const
 {
 	if (string) {
 		return _wcsicmp (m_Buffer, string);
@@ -295,14 +298,14 @@ WideStringClass::Compare_No_Case (const WCHAR *string) const
 ///////////////////////////////////////////////////////////////////
 //	operator[]
 ///////////////////////////////////////////////////////////////////
-inline WCHAR
+inline unichar
 WideStringClass::operator[] (int index) const
 {
 	WWASSERT (index >= 0 && index < Get_Length ());
 	return m_Buffer[index];
 }
 
-inline WCHAR&
+inline unichar&
 WideStringClass::operator[] (int index)
 {
 	WWASSERT (index >= 0 && index < Get_Length ());
@@ -310,10 +313,10 @@ WideStringClass::operator[] (int index)
 }
 
 ///////////////////////////////////////////////////////////////////
-//	operator const WCHAR *
+//	operator const unichar *
 ///////////////////////////////////////////////////////////////////
 inline
-WideStringClass::operator const WCHAR * () const
+WideStringClass::operator const unichar * () const
 {
 	return m_Buffer;
 }
@@ -322,7 +325,7 @@ WideStringClass::operator const WCHAR * () const
 //	operator==
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator== (const WCHAR *rvalue) const
+WideStringClass::operator== (const unichar *rvalue) const
 {
 	return (Compare (rvalue) == 0);
 }
@@ -331,7 +334,7 @@ WideStringClass::operator== (const WCHAR *rvalue) const
 //	operator!=
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator!= (const WCHAR *rvalue) const
+WideStringClass::operator!= (const unichar *rvalue) const
 {
 	return (Compare (rvalue) != 0);
 }
@@ -342,14 +345,14 @@ WideStringClass::operator!= (const WCHAR *rvalue) const
 inline const WideStringClass &
 WideStringClass::operator= (const WideStringClass &string)
 {
-	return operator= ((const WCHAR *)string);
+	return operator= ((const unichar *)string);
 }
 
 ///////////////////////////////////////////////////////////////////
 //	operator <
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator < (const WCHAR *string) const
+WideStringClass::operator < (const unichar *string) const
 {
 	if (string) {
 		return (wcscmp (m_Buffer, string) < 0);
@@ -362,7 +365,7 @@ WideStringClass::operator < (const WCHAR *string) const
 //	operator <=
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator <= (const WCHAR *string) const
+WideStringClass::operator <= (const unichar *string) const
 {
 	if (string) {
 		return (wcscmp (m_Buffer, string) <= 0);
@@ -375,7 +378,7 @@ WideStringClass::operator <= (const WCHAR *string) const
 //	operator >
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator > (const WCHAR *string) const
+WideStringClass::operator > (const unichar *string) const
 {
 	if (string) {
 		return (wcscmp (m_Buffer, string) > 0);
@@ -388,7 +391,7 @@ WideStringClass::operator > (const WCHAR *string) const
 //	operator >=
 ///////////////////////////////////////////////////////////////////
 inline bool
-WideStringClass::operator >= (const WCHAR *string) const
+WideStringClass::operator >= (const unichar *string) const
 {
 	if (string) {
 		return (wcscmp (m_Buffer, string) >= 0);
@@ -414,7 +417,7 @@ WideStringClass::Erase (int start_index, int char_count)
 
 		::memmove (	&m_Buffer[start_index],
 						&m_Buffer[start_index + char_count],
-						(len - (start_index + char_count) + 1) * sizeof (WCHAR));
+						(len - (start_index + char_count) + 1) * sizeof (unichar));
 
 		Store_Length( wcslen(m_Buffer) );
 	}
@@ -435,14 +438,14 @@ inline void WideStringClass::Trim()
 //	operator=
 ///////////////////////////////////////////////////////////////////
 inline const WideStringClass &
-WideStringClass::operator= (const WCHAR *string)
+WideStringClass::operator= (const unichar *string)
 {
 	if (string) {
 		int len = wcslen (string);
 		Uninitialised_Grow (len + 1);
 		Store_Length (len);
 
-		::memcpy (m_Buffer, string, (len + 1) * sizeof (WCHAR));
+		::memcpy (m_Buffer, string, (len + 1) * sizeof (unichar));
 	}
 
 	return (*this);
@@ -462,7 +465,7 @@ WideStringClass::operator= (const char *string)
 //	operator=
 ///////////////////////////////////////////////////////////////////
 inline const WideStringClass &
-WideStringClass::operator= (WCHAR ch)
+WideStringClass::operator= (unichar ch)
 {
 	Uninitialised_Grow (2);
 
@@ -477,7 +480,7 @@ WideStringClass::operator= (WCHAR ch)
 //	operator+=
 ///////////////////////////////////////////////////////////////////
 inline const WideStringClass &
-WideStringClass::operator+= (const WCHAR *string)
+WideStringClass::operator+= (const unichar *string)
 {
 	if (string) {
 		int cur_len = Get_Length ();
@@ -493,7 +496,7 @@ WideStringClass::operator+= (const WCHAR *string)
 		//
 		//	Copy the new string onto our the end of our existing buffer
 		//
-		::memcpy (&m_Buffer[cur_len], string, (src_len + 1) * sizeof (WCHAR));
+		::memcpy (&m_Buffer[cur_len], string, (src_len + 1) * sizeof (unichar));
 	}
 
 	return (*this);
@@ -503,7 +506,7 @@ WideStringClass::operator+= (const WCHAR *string)
 //	operator+=
 ///////////////////////////////////////////////////////////////////
 inline const WideStringClass &
-WideStringClass::operator+= (WCHAR ch)
+WideStringClass::operator+= (unichar ch)
 {
 	int cur_len = Get_Length ();
 	Resize (cur_len + 2);
@@ -521,7 +524,7 @@ WideStringClass::operator+= (WCHAR ch)
 ///////////////////////////////////////////////////////////////////
 //	Get_Buffer
 ///////////////////////////////////////////////////////////////////
-inline WCHAR *
+inline unichar *
 WideStringClass::Get_Buffer (int new_length)
 {
 	Uninitialised_Grow (new_length);
@@ -532,7 +535,7 @@ WideStringClass::Get_Buffer (int new_length)
 ///////////////////////////////////////////////////////////////////
 //	Peek_Buffer
 ///////////////////////////////////////////////////////////////////
-inline WCHAR *
+inline unichar *
 WideStringClass::Peek_Buffer ()
 {
 	return m_Buffer;
@@ -558,7 +561,7 @@ WideStringClass::operator+= (const WideStringClass &string)
 		//
 		//	Copy the new string onto our the end of our existing buffer
 		//
-		::memcpy (&m_Buffer[cur_len], (const WCHAR *)string, (src_len + 1) * sizeof (WCHAR));
+		::memcpy (&m_Buffer[cur_len], (const unichar *)string, (src_len + 1) * sizeof (unichar));
 	}
 
 	return (*this);
@@ -579,7 +582,7 @@ operator+ (const WideStringClass &string1, const WideStringClass &string2)
 //	operator+=
 ///////////////////////////////////////////////////////////////////
 inline WideStringClass
-operator+ (const WCHAR *string1, const WideStringClass &string2)
+operator+ (const unichar *string1, const WideStringClass &string2)
 {
 	WideStringClass new_string(string1, true);
 	new_string += string2;
@@ -590,7 +593,7 @@ operator+ (const WCHAR *string1, const WideStringClass &string2)
 //	operator+=
 ///////////////////////////////////////////////////////////////////
 inline WideStringClass
-operator+ (const WideStringClass &string1, const WCHAR *string2)
+operator+ (const WideStringClass &string1, const unichar *string2)
 {
 	WideStringClass new_string(string1, true);
 	new_string += string2;
@@ -659,7 +662,7 @@ WideStringClass::Get_Length () const
 // as the contents of the new buffer are not necessarily defined.
 ///////////////////////////////////////////////////////////////////
 inline void
-WideStringClass::Set_Buffer_And_Allocated_Length (WCHAR *buffer, int length)
+WideStringClass::Set_Buffer_And_Allocated_Length (unichar *buffer, int length)
 {
 	Free_String ();
 	m_Buffer = buffer;
@@ -678,14 +681,14 @@ WideStringClass::Set_Buffer_And_Allocated_Length (WCHAR *buffer, int length)
 ///////////////////////////////////////////////////////////////////
 // Allocate_Buffer
 ///////////////////////////////////////////////////////////////////
-inline WCHAR *
+inline unichar *
 WideStringClass::Allocate_Buffer (int length)
 {
 	//
 	//	Allocate a buffer that is 'length' characters long, plus the
 	// bytes required to hold the header.
 	//
-	char *buffer = W3DNEWARRAY char[(sizeof (WCHAR) * length) + sizeof (WideStringClass::_HEADER)];
+	char *buffer = W3DNEWARRAY char[(sizeof (unichar) * length) + sizeof (WideStringClass::_HEADER)];
 
 	//
 	//	Fill in the fields of the header
@@ -695,9 +698,9 @@ WideStringClass::Allocate_Buffer (int length)
 	header->allocated_length	= length;
 
 	//
-	//	Return the buffer as if it was a WCHAR pointer
+	//	Return the buffer as if it was a unichar pointer
 	//
-	return reinterpret_cast<WCHAR *>(buffer + sizeof (WideStringClass::_HEADER));
+	return reinterpret_cast<unichar *>(buffer + sizeof (WideStringClass::_HEADER));
 }
 
 ///////////////////////////////////////////////////////////////////

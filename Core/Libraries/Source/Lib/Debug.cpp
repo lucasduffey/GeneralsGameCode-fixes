@@ -43,11 +43,11 @@
 // ----------------------------------------------------------------------------
 
 // SYSTEM INCLUDES
-#include <windows.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <Utility/compat.h>
 #include <Utility/stdio_adapter.h>
 #include <Utility/stringex.h>
 
@@ -55,6 +55,7 @@
 #define DEBUG_THREADSAFE
 #include <Lib/Debug.h>
 #include <Lib/PathUtil.h>
+#include "DebugPlatform.h"
 
 
 // ----------------------------------------------------------------------------
@@ -90,7 +91,7 @@ static char theLogFileNamePrev[ _MAX_PATH ];
 #define LARGE_BUFFER	8192
 static char theBuffer[ LARGE_BUFFER ];	// make it big to avoid weird overflow bugs in debug mode
 static int theDebugFlags = 0;
-static DWORD theMainThreadID = 0;
+static unsigned long theMainThreadID = 0;
 static DebugCrashHandler theCrashHandler = nullptr;
 #ifdef ALLOW_DEBUG_UTILS
 static DebugIgnoreAssertsQuery theIgnoreAssertsQuery = nullptr;
@@ -102,8 +103,7 @@ static DebugLogHandler theLogHandler = nullptr;
 #if defined(DEBUG_LOGGING) && defined(DEBUG_THREADSAFE)
 // Created in DebugInit and never deleted, because other threads can be inside a log function
 // when DebugShutdown is called.
-static CRITICAL_SECTION theLogCriticalSection;
-static bool theLogCriticalSectionInitialized = false;
+static bool theLogLockInitialized = false;
 #endif
 // ----------------------------------------------------------------------------
 // PUBLIC DATA
@@ -129,7 +129,7 @@ static void doLogOutput(const char *buffer);
 static void doLogOutput(const char *buffer, const char *endline);
 #endif
 #ifdef DEBUG_CRASHING
-static int doCrashBox(const char *buffer, Bool logResult);
+static DebugPlatform::CrashBoxResult doCrashBox(const char *buffer, Bool logResult);
 #endif
 static void whackFunnyCharacters(char *buf);
 #ifdef DEBUG_STACKTRACE
@@ -148,20 +148,12 @@ inline Bool ignoringAsserts()
 }
 
 // ----------------------------------------------------------------------------
-inline HWND getThreadHWND()
+inline void* getThreadWindow()
 {
-	if (theMainThreadID == GetCurrentThreadId() && theMainWindowQuery != nullptr)
-		return (HWND)theMainWindowQuery();
+	if (theMainThreadID == DebugPlatform::getCurrentThreadId() && theMainWindowQuery != nullptr)
+		return theMainWindowQuery();
 
 	return nullptr;
-}
-
-// ----------------------------------------------------------------------------
-
-static int MessageBoxWrapper( LPCSTR lpText, LPCSTR lpCaption, UINT uType )
-{
-	HWND threadHWND = getThreadHWND();
-	return ::MessageBox(threadHWND, lpText, lpCaption, uType);
 }
 #endif
 
@@ -171,16 +163,16 @@ static int MessageBoxWrapper( LPCSTR lpText, LPCSTR lpCaption, UINT uType )
 class ScopedLogLock
 {
 public:
-	ScopedLogLock() : m_isLocked(theLogCriticalSectionInitialized)
+	ScopedLogLock() : m_isLocked(theLogLockInitialized)
 	{
 		if (m_isLocked)
-			::EnterCriticalSection(&theLogCriticalSection);
+			DebugPlatform::enterLogLock();
 	}
 
 	~ScopedLogLock()
 	{
 		if (m_isLocked)
-			::LeaveCriticalSection(&theLogCriticalSection);
+			DebugPlatform::leaveLogLock();
 	}
 
 private:
@@ -211,7 +203,7 @@ static const char *getCurrentTimeString()
 static const char *getCurrentTickString()
 {
 	static char TheTickString[32];
-	snprintf(TheTickString, ARRAY_SIZE(TheTickString), "(T=%08lx)", ::GetTickCount());
+	snprintf(TheTickString, ARRAY_SIZE(TheTickString), "(T=%08lx)", DebugPlatform::getTickCount());
 	return TheTickString;
 }
 
@@ -262,8 +254,8 @@ static void doLogOutput(const char *buffer, const char *endline)
 	// log message to dev studio output window
 	if (theDebugFlags & DEBUG_FLAG_LOG_TO_CONSOLE)
 	{
-		::OutputDebugString(buffer);
-		::OutputDebugString(endline);
+		DebugPlatform::writeToConsole(buffer);
+		DebugPlatform::writeToConsole(endline);
 	}
 
 	if (theLogHandler != nullptr)
@@ -281,39 +273,40 @@ static void doLogOutput(const char *buffer, const char *endline)
 */
 // ----------------------------------------------------------------------------
 #ifdef DEBUG_CRASHING
-static int doCrashBox(const char *buffer, Bool logResult)
+static DebugPlatform::CrashBoxResult doCrashBox(const char *buffer, Bool logResult)
 {
-	int result;
+	DebugPlatform::CrashBoxResult result;
 
 	if (!ignoringAsserts()) {
-		result = MessageBoxWrapper(buffer, "Assertion Failure", MB_ABORTRETRYIGNORE|MB_TASKMODAL|MB_ICONWARNING|MB_DEFBUTTON3);
-		//result = MessageBoxWrapper(buffer, "Assertion Failure", MB_ABORTRETRYIGNORE|MB_TASKMODAL|MB_ICONWARNING);
+		result = DebugPlatform::showCrashBox(getThreadWindow(), buffer, "Assertion Failure");
 	}	else {
-		result = IDIGNORE;
+		result = DebugPlatform::CRASH_BOX_IGNORE;
 	}
 
 	switch(result)
 	{
-		case IDABORT:
+		case DebugPlatform::CRASH_BOX_ABORT:
 #ifdef DEBUG_LOGGING
 			if (logResult)
 				DebugLog("[Abort]");
 #endif
 			_exit(1);
 			break;
-		case IDRETRY:
+		case DebugPlatform::CRASH_BOX_RETRY:
 #ifdef DEBUG_LOGGING
 			if (logResult)
 				DebugLog("[Retry]");
 #endif
-			::DebugBreak();
+			DebugPlatform::breakIntoDebugger();
 			break;
-		case IDIGNORE:
+		case DebugPlatform::CRASH_BOX_IGNORE:
 #ifdef DEBUG_LOGGING
 			// do nothing, just keep going
 			if (logResult)
 				DebugLog("[Ignore]");
 #endif
+			break;
+		case DebugPlatform::CRASH_BOX_FAILED:
 			break;
 	}
 	return result;
@@ -374,13 +367,13 @@ void DebugInit(int flags)
 	{
 		theDebugFlags = flags;
 
-		theMainThreadID = GetCurrentThreadId();
+		theMainThreadID = DebugPlatform::getCurrentThreadId();
 
 	#if defined(DEBUG_LOGGING) && defined(DEBUG_THREADSAFE)
-		if (!theLogCriticalSectionInitialized)
+		if (!theLogLockInitialized)
 		{
-			::InitializeCriticalSection(&theLogCriticalSection);
-			theLogCriticalSectionInitialized = true;
+			DebugPlatform::initLogLock();
+			theLogLockInitialized = true;
 		}
 	#endif
 	}
@@ -401,7 +394,7 @@ void DebugInit(int flags)
 void DebugOpenLogFile(const char *prefix, const char *suffix)
 {
 	char dirbuf[ _MAX_PATH ];
-	::GetModuleFileName( nullptr, dirbuf, sizeof( dirbuf ) );
+	DebugPlatform::getExecutablePath( dirbuf, sizeof( dirbuf ) );
 	if (char *pEnd = getLastPathSeparator(dirbuf))
 	{
 		*(pEnd + 1) = 0;
@@ -453,7 +446,7 @@ void DebugLog(const char *format, ...)
 #endif
 
 	if (theDebugFlags == 0)
-		MessageBoxWrapper("DebugLog - Debug not inited properly", "", MB_OK|MB_TASKMODAL);
+		DebugPlatform::showMessageBox(getThreadWindow(), "DebugLog - Debug not inited properly");
 
 	prepBuffer(theBuffer);
 
@@ -464,7 +457,7 @@ void DebugLog(const char *format, ...)
 	va_end(args);
 
 	if (strlen(theBuffer) >= sizeof(theBuffer))
-		MessageBoxWrapper("String too long for debug buffer", "", MB_OK|MB_TASKMODAL);
+		DebugPlatform::showMessageBox(getThreadWindow(), "String too long for debug buffer");
 
 	whackFunnyCharacters(theBuffer);
 	doLogOutput(theBuffer);
@@ -480,7 +473,7 @@ void DebugLogRaw(const char *format, ...)
 #endif
 
 	if (theDebugFlags == 0)
-		MessageBoxWrapper("DebugLogRaw - Debug not inited properly", "", MB_OK|MB_TASKMODAL);
+		DebugPlatform::showMessageBox(getThreadWindow(), "DebugLogRaw - Debug not inited properly");
 
 	theBuffer[0] = 0;
 
@@ -490,7 +483,7 @@ void DebugLogRaw(const char *format, ...)
 	va_end(args);
 
 	if (strlen(theBuffer) >= sizeof(theBuffer))
-		MessageBoxWrapper("String too long for debug buffer", "", MB_OK|MB_TASKMODAL);
+		DebugPlatform::showMessageBox(getThreadWindow(), "String too long for debug buffer");
 
 	doLogOutput(theBuffer, "");
 }
@@ -563,20 +556,20 @@ void DebugCrash(const char *format, ...)
 
 	strlcat(theCrashBuffer, "\n\nAbort->exception; Retry->debugger; Ignore->continue", ARRAY_SIZE(theCrashBuffer));
 
-	const int result = doCrashBox(theCrashBuffer, useLogging);
+	const DebugPlatform::CrashBoxResult result = doCrashBox(theCrashBuffer, useLogging);
 
-	if (result == IDIGNORE && TheCurrentIgnoreCrashPtr != nullptr)
+	if (result == DebugPlatform::CRASH_BOX_IGNORE && TheCurrentIgnoreCrashPtr != nullptr)
 	{
-		int yn;
+		bool ignoreAlways;
 		if (!ignoringAsserts())
 		{
-			yn = MessageBoxWrapper("Ignore this crash from now on?", "", MB_YESNO|MB_TASKMODAL);
+			ignoreAlways = DebugPlatform::showYesNoBox(getThreadWindow(), "Ignore this crash from now on?");
 		}
 		else
 		{
-			yn = IDYES;
+			ignoreAlways = true;
 		}
-		if (yn == IDYES)
+		if (ignoreAlways)
 			*TheCurrentIgnoreCrashPtr = 1;
 		if (theCrashIgnoredHandler != nullptr)
 		{
