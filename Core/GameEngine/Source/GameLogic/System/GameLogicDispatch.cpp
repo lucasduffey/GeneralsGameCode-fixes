@@ -891,7 +891,14 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 	Int rankPoints = 0;
 	GameDifficulty diff = DIFFICULTY_NORMAL;
 	if ( msg->getArgumentCount() >= 2 )
-		diff = (GameDifficulty)msg->getArgument( 1 )->integer;
+	{
+		// TheSuperHackers @bugfix lucasduffey 13/12/2026 The difficulty indexes the solo difficulty bonus tables
+		// (Player::friend_applyDifficultyBonusesForObject), and a new game message from a replay file or the network
+		// can carry any value. Keep the default difficulty when the value is not a valid difficulty.
+		const Int diffArg = msg->getArgument( 1 )->integer;
+		if ( diffArg >= DIFFICULTY_EASY && diffArg < DIFFICULTY_COUNT )
+			diff = (GameDifficulty)diffArg;
+	}
 	if ( msg->getArgumentCount() >= 3 )
 		rankPoints = msg->getArgument( 2 )->integer;
 
