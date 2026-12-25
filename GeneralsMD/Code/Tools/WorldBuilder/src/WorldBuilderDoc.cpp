@@ -250,8 +250,10 @@ public:
 		if (worldDict)
 		{
 			Bool exists = FALSE;
-			compressionToUse = (CompressionType)worldDict->getInt(TheKey_compression, &exists);
-			if (!exists || compressionToUse > COMPRESSION_MAX || compressionToUse < COMPRESSION_MIN)
+			Int storedType = worldDict->getInt(TheKey_compression, &exists);
+			if (exists && CompressionManager::isValidCompressionType(storedType))
+				compressionToUse = (CompressionType)storedType;
+			else
 				compressionToUse = CompressionManager::getPreferredCompression();
 		}
 

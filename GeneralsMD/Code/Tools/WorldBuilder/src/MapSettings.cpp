@@ -111,13 +111,24 @@ BOOL MapSettings::OnInitDialog()
 	compressionComboBox->ResetContent();
 	for (i = COMPRESSION_MIN; i <= COMPRESSION_MAX; i++)
 	{
-		compressionComboBox->AddString(CompressionManager::getCompressionNameByType((CompressionType)i));
+		if (!CompressionManager::isValidCompressionType(i))
+			continue;
+		Int item = compressionComboBox->AddString(CompressionManager::getCompressionNameByType((CompressionType)i));
+		if (item >= 0)
+			compressionComboBox->SetItemData(item, (DWORD)i);
 	}
 	exists = FALSE;
-	Int index = worldDict->getInt(TheKey_compression, &exists);
-	if (!exists)
-		index = CompressionManager::getPreferredCompression();
-	compressionComboBox->SetCurSel(index);
+	Int compType = worldDict->getInt(TheKey_compression, &exists);
+	if (!exists || !CompressionManager::isValidCompressionType(compType))
+		compType = CompressionManager::getPreferredCompression();
+	for (i = 0; i < compressionComboBox->GetCount(); i++)
+	{
+		if ((Int)compressionComboBox->GetItemData(i) == compType)
+		{
+			compressionComboBox->SetCurSel(i);
+			break;
+		}
+	}
 
 	return TRUE;  // return TRUE unless you set the focus to a control
 	              // EXCEPTION: OCX Property Pages should return FALSE
@@ -142,7 +153,10 @@ void MapSettings::OnOK()
 	worldDict->setAsciiString(TheKey_mapName, mapName);
 
 	CComboBox *compressionComboBox = (CComboBox*)GetDlgItem(IDC_MAP_COMPRESSION);
-	CompressionType compType = (CompressionType) (compressionComboBox->GetCurSel()+COMPRESSION_MIN);
+	Int sel = compressionComboBox->GetCurSel();
+	CompressionType compType = CompressionManager::getPreferredCompression();
+	if (sel != CB_ERR)
+		compType = (CompressionType)compressionComboBox->GetItemData(sel);
 	worldDict->setInt(TheKey_compression, compType);
 
 	CDialog::OnOK();

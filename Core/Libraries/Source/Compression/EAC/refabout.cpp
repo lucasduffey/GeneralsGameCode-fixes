@@ -49,7 +49,7 @@
 /* refpack is a sliding window (131k) lzss method, with byte        */
 /* oriented coding.                                                 */
 /*                                                                  */
-/* huff fb6 style header:                                           */
+/* fb6 style header:                                                */
 /*      *10fb  fb6      refpack 1.0  reference pack                 */
 /*      *90fb  fb6      refpack 1.01 32 bit reference pack          */
 /*                                                                  */
