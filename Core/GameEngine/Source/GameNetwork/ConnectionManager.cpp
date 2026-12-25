@@ -57,6 +57,9 @@
 
 #include <Utility/algorithm_adapter.h>
 
+// The host of a network game is always in slot 0, see GameInfo::amIHost().
+static constexpr const UnsignedInt HOST_SLOT = 0;
+
 static Bool hasValidTransferFileExtension(const AsciiString& filePath)
 {
 	static const char* const validExtensions[] = {
@@ -475,15 +478,16 @@ void ConnectionManager::doRelay() {
 			// Get the command list from the packet.
 			NetCommandList *cmdList = packet.getCommandList();
 
+			// TheSuperHackers @security lucasduffey 12/12/2026 Find out which connected player this packet actually
+			// came from, so processNetCommand() can reject commands that claim to be from someone else.
+			const Int sourceSlot = findSlotForAddress(m_transport->m_inBuffer[i].addr, m_transport->m_inBuffer[i].port);
+
 			// Iterate through the commands in this packet and send them to the proper connections.
 			for (NetCommandRef* cmd = cmdList->getFirstMessage(); cmd; cmd = cmd->getNext()) {
 				//DEBUG_LOG(("ConnectionManager::doRelay() - Looking at a command of type %s",
 					//GetNetCommandTypeAsString(cmd->getCommand()->getNetCommandType())));
 
-				if (CommandRequiresAck(cmd->getCommand())) {
-					ackCommand(cmd, m_localSlot);
-				}
-				if (!processNetCommand(cmd)) {
+				if (!processNetCommand(cmd, sourceSlot)) {
 					sendRemoteCommand(cmd);
 				}
 			}
@@ -500,10 +504,9 @@ void ConnectionManager::doRelay() {
 
 	NetCommandList *cmdList = m_netCommandWrapperList->getReadyCommands();
 	for (NetCommandRef* cmd = cmdList->getFirstMessage(); cmd; cmd = cmd->getNext()) {
-		if (CommandRequiresAck(cmd->getCommand())) {
-			ackCommand(cmd, m_localSlot);
-		}
-		if (!processNetCommand(cmd)) {
+		// The wrapper chunks were already checked against their packet source, and NetCommandWrapperList only
+		// returns a wrapped command whose player matches its chunks, so the command is its own source here.
+		if (!processNetCommand(cmd, cmd->getCommand()->getPlayerID())) {
 			sendRemoteCommand(cmd);
 		}
 	}
@@ -513,12 +516,168 @@ void ConnectionManager::doRelay() {
 }
 
 /**
+ * Returns the slot of the connected player whose address and port match a received packet, or -1 if the
+ * packet did not come from anyone in this game.
+ */
+Int ConnectionManager::findSlotForAddress(UnsignedInt addr, UnsignedShort port)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
+		if (m_connections[i] == nullptr) {
+			continue;
+		}
+		User *user = m_connections[i]->getUser();
+		if ((user != nullptr) && (user->GetIPAddr() == addr) && (user->GetPort() == port)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check the player ID a command claims to be from against the
+ * player the packet came from. Legitimate traffic only takes these forms:
+ * - The player sends its own command, directly or to the packet router (source == claimed player).
+ * - The packet router relays another player's command (source == packet router). This also covers the stage 2
+ *   ack the packet router creates, whose player ID is never set.
+ * - During the disconnect screen any player resends frame data of other players with sendFrameDataToPlayer().
+ *   That only carries frame synchronized commands, or wrappers of them.
+ * A player never receives its own command back from the network.
+ * Note that this only binds the command to the source address and port of the UDP packet, which can itself be
+ * forged by an attacker who can spoof IP packets.
+ */
+Bool ConnectionManager::isCommandFromValidSource(const NetCommandMsg *msg, Int sourceSlot)
+{
+	const NetCommandType cmdType = msg->getNetCommandType();
+	const UnsignedInt playerID = msg->getPlayerID();
+	const Bool isAck = (cmdType == NETCOMMANDTYPE_ACKSTAGE1) || (cmdType == NETCOMMANDTYPE_ACKSTAGE2) || (cmdType == NETCOMMANDTYPE_ACKBOTH);
+
+	if (sourceSlot < 0 || sourceSlot >= MAX_SLOTS) {
+		DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s claiming player %d from an address that is not in this game",
+			GetNetCommandTypeAsString(cmdType), playerID));
+		return FALSE;
+	}
+
+	if (playerID >= MAX_SLOTS) {
+		return FALSE;
+	}
+
+	if (playerID == (UnsignedInt)sourceSlot) {
+		return TRUE;
+	}
+
+	if ((playerID == (UnsignedInt)m_localSlot) && !isAck) {
+		DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s from player %d that claims to be from the local player",
+			GetNetCommandTypeAsString(cmdType), sourceSlot));
+		return FALSE;
+	}
+
+	if (sourceSlot == m_packetRouterSlot) {
+		return TRUE;
+	}
+
+	if (IsCommandSynchronized(cmdType) || (cmdType == NETCOMMANDTYPE_WRAPPER)) {
+		return TRUE;
+	}
+
+	DEBUG_LOG(("ConnectionManager::isCommandFromValidSource - dropping %s claiming player %d, sent by player %d",
+		GetNetCommandTypeAsString(cmdType), playerID, sourceSlot));
+	return FALSE;
+}
+
+/**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check that the claimed sender may send this command, and that
+ * its arguments are in range. Frame synchronized commands are checked in isFrameSynchronizedCommandAllowed()
+ * instead, because dropping them on receipt would break the command count of their frame.
+ */
+Bool ConnectionManager::isCommandAllowed(const NetCommandMsg *msg)
+{
+	const UnsignedInt playerID = msg->getPlayerID();
+
+	switch (msg->getNetCommandType()) {
+
+		// Only the host forces the game to start or transfers files (see FileTransfer.cpp).
+		case NETCOMMANDTYPE_TIMEOUTSTART:
+		case NETCOMMANDTYPE_FILE:
+		case NETCOMMANDTYPE_FILEANNOUNCE:
+			return playerID == HOST_SLOT;
+
+		// The voted slot indexes DisconnectManager::m_playerVotes.
+		case NETCOMMANDTYPE_DISCONNECTVOTE:
+			return ((const NetDisconnectVoteCommandMsg *)msg)->getSlot() < MAX_SLOTS;
+
+		// A player is only disconnected from the disconnect screen, after it was voted out or timed out
+		// (see DisconnectManager::updateDisconnectStatus()), and never by itself.
+		case NETCOMMANDTYPE_DISCONNECTPLAYER: {
+			const UnsignedInt slot = ((const NetDisconnectPlayerCommandMsg *)msg)->getDisconnectSlot();
+			if (m_disconnectManager->allowedToContinue()) {
+				// The disconnect screen is off.
+				return FALSE;
+			}
+			return (slot < MAX_SLOTS) && (slot != playerID);
+		}
+
+		default:
+			return TRUE;
+	}
+}
+
+/**
+ * TheSuperHackers @security lucasduffey 12/12/2026 Check a frame synchronized command when it is executed.
+ * These commands are counted in the command count of their frame, so they cannot be dropped on receipt without
+ * stalling the game. Every client runs the same check on the same command, so ignoring one does not desync.
+ */
+Bool ConnectionManager::isFrameSynchronizedCommandAllowed(const NetCommandMsg *msg)
+{
+	const UnsignedInt playerID = msg->getPlayerID();
+
+	switch (msg->getNetCommandType()) {
+
+		// A player can only announce that it is leaving itself.
+		case NETCOMMANDTYPE_PLAYERLEAVE: {
+			const UnsignedInt leavingPlayerID = ((const NetPlayerLeaveCommandMsg *)msg)->getLeavingPlayerID();
+			return (leavingPlayerID < MAX_SLOTS) && (leavingPlayerID == playerID);
+		}
+
+		// Only the packet router sets the run ahead, and only within the range it clamps to in updateRunAhead().
+		// A frame rate of 0 would divide by zero in Network::processRunAheadCommand().
+		case NETCOMMANDTYPE_RUNAHEAD: {
+			const NetRunAheadCommandMsg *runAheadMsg = (const NetRunAheadCommandMsg *)msg;
+			return (playerID == (UnsignedInt)m_packetRouterSlot)
+				&& (runAheadMsg->getFrameRate() > 0)
+				&& (runAheadMsg->getRunAhead() >= MIN_RUNAHEAD)
+				&& (runAheadMsg->getRunAhead() <= MAX_FRAMES_AHEAD / 2);
+		}
+
+		// A player is only destroyed by another player that disconnected it.
+		case NETCOMMANDTYPE_DESTROYPLAYER: {
+			const UnsignedInt slot = ((const NetDestroyPlayerCommandMsg *)msg)->getPlayerIndex();
+			return (slot < MAX_SLOTS) && (slot != playerID);
+		}
+
+		default:
+			return TRUE;
+	}
+}
+
+/**
  * This is where the non-synchronized network commands should be processed.
  * Return TRUE if the command should not be relayed. Return FALSE if it should be relayed.
  */
-Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
+Bool ConnectionManager::processNetCommand(NetCommandRef *ref, Int sourceSlot) {
 	NetCommandMsg *msg = ref->getCommand();
 	NetCommandType cmdType = msg->getNetCommandType();
+
+	// TheSuperHackers @security lucasduffey 12/12/2026 Validate the claimed sender before anything else, and before
+	// acking the command, so a command that is dropped by mistake is resent by its sender.
+	if (!isCommandFromValidSource(msg, sourceSlot) || !isCommandAllowed(msg)) {
+		DEBUG_LOG(("ConnectionManager::processNetCommand - dropping %s from player %d",
+			GetNetCommandTypeAsString(cmdType), msg->getPlayerID()));
+		return TRUE;
+	}
+
+	if (CommandRequiresAck(msg)) {
+		ackCommand(ref, m_localSlot);
+	}
 
 	// Handle ACK commands first (before connection validation)
 	if ((cmdType == NETCOMMANDTYPE_ACKSTAGE1) ||
