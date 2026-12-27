@@ -444,7 +444,17 @@ void LANAPI::handleJoinAccept( LANMessage *msg, UnsignedInt senderIP )
 	{
 		if (m_pendingAction == ACT_JOIN) // Are we trying to join?
 		{
-			m_currentGame = LookupGame(UnicodeString(msg->GameJoined.gameName));
+			LANGameInfo *game = LookupGame(UnicodeString(msg->GameJoined.gameName));
+
+			if (game && game->getIP(0) != senderIP)
+			{
+				// TheSuperHackers @bugfix lucasduffey 27/12/2026 Only the host of the game can let us in. If the
+				// addresses differ, then someone else replied, or a false announcement has changed the host of the
+				// game in our list. We would then ignore the options of the real host.
+				return;
+			}
+
+			m_currentGame = game;
 
 			if (!m_currentGame)
 			{
