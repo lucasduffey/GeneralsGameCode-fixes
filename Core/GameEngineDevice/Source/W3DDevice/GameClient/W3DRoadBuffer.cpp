@@ -594,8 +594,9 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 
 
 	Real roadLen = roadVector.Length();
-	// TheSuperHackers @bugfix 27/12/2026 Limit the number of columns so that a road point far outside of the map
-	// cannot stall the map load. The limit is above the diagonal of the largest map, so no road on a map reaches it.
+	// TheSuperHackers @bugfix 27/12/2026 Limit the number of columns, because one road point far outside of the map can
+	// make billions of them and stall the map load. No road on a map reaches the limit, as it is above the diagonal of
+	// the largest map.
 	const Real maxRoadLen = 2*MAX_MAP_DIMENSION*MAP_XY_FACTOR;
 	if (roadLen > maxRoadLen) roadLen = maxRoadLen;
 	Real halfHeight = roadNormal.Length();
