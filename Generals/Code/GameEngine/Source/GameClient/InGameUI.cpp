@@ -1915,15 +1915,16 @@ void InGameUI::update()
 				// if that letter is a return, add a new line
 				if(tempWChar == L'\n')
 				{
-					// increment the Block position's Y value to draw it on the next line
-					Int height;
-					m_militarySubtitle->displayStrings[m_militarySubtitle->currentDisplayString]->getSize(nullptr, &height);
-					m_militarySubtitle->blockPos.y = m_militarySubtitle->blockPos.y + height;
-
-					// Now add a new display string
-					m_militarySubtitle->currentDisplayString++;
-					if(!(m_militarySubtitle->currentDisplayString >= MAX_SUBTITLE_LINES) )
+					// TheSuperHackers @bugfix Fix a crash with too many subtitle lines by only advancing to a line that fits.
+					if(m_militarySubtitle->currentDisplayString + 1 < MAX_SUBTITLE_LINES)
 					{
+						// increment the Block position's Y value to draw it on the next line
+						Int height;
+						m_militarySubtitle->displayStrings[m_militarySubtitle->currentDisplayString]->getSize(nullptr, &height);
+						m_militarySubtitle->blockPos.y = m_militarySubtitle->blockPos.y + height;
+
+						// Now add a new display string
+						m_militarySubtitle->currentDisplayString++;
 						m_militarySubtitle->blockPos.x = m_militarySubtitle->position.x;
 						m_militarySubtitle->displayStrings[m_militarySubtitle->currentDisplayString] = TheDisplayStringManager->newDisplayString();
 						m_militarySubtitle->displayStrings[m_militarySubtitle->currentDisplayString]->reset();
@@ -3972,7 +3973,10 @@ void InGameUI::postDraw()
 			{
 				// found one - draw it
 				UnicodeString line;
-				Int framesLeft = TheScriptEngine->getCounter(timerName)->value;
+				// TheSuperHackers @bugfix Fix a crash when displaying a counter that does not exist. It is shown as 0, the value a new counter starts with.
+				// The counter must not be created here, because the script counters are part of the game logic state.
+				const TCounter *counter = TheScriptEngine->getCounter(timerName);
+				Int framesLeft = counter ? counter->value : 0;
 				UnsignedInt readyFrame = TheGameLogic->getFrame();
 				if (framesLeft > 0)
 					readyFrame += framesLeft;
