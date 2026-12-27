@@ -140,10 +140,18 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 		LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
 		if (game && game == m_currentGame)
 		{
-			// TheSuperHackers @bugfix lucasduffey 27/12/2026 The game we are in is not updated from announcements,
-			// because any machine on the LAN can send one with the name of our game. It could replace the options or,
-			// if they do not parse, delete the game while m_currentGame still points to it. The host sends the same
-			// options with MSG_GAME_OPTIONS, which is only accepted from a player in the game.
+			// TheSuperHackers @bugfix lucasduffey 27/12/2026 Any machine on the LAN can announce a game with the name of
+			// the game we are in. This must not replace its options, and not delete it while m_currentGame points to it.
+			// Treat the announcement like MSG_GAME_OPTIONS, which is only accepted from the host.
+			if (!msg->GameInfo.inProgress)
+			{
+				OnGameOptions(senderIP, 0, AsciiString(msg->GameInfo.options));
+			}
+			return;
+		}
+		if (game && m_pendingAction == ACT_JOIN)
+		{
+			// Do not change a game that we may be joining. Its host could be replaced before we get the reply.
 			return;
 		}
 		if (!game)
@@ -444,17 +452,7 @@ void LANAPI::handleJoinAccept( LANMessage *msg, UnsignedInt senderIP )
 	{
 		if (m_pendingAction == ACT_JOIN) // Are we trying to join?
 		{
-			LANGameInfo *game = LookupGame(UnicodeString(msg->GameJoined.gameName));
-
-			if (game && game->getIP(0) != senderIP)
-			{
-				// TheSuperHackers @bugfix lucasduffey 27/12/2026 Only the host of the game can let us in. If the
-				// addresses differ, then someone else replied, or a false announcement has changed the host of the
-				// game in our list. We would then ignore the options of the real host.
-				return;
-			}
-
-			m_currentGame = game;
+			m_currentGame = LookupGame(UnicodeString(msg->GameJoined.gameName));
 
 			if (!m_currentGame)
 			{
