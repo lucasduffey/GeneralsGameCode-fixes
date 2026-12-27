@@ -2516,7 +2516,8 @@ void ScriptActions::doPlayerKill(const AsciiString& playerName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisplayText(const AsciiString& displayText)
 {
-	TheInGameUI->message(displayText);
+	// TheSuperHackers @bugfix Show the text of the map as is, because it is not a format string.
+	TheInGameUI->messageNoFormat(TheGameText->fetch(displayText));
 }
 
 //-------------------------------------------------------------------------------------------------

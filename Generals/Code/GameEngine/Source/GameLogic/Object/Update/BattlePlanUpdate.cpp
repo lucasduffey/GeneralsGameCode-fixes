@@ -551,7 +551,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					}
 
 					// display a message to *all* users
-					TheInGameUI->message( TheGameText->fetch( data->m_bombardmentMessageLabel ) );
+					TheInGameUI->messageNoFormat( TheGameText->fetch( data->m_bombardmentMessageLabel ) );
 					if( m_bombardmentAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_bombardmentAnnouncement.setPosition( obj->getPosition() );
@@ -570,7 +570,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					}
 
 					// display a message to *all* users
-					TheInGameUI->message( TheGameText->fetch( data->m_holdTheLineMessageLabel ) );
+					TheInGameUI->messageNoFormat( TheGameText->fetch( data->m_holdTheLineMessageLabel ) );
 					if( m_holdTheLineAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_holdTheLineAnnouncement.setPosition( obj->getPosition() );
@@ -589,7 +589,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					}
 
 					// display a message to *all* users
-					TheInGameUI->message( TheGameText->fetch( data->m_searchAndDestroyMessageLabel ) );
+					TheInGameUI->messageNoFormat( TheGameText->fetch( data->m_searchAndDestroyMessageLabel ) );
 					if( m_searchAndDestroyAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_searchAndDestroyAnnouncement.setPosition( obj->getPosition() );
