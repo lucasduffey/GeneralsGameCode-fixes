@@ -138,6 +138,14 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	else
 	{
 		LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+		if (game && game == m_currentGame)
+		{
+			// TheSuperHackers @bugfix lucasduffey 27/12/2026 The game we are in is not updated from announcements,
+			// because any machine on the LAN can send one with the name of our game. It could replace the options or,
+			// if they do not parse, delete the game while m_currentGame still points to it. The host sends the same
+			// options with MSG_GAME_OPTIONS, which is only accepted from a player in the game.
+			return;
+		}
 		if (!game)
 		{
 			game = NEW LANGameInfo;
