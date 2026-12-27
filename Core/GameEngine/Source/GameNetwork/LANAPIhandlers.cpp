@@ -149,9 +149,9 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 			}
 			return;
 		}
-		if (game && m_pendingAction == ACT_JOIN)
+		if (game && m_pendingAction == ACT_JOIN && game->getIP(0) != senderIP)
 		{
-			// Do not change a game that we may be joining. Its host could be replaced before we get the reply.
+			// We may be joining this game. Nobody else may replace its host before we get the reply.
 			return;
 		}
 		if (!game)
