@@ -51,6 +51,7 @@
 #include <WW3D2/assetmgr.h>
 #include <WW3D2/texture.h>
 #include "Common/GlobalData.h"
+#include "Common/MapReaderWriterInfo.h"
 #include "Common/RandomValue.h"
 //#include "Common/GameFileSystem.h"
 #include "Common/FileSystem.h" // for LOAD_TEST_ASSETS
@@ -593,6 +594,10 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 
 
 	Real roadLen = roadVector.Length();
+	// TheSuperHackers @bugfix 27/12/2026 Limit the number of columns so that a road point far outside of the map
+	// cannot stall the map load. The limit is above the diagonal of the largest map, so no road on a map reaches it.
+	const Real maxRoadLen = 2*MAX_MAP_DIMENSION*MAP_XY_FACTOR;
+	if (roadLen > maxRoadLen) roadLen = maxRoadLen;
 	Real halfHeight = roadNormal.Length();
 	roadNormal.Normalize();
 	roadVector.Normalize();
@@ -701,12 +706,14 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 			}
 		}
 		if (!curColumn.deleted && i!=1) {
+			// TheSuperHackers @bugfix 27/12/2026 Stop the road before a column that does not fit into the vertex buffer.
+			const Int numColumnVertices = curColumn.collapsed ? 2 : vCount;
+			if (numRoadVertices + numColumnVertices > MAX_SEG_VERTEX) {
+				break;
+			}
 			// Write out the vertices.
 			for (j=0; j<vCount; j++) {
 				Real U, V;
-				if (numRoadVertices >= MAX_SEG_INDEX) {
-					break;
-				}
 				curVector.Set(curColumn.vtx[j].X - loc.X, curColumn.vtx[j].Y - loc.Y);
 				V = Vector2::Dot_Product(roadNormal, curVector);
 				U = Vector2::Dot_Product(roadVector, curVector);
@@ -725,9 +732,6 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 				if (j==1 && curColumn.collapsed) {
 					break;
 				}
-			}
-			if (numRoadVertices >= MAX_SEG_INDEX) {
-				break;
 			}
 			if (i>1) {
 				// Write out the triangles.
@@ -2958,10 +2962,10 @@ void W3DRoadBuffer::insertCurveSegmentAt(Int ndx1, Int ndx2)
 		direction.Rotate(angle);
 		pt1 = pt2+direction;
 
+		// TheSuperHackers @bugfix 27/12/2026 Check for a free road segment before writing to it.
+		CHECK_SEGMENTS;
 		m_roads[m_numRoads].m_pt1.loc=pt2;
 		m_roads[m_numRoads].m_pt2.loc=pt1;
-
-		CHECK_SEGMENTS;
 		m_roads[m_numRoads].m_pt1.last = true; // if not, that one will clear flag in prior loop.
 		m_roads[m_numRoads].m_pt2.last = true; // if not, that one will clear flag in prior loop.
 		m_roads[m_numRoads].m_scale = m_roads[ndx1].m_scale;
@@ -3098,6 +3102,8 @@ void W3DRoadBuffer::freeRoadBuffers()
 {
 	delete[] m_roads;
 	m_roads = nullptr;
+	// TheSuperHackers @bugfix 27/12/2026 Reset the count, because the next road buffer can be smaller than this one.
+	m_numRoads = 0;
 
 	delete[] m_roadTypes;
 	m_roadTypes = nullptr;
