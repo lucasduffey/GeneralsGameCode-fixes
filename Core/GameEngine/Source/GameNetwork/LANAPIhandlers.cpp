@@ -569,7 +569,9 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 		LANGameInfo *game = m_games;
 		while (game)
 		{
-			if (game->getName().compare(msg->GameToLeave.gameName) == 0)
+			// TheSuperHackers @bugfix lucasduffey 27/12/2026 Only the host can take its game off the list. Otherwise any
+			// machine can remove the game we are joining, and then announce its own game with the same name.
+			if (game->getIP(0) == senderIP && game->getName().compare(msg->GameToLeave.gameName) == 0)
 			{
 				removeGame(game);
 				delete game;
