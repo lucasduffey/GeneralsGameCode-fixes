@@ -4207,7 +4207,7 @@ Int Drawable::getBarrelCount(WeaponSlotType wslot) const
 	for (const DrawModule** dm = getDrawModules(); *dm; ++dm)
 	{
 		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
-		Int count = di ? di->getBarrelCount(wslot) : 0;
+		Int count = di ? di->getBarrelCount(m_conditionState, wslot) : 0;
 		if (count != 0)
 			return count;
 	}

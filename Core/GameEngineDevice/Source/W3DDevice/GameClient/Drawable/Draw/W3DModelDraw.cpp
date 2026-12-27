@@ -3412,9 +3412,15 @@ Int W3DModelDraw::getPristineBonePositionsForConditionState(
 	//BONEPOS_DUMPREAL(getDrawable()->getScale());
 	// we must call this every time we set m_nextState, to ensure cached bones are happy
 	stateToUse->validateStuff(
+#if RETAIL_COMPATIBLE_CRC
 		// if the state is the current state, pass in the current render object
 		// so that we don't have to re-create it!
 		stateToUse == m_curState ? m_renderObject : nullptr,
+#else
+		// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Always use a new render object.
+		// The one on screen can have bones that were moved by the client, like the cab of a truck.
+		nullptr,
+#endif
 		getDrawable()->getScale(),
 		getW3DModelDrawModuleData()->m_extraPublicBones);
 
@@ -3670,10 +3676,22 @@ const ModelConditionInfo* W3DModelDraw::findBestInfo(const ModelConditionFlags& 
 }
 
 //-------------------------------------------------------------------------------------------------
-Int W3DModelDraw::getBarrelCount(WeaponSlotType wslot) const
+Int W3DModelDraw::getBarrelCount(const ModelConditionFlags& condition, WeaponSlotType wslot) const
 {
+#if RETAIL_COMPATIBLE_CRC
 	return (m_curState && (m_curState->m_validStuff & ModelConditionInfo::BARRELS_VALID)) ?
 		m_curState->m_weaponBarrelInfoVec[wslot].size() : 0;
+#else
+	// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Count the barrels of the state
+	// that the logic believes to be current, like getProjectileLaunchOffset does. m_curState can be a
+	// transition state, which ends at a different time on each client.
+	const ModelConditionInfo* stateToUse = findBestInfo(condition);
+	if (!stateToUse)
+		return 0;
+
+	stateToUse->validateStuff(nullptr, getDrawable()->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
+	return stateToUse->m_weaponBarrelInfoVec[wslot].size();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------

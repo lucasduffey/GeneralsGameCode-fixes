@@ -818,7 +818,11 @@ StateReturnType DeliveringState::update() // Kick a dude out every so often
 							bone.format( "%s%02d", ai->getData()->m_visibleDropBoneName.str(), ai->getVisibleItemsDelivered() + 1 );
 							if( draw->getPristineBonePositions( ai->getData()->m_visibleDropBoneName.str(), ai->getVisibleItemsDelivered() + 1, &pos, nullptr, 1 ) > 0 )
 							{
+#if RETAIL_COMPATIBLE_CRC
 								draw->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
+#else
+								owner->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
+#endif
 								payload->setPosition( &pos );
 							}
 							else

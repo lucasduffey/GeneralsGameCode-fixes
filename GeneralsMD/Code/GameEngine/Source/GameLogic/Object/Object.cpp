@@ -6219,7 +6219,14 @@ Bool Object::getSingleLogicalBonePosition(const char* boneName, Coord3D* positio
 {
 	if (m_drawable && m_drawable->getPristineBonePositions( boneName, 0, position, transform, 1 ) == 1 )
 	{
-		m_drawable->convertBonePosToWorldPos( position, transform, position, transform );
+#if RETAIL_COMPATIBLE_CRC
+		const Thing* thing = m_drawable;
+#else
+		// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Use the transform of the object.
+		// The one of the drawable can differ after a disguise.
+		const Thing* thing = this;
+#endif
+		thing->convertBonePosToWorldPos( position, transform, position, transform );
 		return true;
 	}
 	else
@@ -6297,8 +6304,15 @@ Int Object::getMultiLogicalBonePosition(const char* boneNamePrefix, Int maxBones
 	{
 		if( convertToWorld )
 		{
+#if RETAIL_COMPATIBLE_CRC
+			const Thing* thing = m_drawable;
+#else
+			// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Use the transform of the object.
+			// The one of the drawable can differ after a disguise.
+			const Thing* thing = this;
+#endif
 			for (Int i = 0; i < count; ++i)
-				m_drawable->convertBonePosToWorldPos( positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr, positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr );
+				thing->convertBonePosToWorldPos( positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr, positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr );
 		}
 		return count;
 	}
