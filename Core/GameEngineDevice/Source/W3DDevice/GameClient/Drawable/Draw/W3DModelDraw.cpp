@@ -612,12 +612,6 @@ void ModelConditionInfo::validateCachedBones(RenderObjClass* robj, Real scale) c
 	// go ahead and set this here, in case we return early.
 	m_validStuff |= PRISTINE_BONES_VALID;
 
-#if !RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Always read the bones from a new render object.
-	// The one on screen can have bones that were moved by the client, like the turret of a tank.
-	robj = nullptr;
-#endif
-
 	Bool tossRobj = false;
 	if (robj == nullptr)
 	{
@@ -3678,20 +3672,8 @@ const ModelConditionInfo* W3DModelDraw::findBestInfo(const ModelConditionFlags& 
 //-------------------------------------------------------------------------------------------------
 Int W3DModelDraw::getBarrelCount(WeaponSlotType wslot) const
 {
-#if RETAIL_COMPATIBLE_CRC
 	return (m_curState && (m_curState->m_validStuff & ModelConditionInfo::BARRELS_VALID)) ?
 		m_curState->m_weaponBarrelInfoVec[wslot].size() : 0;
-#else
-	// TheSuperHackers @logic-client-separation lucasduffey 27/12/2026 Count the barrels of the state
-	// that the logic believes to be current, like getProjectileLaunchOffset does. m_curState can be a
-	// transition state, which ends at a different time on each client.
-	const ModelConditionInfo* stateToUse = findBestInfo(getDrawable()->getModelConditionFlags());
-	if (!stateToUse)
-		return 0;
-
-	stateToUse->validateStuff(nullptr, getDrawable()->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
-	return stateToUse->m_weaponBarrelInfoVec[wslot].size();
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3713,8 +3695,8 @@ Bool W3DModelDraw::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelTo
 
 	Bool handled = false;
 
-	// TheSuperHackers @bugfix lucasduffey 27/12/2026 Fix out of bounds access. The barrel is chosen by the logic,
-	// and the state on screen can have fewer barrels.
+	// TheSuperHackers @bugfix lucasduffey 27/12/2026 Fix out of bounds access. The barrel can come from
+	// another draw module of the same object, which can have more barrels.
 	if (specificBarrelToUse < 0 || specificBarrelToUse >= (Int)wbvec.size())
 		specificBarrelToUse = 0;
 
