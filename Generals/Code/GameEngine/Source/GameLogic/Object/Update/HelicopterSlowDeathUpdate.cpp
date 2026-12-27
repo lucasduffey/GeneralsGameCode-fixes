@@ -381,11 +381,7 @@ UpdateSleepTime HelicopterSlowDeathBehavior::update()
 				{
 
 					draw->getPristineBonePositions( modData->m_bladeBone.str(), 0, &bladePos, nullptr, 1 );
-#if RETAIL_COMPATIBLE_CRC
 					draw->convertBonePosToWorldPos( &bladePos, nullptr, &bladePos, nullptr );
-#else
-					copter->convertBonePosToWorldPos( &bladePos, nullptr, &bladePos, nullptr );
-#endif
 
 				}
 
