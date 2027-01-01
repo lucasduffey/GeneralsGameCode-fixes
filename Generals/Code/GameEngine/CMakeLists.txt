@@ -458,7 +458,6 @@ set(GAMEENGINE_SRC
 #    Include/GameNetwork/Connection.h
 #    Include/GameNetwork/ConnectionManager.h
 #    Include/GameNetwork/DisconnectManager.h
-#    Include/GameNetwork/DownloadManager.h
 #    Include/GameNetwork/FileTransfer.h
 #    Include/GameNetwork/FirewallHelper.h
 #    Include/GameNetwork/FrameData.h
@@ -694,7 +693,6 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/CreditsMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/DifficultySelect.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/DisconnectWindow.cpp
-    Source/GameClient/GUI/GUICallbacks/Menus/DownloadMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/EstablishConnectionsWindow.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GameInfoWindow.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/KeyboardOptionsMenu.cpp
@@ -1002,7 +1000,6 @@ set(GAMEENGINE_SRC
 #    Source/GameNetwork/Connection.cpp
 #    Source/GameNetwork/ConnectionManager.cpp
 #    Source/GameNetwork/DisconnectManager.cpp
-#    Source/GameNetwork/DownloadManager.cpp
 #    Source/GameNetwork/FileTransfer.cpp
 #    Source/GameNetwork/FirewallHelper.cpp
 #    Source/GameNetwork/FrameData.cpp

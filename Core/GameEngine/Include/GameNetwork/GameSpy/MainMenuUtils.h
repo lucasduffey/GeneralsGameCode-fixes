@@ -24,16 +24,14 @@
 
 // FILE: MainMenuUtils.h //////////////////////////////////////////////////////
 // Author: Matthew D. Campbell, Sept 2002
-// Description: GameSpy version check, patch download, etc utils
+// Description: GameSpy pre-online config/MOTD fetch, stats utils
 ///////////////////////////////////////////////////////////////////////////////
 
 #pragma once
 
 void HTTPThinkWrapper();
-void StopAsyncDNSCheck();
-void StartPatchCheck();
-void CancelPatchCheckCallback();
-void StartDownloadingPatches();
+void StartOnlineChecks();
+void CancelOnlineChecksCallback();
 void HandleCanceledDownload( Bool resetDropDown = TRUE );
 
 #if RTS_GENERALS
