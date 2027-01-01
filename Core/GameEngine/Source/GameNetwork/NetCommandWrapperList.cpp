@@ -51,6 +51,7 @@ NetCommandWrapperListNode::NetCommandWrapperListNode(NetWrapperCommandMsg *msg)
 	m_data = NEW UnsignedByte[m_totalDataLength];	// pool[]ify
 
 	m_commandID = msg->getWrappedCommandID();
+	m_playerID = msg->getPlayerID();
 }
 
 NetCommandWrapperListNode::~NetCommandWrapperListNode() {
@@ -74,6 +75,10 @@ Int NetCommandWrapperListNode::getPercentComplete() {
 
 UnsignedShort NetCommandWrapperListNode::getCommandID() {
 	return m_commandID;
+}
+
+UnsignedInt NetCommandWrapperListNode::getPlayerID() {
+	return m_playerID;
 }
 
 UnsignedInt NetCommandWrapperListNode::getRawDataLength() {
@@ -177,7 +182,9 @@ void NetCommandWrapperList::processWrapper(NetCommandRef *ref) {
 	NetCommandWrapperListNode *temp = m_list;
 	NetWrapperCommandMsg *msg = (NetWrapperCommandMsg *)(ref->getCommand());
 
-	while ((temp != nullptr) && (temp->getCommandID() != msg->getWrappedCommandID())) {
+	// TheSuperHackers @security lucasduffey 12/12/2026 Command IDs are only unique per player, so keep the chunks of
+	// different players apart.
+	while ((temp != nullptr) && ((temp->getCommandID() != msg->getWrappedCommandID()) || (temp->getPlayerID() != msg->getPlayerID()))) {
 		temp = temp->m_next;
 	}
 
@@ -202,11 +209,20 @@ NetCommandList * NetCommandWrapperList::getReadyCommands()
 		next = temp->m_next;
 		if (temp->isComplete()) {
 			NetCommandRef *msg = NetPacket::ConstructNetCommandMsgFromRawData(temp->getRawData(), temp->getRawDataLength());
-			NetCommandRef *ret = retlist->addMessage(msg->getCommand());
-			ret->setRelay(msg->getRelay());
+			// TheSuperHackers @security lucasduffey 12/12/2026 The wrapped command must be from the same player as the
+			// wrapper chunks, which were checked against the packet source when they were received.
+			if (msg != nullptr && msg->getCommand() != nullptr && msg->getCommand()->getPlayerID() == temp->getPlayerID()) {
+				NetCommandRef *ret = retlist->addMessage(msg->getCommand());
+				ret->setRelay(msg->getRelay());
+			} else {
+				DEBUG_LOG(("NetCommandWrapperList::getReadyCommands - dropping wrapped command %d whose player does not match wrapper player %d",
+					temp->getCommandID(), temp->getPlayerID()));
+			}
 
-			deleteInstance(msg);
-			msg = nullptr;
+			if (msg != nullptr) {
+				deleteInstance(msg);
+				msg = nullptr;
+			}
 
 			removeFromList(temp);
 			temp = nullptr;
@@ -225,7 +241,7 @@ void NetCommandWrapperList::removeFromList(NetCommandWrapperListNode *node) {
 	NetCommandWrapperListNode *temp = m_list;
 	NetCommandWrapperListNode *prev = nullptr;
 
-	while ((temp != nullptr) && (temp->getCommandID() != node->getCommandID())) {
+	while ((temp != nullptr) && (temp != node)) {
 		prev = temp;
 		temp = temp->m_next;
 	}
