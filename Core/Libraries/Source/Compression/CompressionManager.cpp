@@ -18,21 +18,17 @@
 
 // FILE: Compression.cpp /////////////////////////////////////////////////////
 // Author: Matthew D. Campbell
-// LZH wrapper taken from Nox, originally from Jeff Brown
 //////////////////////////////////////////////////////////////////////////////
 
 #include <math.h>
 #include <string.h>
 
 #include "Compression.h"
-#include "LZHCompress/NoxCompress.h"
 
 #define __MACTYPES__
 #include <zlib.h>
 
 #include "EAC/codex.h"
-#include "EAC/btreecodex.h"
-#include "EAC/huffcodex.h"
 #include "EAC/refcodex.h"
 
 #include <Utility/algorithm_adapter.h>
@@ -46,7 +42,7 @@ const char *CompressionManager::getCompressionNameByType( CompressionType compTy
 	static const char *s_compressionNames[] = {
 		"No compression",
 		"RefPack",
-		"LZHL",
+		"Unknown", // retired value 2
 		"ZLib 1 (fast)",
 		"ZLib 2",
 		"ZLib 3",
@@ -56,10 +52,10 @@ const char *CompressionManager::getCompressionNameByType( CompressionType compTy
 		"ZLib 7",
 		"ZLib 8",
 		"ZLib 9 (slow)",
-		"BTree",
-		"Huff",
 	};
 	static_assert(ARRAY_SIZE(s_compressionNames) == COMPRESSION_COUNT, "Incorrect array size");
+	if (!isValidCompressionType(compType))
+		return "Unknown";
 	return s_compressionNames[compType];
 }
 
@@ -69,7 +65,7 @@ const char *CompressionManager::getDecompressionNameByType( CompressionType comp
 	static const char *s_decompressionNames[] = {
 		"d_None",
 		"d_RefPack",
-		"d_NoxLZW",
+		"d_Unknown", // retired value 2
 		"d_ZLib1",
 		"d_ZLib2",
 		"d_ZLib3",
@@ -79,11 +75,20 @@ const char *CompressionManager::getDecompressionNameByType( CompressionType comp
 		"d_ZLib7",
 		"d_ZLib8",
 		"d_ZLib9",
-		"d_BTree",
-		"d_Huff",
 	};
 	static_assert(ARRAY_SIZE(s_decompressionNames) == COMPRESSION_COUNT, "Incorrect array size");
+	if (!isValidCompressionType(compType))
+		return "d_Unknown";
 	return s_decompressionNames[compType];
+}
+
+// ---------------------------------------------------------------------------------------
+
+Bool CompressionManager::isValidCompressionType( Int compType )
+{
+	return compType == COMPRESSION_NONE
+		|| compType == COMPRESSION_REFPACK
+		|| (compType >= COMPRESSION_ZLIB1 && compType <= COMPRESSION_ZLIB9);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -100,13 +105,15 @@ CompressionType CompressionManager::getPreferredCompression()
 }
 
 
+// Returns COMPRESSION_NONE for any header that is not a supported compression tag,
+// including tags of codecs that are no longer supported. Such data is handed to the
+// caller unchanged, so every caller must validate the raw format itself. The map
+// loader does: DataChunkTableOfContents::read only accepts data starting with "CkMp".
 CompressionType CompressionManager::getCompressionType( const void *mem, Int len )
 {
 	if (len < 8)
 		return COMPRESSION_NONE;
 
-	if ( memcmp( mem, "NOX\0", 4 ) == 0 )
-		return COMPRESSION_NOXLZH;
 	if ( memcmp( mem, "ZL1\0", 4 ) == 0 )
 		return COMPRESSION_ZLIB1;
 	if ( memcmp( mem, "ZL2\0", 4 ) == 0 )
@@ -125,10 +132,6 @@ CompressionType CompressionManager::getCompressionType( const void *mem, Int len
 		return COMPRESSION_ZLIB8;
 	if ( memcmp( mem, "ZL9\0", 4 ) == 0 )
 		return COMPRESSION_ZLIB9;
-	if ( memcmp( mem, "EAB\0", 4 ) == 0 )
-		return COMPRESSION_BTREE;
-	if ( memcmp( mem, "EAH\0", 4 ) == 0 )
-		return COMPRESSION_HUFF;
 	if ( memcmp( mem, "EAR\0", 4 ) == 0 )
 		return COMPRESSION_REFPACK;
 
@@ -139,11 +142,6 @@ Int CompressionManager::getMaxCompressedSize( Int uncompressedLen, CompressionTy
 {
 	switch (compType)
 	{
-		case COMPRESSION_NOXLZH:
-			return CalcNewSize(uncompressedLen) + 8;
-
-		case COMPRESSION_BTREE:   // guessing here
-		case COMPRESSION_HUFF:    // guessing here
 		case COMPRESSION_REFPACK: // guessing here
 			return uncompressedLen + 8;
 		case COMPRESSION_ZLIB1:
@@ -169,7 +167,6 @@ Int CompressionManager::getUncompressedSize( const void *mem, Int len )
 	CompressionType compType = getCompressionType( mem, len );
 	switch (compType)
 	{
-		case COMPRESSION_NOXLZH:
 		case COMPRESSION_ZLIB1:
 		case COMPRESSION_ZLIB2:
 		case COMPRESSION_ZLIB3:
@@ -179,8 +176,6 @@ Int CompressionManager::getUncompressedSize( const void *mem, Int len )
 		case COMPRESSION_ZLIB7:
 		case COMPRESSION_ZLIB8:
 		case COMPRESSION_ZLIB9:
-		case COMPRESSION_BTREE:
-		case COMPRESSION_HUFF:
 		case COMPRESSION_REFPACK:
 			return *(Int *)(((UnsignedByte *)mem)+4);
 	}
@@ -198,32 +193,6 @@ Int CompressionManager::compressData( CompressionType compType, void *srcVoid, I
 	UnsignedByte *src = (UnsignedByte *)srcVoid;
 	UnsignedByte *dest = (UnsignedByte *)destVoid;
 
-	if (compType == COMPRESSION_BTREE)
-	{
-		memcpy(dest, "EAB\0", 4);
-		*(Int *)(dest+4) = 0;
-		Int ret = BTREE_encode(dest+8, src, srcLen);
-		if (ret)
-		{
-			*(Int *)(dest+4) = srcLen;
-			return ret + 8;
-		}
-		else
-			return 0;
-	}
-	if (compType == COMPRESSION_HUFF)
-	{
-		memcpy(dest, "EAH\0", 4);
-		*(Int *)(dest+4) = 0;
-		Int ret = HUFF_encode(dest+8, src, srcLen);
-		if (ret)
-		{
-			*(Int *)(dest+4) = srcLen;
-			return ret + 8;
-		}
-		else
-			return 0;
-	}
 	if (compType == COMPRESSION_REFPACK)
 	{
 		memcpy(dest, "EAR\0", 4);
@@ -233,20 +202,6 @@ Int CompressionManager::compressData( CompressionType compType, void *srcVoid, I
 		{
 			*(Int *)(dest+4) = srcLen;
 			return ret + 8;
-		}
-		else
-			return 0;
-	}
-
-	if (compType == COMPRESSION_NOXLZH)
-	{
-		memcpy(dest, "NOX\0", 4);
-		*(Int *)(dest+4) = 0;
-		Bool ret = CompressMemory(src, srcLen, dest+8, destLen);
-		if (ret)
-		{
-			*(Int *)(dest+4) = srcLen;
-			return destLen + 8;
 		}
 		else
 			return 0;
@@ -287,39 +242,12 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 
 	CompressionType compType = getCompressionType(src, srcLen);
 
-	if (compType == COMPRESSION_BTREE)
-	{
-		Int slen = srcLen - 8;
-		Int ret = BTREE_decode(dest, src+8, &slen);
-		if (ret)
-			return ret;
-		else
-			return 0;
-	}
-	if (compType == COMPRESSION_HUFF)
-	{
-		Int slen = srcLen - 8;
-		Int ret = HUFF_decode(dest, src+8, &slen);
-		if (ret)
-			return ret;
-		else
-			return 0;
-	}
 	if (compType == COMPRESSION_REFPACK)
 	{
 		Int slen = srcLen - 8;
 		Int ret = REF_decode(dest, src+8, &slen);
 		if (ret)
 			return ret;
-		else
-			return 0;
-	}
-
-	if (compType == COMPRESSION_NOXLZH)
-	{
-		Bool ret = DecompressMemory(src+8, srcLen-8, dest, destLen);
-		if (ret)
-			return destLen;
 		else
 			return 0;
 	}
@@ -405,6 +333,8 @@ void DoCompressTest()
 
 			for (i=COMPRESSION_MIN; i<=COMPRESSION_MAX; ++i)
 			{
+				if (!CompressionManager::isValidCompressionType(i))
+					continue;
 				DEBUG_LOG(("================================================="));
 				DEBUG_LOG(("Compression Test %d", i));
 
@@ -461,6 +391,8 @@ void DoCompressTest()
 
 	for (i=COMPRESSION_MIN; i<=COMPRESSION_MAX; ++i)
 	{
+		if (!CompressionManager::isValidCompressionType(i))
+			continue;
 		Real maxCompression = 1000.0f;
 		Real minCompression = 0.0f;
 		Int totalUncompressedBytes = 0;

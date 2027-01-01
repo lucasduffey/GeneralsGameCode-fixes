@@ -70,7 +70,6 @@ if (IS_VS6_BUILD)
 else()
     include(cmake/gamemath.cmake)
 endif()
-include(cmake/lzhl.cmake)
 include(cmake/stb.cmake)
 
 if(RTS_BUILD_OPTION_PROFILE_TRACY)
