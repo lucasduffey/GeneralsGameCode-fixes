@@ -179,7 +179,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		UnicodeString info;
 		info.format( TheGameText->fetch( "GUI:RallyPointSet" ),
 								 obj->getTemplate()->getDisplayName().str() );
-		TheInGameUI->message( info );
+		TheInGameUI->messageNoFormat( info );
 
 		// play a sound for setting the rally point
 		static AudioEventRTS rallyPointSet("RallyPointSet");
@@ -2133,7 +2133,8 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 			// tell the user
 			UnicodeString s;
 			s.format(TheGameText->fetch("GUI:BeaconPlaced"), msgPlayer->getPlayerDisplayName().str());
-			TheInGameUI->message( s );
+			// TheSuperHackers @bugfix Do not format the message again, because the player name can contain percent signs.
+			TheInGameUI->messageNoFormat( s );
 
 			// play a sound
 			static AudioEventRTS aSound("BeaconPlaced");

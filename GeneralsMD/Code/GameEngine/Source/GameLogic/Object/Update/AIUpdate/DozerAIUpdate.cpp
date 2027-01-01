@@ -629,7 +629,7 @@ StateReturnType DozerActionDoActionState::update()
 
 						UnicodeString msg;
 						msg.format( format.str(), objectName.str() );
-						TheInGameUI->message( msg );
+						TheInGameUI->messageNoFormat( msg );
 
 						AudioEventRTS audio = *dozer->getTemplate()->getVoiceTaskComplete();
 						audio.setObjectID(dozer->getID());

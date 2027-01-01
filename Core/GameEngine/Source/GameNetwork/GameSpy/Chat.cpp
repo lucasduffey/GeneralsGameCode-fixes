@@ -326,7 +326,7 @@ Int GameSpyInfo::addText( UnicodeString message, Color c, GameWindow *win )
 		static AudioEventRTS messageFromChatSound("GUIMessageReceived");
 		TheAudio->addAudioEvent(&messageFromChatSound);
 
-		TheInGameUI->message(message);
+		TheInGameUI->messageNoFormat(message);
 	}
 
 	if (!win)

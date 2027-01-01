@@ -872,7 +872,7 @@ UpdateSleepTime ProductionUpdate::update()
 				UnicodeString upgradeName = TheGameText->fetch( upgrade->getDisplayNameLabel().str() );
 
 				msg.format( format.str(), upgradeName.str() );
-				TheInGameUI->message( msg );
+				TheInGameUI->messageNoFormat( msg );
 
 				// upgrades are a more rare event, play a nifty radar event thingy
 				TheRadar->createEvent( us->getPosition(), RADAR_EVENT_UPGRADE );
