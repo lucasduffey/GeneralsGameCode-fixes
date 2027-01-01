@@ -429,7 +429,9 @@ Bool Transport::isGeneralsPacket( TransportMessage *msg )
 	if (!msg)
 		return false;
 
-	if (msg->length < 0 || msg->length > MAX_NETWORK_MESSAGE_LEN)
+	// TheSuperHackers @security The payload must fit into the NetPacket buffer of MAX_PACKET_SIZE bytes.
+	// With retail compatible networking the receive buffer holds more than that, but no sender ever sends more.
+	if (msg->length < 0 || msg->length > MAX_PACKET_SIZE)
 		return false;
 
 	CRC crc;
