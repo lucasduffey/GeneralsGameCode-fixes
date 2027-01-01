@@ -138,6 +138,22 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	else
 	{
 		LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+		if (game && game == m_currentGame)
+		{
+			// TheSuperHackers @bugfix lucasduffey 27/12/2026 Any machine on the LAN can announce a game with the name of
+			// the game we are in. This must not replace its options, and not delete it while m_currentGame points to it.
+			// Treat the announcement like MSG_GAME_OPTIONS, which is only accepted from the host.
+			if (!msg->GameInfo.inProgress)
+			{
+				OnGameOptions(senderIP, 0, AsciiString(msg->GameInfo.options));
+			}
+			return;
+		}
+		if (game && m_pendingAction == ACT_JOIN && game->getIP(0) != senderIP)
+		{
+			// We may be joining this game. Nobody else may replace its host before we get the reply.
+			return;
+		}
 		if (!game)
 		{
 			game = NEW LANGameInfo;
@@ -553,7 +569,9 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 		LANGameInfo *game = m_games;
 		while (game)
 		{
-			if (game->getName().compare(msg->GameToLeave.gameName) == 0)
+			// TheSuperHackers @bugfix lucasduffey 27/12/2026 Only the host can take its game off the list. Otherwise any
+			// machine can remove the game we are joining, and then announce its own game with the same name.
+			if (game->getIP(0) == senderIP && game->getName().compare(msg->GameToLeave.gameName) == 0)
 			{
 				removeGame(game);
 				delete game;
