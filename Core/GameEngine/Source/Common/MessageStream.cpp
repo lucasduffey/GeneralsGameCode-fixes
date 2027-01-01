@@ -1122,6 +1122,40 @@ void MessageStream::propagateMessages()
 
 }
 
+/**
+ * TheSuperHackers @feature Move the messages in the stream to TheCommandList without running the client translators.
+ * This is for headless simulations that have no client input to translate, and it keeps the timing of
+ * MessageStream::propagateMessages: a message appended during one logic frame is executed in the next one.
+ * The same messages reach the logic as with the translators attached: GameClientMessageDispatcher,
+ * the last translator, lets only these messages through and destroys everything else.
+ */
+void MessageStream::propagateMessagesWithoutTranslators()
+{
+	GameMessage *msg, *next;
+
+	for( msg=m_firstMessage; msg; msg=next )
+	{
+		next = msg->next();
+
+		const GameMessage::Type type = msg->getType();
+		const Bool isNetworkMessage = type >= GameMessage::MSG_BEGIN_NETWORK_MESSAGES && type <= GameMessage::MSG_END_NETWORK_MESSAGES;
+		const Bool isGameFlowMessage = type == GameMessage::MSG_CLEAR_GAME_DATA
+			|| type == GameMessage::MSG_NEW_GAME
+			|| type == GameMessage::MSG_LOGIC_CRC_PLAYBACK;
+
+		if (!isNetworkMessage && !isGameFlowMessage)
+		{
+			deleteInstance(msg);
+		}
+	}
+
+	TheCommandList->appendMessageList( m_firstMessage );
+
+	// clear the stream
+	m_firstMessage = nullptr;
+	m_lastMessage = nullptr;
+}
+
 Bool MessageStream::isRedundantNetworkMessage(const GameMessage *msg) const
 {
 	switch (msg->getType())

@@ -13,6 +13,32 @@ PAUSE
 ```
 It will run the game in the background and check that each replay is compatible. You need to use a VC6 build with optimizations and RTS_BUILD_OPTION_DEBUG = OFF, otherwise the game won't be compatible.
 
+# AI Matches
+
+The game can play a skirmish match between computer players without a window, as fast as the machine allows. It records a regular replay, prints the result and exits. Start it like the replay test, because the game prints nothing to a console that it was not redirected to:
+```
+START /B /W generalszh.exe -aimatch "Tournament Desert" -aiplayer America:Hard -aiplayer China:Hard -aimatchseed 1234 -aimatchreplay aimatch_1234 > aimatch_1234.log
+echo %errorlevel%
+```
+
+| Option | Meaning |
+|---|---|
+| `-aimatch <map>` | Map name, or map path as in `Maps\Tournament Desert\Tournament Desert.map`. Implies `-headless`. |
+| `-aiplayer <Faction>[:<Difficulty>[:<StartPosition>]]` | Adds a computer player. Pass it 2 or more times. Faction is a player template name with or without the Faction prefix, or Random. Difficulty is Easy, Medium (default) or Hard. Start positions count from 1 and are random by default. |
+| `-aimatchseed <number>` | Logic random seed, 0 by default. |
+| `-aimatchminutes <number>` | Game time limit in minutes, 60 by default. |
+| `-aimatchreplay <filename>` | Also copies the replay to this name in the Replays folder. An existing replay of that name is replaced, so use a different name for every match. |
+
+All computer players are enemies of each other. The local player is an observer.
+
+The exit code is 0 when the match ended with a winner or a draw, 2 when it reached the time limit, and 1 on errors. The log contains lines such as `AI Match Result: Winner Player 1 FactionAmerica Hard`, `AI Match End Frame`, `AI Match Last CRC` and `AI Match Replay`.
+
+The same executable, game data, options and seed give the same match, so two runs must print the same result, end frame and CRC. The recorded replay must also pass the replay test above:
+```
+START /B /W generalszh.exe -headless -replay aimatch_1234.rep > aimatch_1234_replay.log
+echo %errorlevel%
+```
+
 # Unit Tests
 
 Unit tests use [Google Test](https://github.com/TheSuperHackers/google-test). They need a C++17 compiler, so they are not available with VC6. Enable them with `RTS_BUILD_OPTION_TESTS` and run them with CTest:
