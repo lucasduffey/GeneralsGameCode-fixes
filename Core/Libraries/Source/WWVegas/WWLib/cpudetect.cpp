@@ -29,7 +29,9 @@
 #endif
 
 #ifdef _UNIX
-# include <time.h>  // for time(), localtime() and timezone variable.
+# include <time.h>  // for time() and localtime_r().
+# include <sys/utsname.h>
+# include <unistd.h>
 #endif
 
 struct OSInfoStruct {
@@ -918,7 +920,19 @@ void CPUDetectClass::Init_Memory()
 #endif // defined(_MSC_VER) && _MSC_VER < 1300
 
 #else
-#warning FIX Init_Memory()
+	const uint64_t page_size = sysconf(_SC_PAGESIZE);
+	TotalPhysicalMemory = sysconf(_SC_PHYS_PAGES) * page_size;
+#ifdef _SC_AVPHYS_PAGES
+	AvailablePhysicalMemory = sysconf(_SC_AVPHYS_PAGES) * page_size;
+#else
+	// macOS does not tell how much memory is available.
+	AvailablePhysicalMemory = TotalPhysicalMemory;
+#endif
+	// There is no page file of a fixed size.
+	TotalPageMemory = TotalPhysicalMemory;
+	AvailablePageMemory = AvailablePhysicalMemory;
+	TotalVirtualMemory = UINTPTR_MAX;
+	AvailableVirtualMemory = UINTPTR_MAX;
 #endif // WIN32
 }
 
@@ -966,7 +980,11 @@ void CPUDetectClass::Init_OS()
     OSVersionExtraInfo = "";
 #endif // defined(_MSC_VER) && _MSC_VER < 1300
 #else
-#warning FIX Init_OS()
+	struct utsname os;
+	if (uname(&os) >= 0) {
+		sscanf(os.release, "%u.%u.%u", &OSVersionNumberMajor, &OSVersionNumberMinor, &OSVersionBuildNumber);
+		OSVersionExtraInfo = os.sysname;
+	}
 #endif
 }
 
@@ -1104,8 +1122,9 @@ void CPUDetectClass::Init_Compact_Log()
    COMPACTLOG(("%d\t", time_zone.Bias));  // get diff between local time and UTC
 #elif defined(_UNIX)
    time_t t = time(nullptr);
-   localtime(&t);
-   COMPACTLOG(("%d\t", timezone));
+   struct tm local;
+   localtime_r(&t, &local);
+   COMPACTLOG(("%d\t", (int)(-local.tm_gmtoff / 60)));  // minutes, like Bias of Windows
 #endif
 
 	OSInfoStruct os_info;

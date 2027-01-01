@@ -71,7 +71,7 @@ public:
 	StringClass (const StringClass &string, bool hint_temporary = false);
 	StringClass (const TCHAR *string, bool hint_temporary = false);
 	StringClass (TCHAR ch, bool hint_temporary = false);
-	StringClass (const WCHAR *string, bool hint_temporary = false);
+	StringClass (const unichar *string, bool hint_temporary = false);
 	~StringClass ();
 
 	////////////////////////////////////////////////////////////
@@ -83,7 +83,7 @@ public:
 	inline const StringClass &operator= (const StringClass &string);
 	inline const StringClass &operator= (const TCHAR *string);
 	inline const StringClass &operator= (TCHAR ch);
-	inline const StringClass &operator= (const WCHAR *string);
+	inline const StringClass &operator= (const unichar *string);
 
 	const StringClass &operator+= (const StringClass &string);
 	const StringClass &operator+= (const TCHAR *string);
@@ -122,7 +122,7 @@ public:
 	TCHAR *		Peek_Buffer ();
 	const TCHAR * str () const;
 
-	bool Copy_Wide (const WCHAR *source);
+	bool Copy_Wide (const unichar *source);
 
 	////////////////////////////////////////////////////////////
 	//	Static methods
@@ -223,7 +223,7 @@ StringClass::operator= (const TCHAR *string)
 //	operator=
 ///////////////////////////////////////////////////////////////////
 inline const StringClass &
-StringClass::operator= (const WCHAR *string)
+StringClass::operator= (const unichar *string)
 {
 	if (string != 0) {
 		Copy_Wide (string);
@@ -314,7 +314,7 @@ StringClass::StringClass (const TCHAR *string, bool hint_temporary)
 //	StringClass
 ///////////////////////////////////////////////////////////////////
 inline
-StringClass::StringClass (const WCHAR *string, bool hint_temporary)
+StringClass::StringClass (const unichar *string, bool hint_temporary)
 	:	m_Buffer (m_EmptyString)
 {
 	int len = string ? wcslen (string) : 0;

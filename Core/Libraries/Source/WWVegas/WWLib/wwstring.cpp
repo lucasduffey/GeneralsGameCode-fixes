@@ -35,6 +35,9 @@
 #include "wwstring.h"
 #include "WWDebug/wwmemlog.h"
 #include "mutex.h"
+#ifndef _WIN32
+#include <ICU/utf8.h>
+#endif
 
 
 ///////////////////////////////////////////////////////////////////
@@ -307,10 +310,11 @@ StringClass::Release_Resources ()
 // Copy_Wide
 //
 ///////////////////////////////////////////////////////////////////
-bool StringClass::Copy_Wide (const WCHAR *source)
+bool StringClass::Copy_Wide (const unichar *source)
 {
 	if (source != nullptr) {
 
+#ifdef _WIN32
 		int  length;
 		int unmapped;
 
@@ -326,6 +330,16 @@ bool StringClass::Copy_Wide (const WCHAR *source)
 
 		// Were all characters successfully mapped?
 		return (!unmapped);
+#else
+		// Narrow strings are UTF-8 on these platforms.
+		const size_t source_length = wcslen (source);
+		const size_t length = Wide_To_Utf8_Len (source, source_length);
+		Wide_To_Utf8 (Get_Buffer (length + 1), length + 1, source, source_length);
+		Store_Length (length);
+
+		// Characters that have no UTF-8 representation were replaced.
+		return true;
+#endif
 	}
 
 	// Failure.

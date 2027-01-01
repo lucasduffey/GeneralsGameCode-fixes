@@ -21,3 +21,8 @@ target_sources(liblzhl PRIVATE
 )
 
 target_include_directories(liblzhl PUBLIC ${LZHL_DIR} ${LZHL_DIR}/..)
+
+if(NOT WIN32)
+    # The library defaults to long for these types, which has 64 bits on 64-bit Unix platforms.
+    target_compile_definitions(liblzhl PRIVATE "INT32=signed int" "UINT32=unsigned int")
+endif()

@@ -43,3 +43,38 @@ TEST(CompressionManager, PreferredCompressionRoundTrips)
 	EXPECT_EQ(CompressionManager::decompressData(compressed.data(), compressedSize, decompressed.data(), sourceSize), sourceSize);
 	EXPECT_EQ(decompressed, source);
 }
+
+TEST(CompressionManager, EveryCompressionRoundTrips)
+{
+	std::vector<unsigned char> source(4096);
+	for (size_t i = 0; i < source.size(); ++i)
+	{
+		source[i] = static_cast<unsigned char>(i % 61);
+	}
+	const Int sourceSize = static_cast<Int>(source.size());
+
+	for (Int i = COMPRESSION_NONE + 1; i <= COMPRESSION_MAX; ++i)
+	{
+		const CompressionType type = static_cast<CompressionType>(i);
+		SCOPED_TRACE(CompressionManager::getCompressionNameByType(type));
+		std::vector<unsigned char> compressed(CompressionManager::getMaxCompressedSize(sourceSize, type));
+		const Int compressedSize = CompressionManager::compressData(type, source.data(), sourceSize, compressed.data(), static_cast<Int>(compressed.size()));
+		ASSERT_GT(compressedSize, 0);
+		EXPECT_EQ(CompressionManager::getCompressionType(compressed.data(), compressedSize), type);
+
+		std::vector<unsigned char> decompressed(source.size());
+		EXPECT_EQ(CompressionManager::decompressData(compressed.data(), compressedSize, decompressed.data(), sourceSize), sourceSize);
+		EXPECT_EQ(decompressed, source);
+	}
+}
+
+// Map and save files are shared between platforms, so the header must have the same bytes everywhere.
+TEST(CompressionManager, RefPackHeaderIsTheSameOnEveryPlatform)
+{
+	std::vector<unsigned char> source(4096);
+	std::vector<unsigned char> compressed(CompressionManager::getMaxCompressedSize(4096, COMPRESSION_REFPACK));
+	ASSERT_GT(CompressionManager::compressData(COMPRESSION_REFPACK, source.data(), 4096, compressed.data(), static_cast<Int>(compressed.size())), 13);
+
+	const unsigned char expected[] = {'E', 'A', 'R', 0, 0x00, 0x10, 0x00, 0x00, 0x10, 0xFB, 0x00, 0x10, 0x00};
+	EXPECT_EQ(std::vector<unsigned char>(compressed.begin(), compressed.begin() + sizeof(expected)), std::vector<unsigned char>(expected, expected + sizeof(expected)));
+}

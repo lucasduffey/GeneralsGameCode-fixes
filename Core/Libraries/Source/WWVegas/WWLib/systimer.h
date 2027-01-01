@@ -37,25 +37,15 @@
 #ifndef _SYSTIMER_H
 
 #include "always.h"
+#include "bittype.h"
 #ifdef _WIN32
 #include <windows.h>
 #include "mmsys.h"
 
+#endif
+
 #define TIMEGETTIME SystemTime.Get
 #define MS_TIMER_SECOND 1000
-#else
-#include <sys/time.h>
-
-inline unsigned long systimerGetMS()
-{
-	struct timeval tv;
-	gettimeofday(&tv, nullptr);
-	return (tv.tv_sec * 1000) + (tv.tv_usec / 1000);
-}
-
-#define TIMEGETTIME systimerGetMS
-#define MS_TIMER_SECOND 1000
-#endif
 
 /*
 ** Class that just wraps around timeGetTime()
@@ -73,9 +63,9 @@ class SysTimeClass
 		/*
 		** Get. Use everywhere you would use timeGetTime
 		*/
-		WWINLINE unsigned long Get();
-		WWINLINE unsigned long operator () () {return(Get());}
-		WWINLINE operator unsigned long() {return(Get());}
+		WWINLINE uint32 Get();
+		WWINLINE uint32 operator () () {return(Get());}
+		WWINLINE operator uint32() {return(Get());}
 
 		/*
 		** Use periodically (like every few days!) to make sure the timer doesn't wrap.
@@ -92,12 +82,12 @@ class SysTimeClass
 		/*
 		** Time we were first called.
 		*/
-		unsigned long StartTime;
+		uint32 StartTime;
 
 		/*
 		** Time to add after timer wraps.
 		*/
-		unsigned long WrapAdd;
+		uint32 WrapAdd;
 
 };
 
@@ -105,7 +95,7 @@ extern SysTimeClass SystemTime;
 
 
 // Wrapper around system timeGetTime() api call. Returns the current system time in ms.
-WWINLINE unsigned long SysTimeClass::Get()
+WWINLINE uint32 SysTimeClass::Get()
 {
 	/*
 	** This has to be static here since we don't know if we will get called in a global constructor of another object before our
@@ -118,7 +108,7 @@ WWINLINE unsigned long SysTimeClass::Get()
 		is_init = true;
 	}
 
-	unsigned long time = timeGetTime();
+	uint32 time = timeGetTime();
 	if (time > StartTime) {
 		return(time - StartTime);
 	}

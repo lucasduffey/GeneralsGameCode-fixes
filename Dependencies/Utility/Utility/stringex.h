@@ -20,6 +20,7 @@
 
 #include <string.h>
 #include <ctype.h>
+#include <wctype.h>
 
 
 // Declaration
@@ -35,8 +36,12 @@ size_t wcsnlen(const unichar *str, size_t maxlen);
 template<typename T> size_t strlcpy_t(T *dst, const T *src, size_t dstsize);
 template<typename T> size_t strlcat_t(T *dst, const T *src, size_t dstsize);
 
+#ifndef HAVE_STRLCPY
 size_t strlcpy(char *dst, const char *src, size_t dstsize);
+#endif
+#ifndef HAVE_STRLCAT
 size_t strlcat(char *dst, const char *src, size_t dstsize);
+#endif
 size_t wcslcpy(unichar *dst, const unichar *src, size_t dstsize);
 size_t wcslcat(unichar *dst, const unichar *src, size_t dstsize);
 

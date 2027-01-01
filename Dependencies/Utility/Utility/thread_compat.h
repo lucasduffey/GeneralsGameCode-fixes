@@ -20,10 +20,23 @@
 #pragma once
 #include <pthread.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/syscall.h>
+#endif
 
-inline int GetCurrentThreadId()
+// pthread_self does not fit, because it is an opaque pointer sized value.
+inline unsigned int GetCurrentThreadId()
 {
-  return pthread_self();
+#if defined(__APPLE__)
+  __uint64_t id = 0;
+  pthread_threadid_np(nullptr, &id);
+  return (unsigned int)id;
+#elif defined(__linux__)
+  static thread_local const unsigned int id = (unsigned int)syscall(SYS_gettid);
+  return id;
+#else
+#error "No implementation for GetCurrentThreadId"
+#endif
 }
 
 inline void Sleep(int ms)

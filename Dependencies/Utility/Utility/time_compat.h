@@ -28,7 +28,12 @@ static inline MMRESULT timeEndPeriod(int) { return TIMERR_NOERROR; }
 inline unsigned int timeGetTime()
 {
   struct timespec ts;
+#ifdef CLOCK_BOOTTIME
   clock_gettime(CLOCK_BOOTTIME, &ts);
+#else
+  // CLOCK_MONOTONIC of macOS includes the time that the system was asleep, like CLOCK_BOOTTIME of Linux.
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+#endif
   return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 inline unsigned int GetTickCount()

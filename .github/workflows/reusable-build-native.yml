@@ -1,0 +1,63 @@
+name: Build Native
+
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read - required for all builds.
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+        description: "Runner image (macOS or Ubuntu)"
+      config:
+        required: true
+        type: string
+        description: "CMake build type (Release or Debug)"
+
+jobs:
+  build:
+    name: ${{ inputs.os }} ${{ inputs.config }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 30
+    env:
+      BUILD_DIR: build/native
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install Dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install icu4c ninja
+          # Homebrew does not link ICU into the default search path, because macOS has its own copy without headers.
+          echo "ICU_ROOT=$(brew --prefix icu4c)" >> "$GITHUB_ENV"
+
+      - name: Install Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y libicu-dev ninja-build
+
+      # The games do not build natively yet, so this only builds the base libraries and their tests.
+      - name: Configure with CMake
+        run: |
+          cmake -S . -B "$BUILD_DIR" -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ inputs.config }} \
+            -DRTS_BUILD_OPTION_DEBUG=${{ inputs.config == 'Debug' && 'ON' || 'OFF' }} \
+            -DRTS_BUILD_GENERALS=OFF \
+            -DRTS_BUILD_CORE_TOOLS=OFF \
+            -DRTS_BUILD_ZEROHOUR_TOOLS=OFF \
+            -DRTS_BUILD_OPTION_TESTS=ON
+
+      - name: Build Base Libraries and Tests
+        run: |
+          cmake --build "$BUILD_DIR" --target \
+            core_libraries core_wwdebug core_wwstub core_wwmath core_compression core_wwlib core_googletest \
+            -- -k 0
+
+      - name: Run Tests
+        run: |
+          file "$BUILD_DIR/Tests/Google/Core/core_googletest"
+          "$BUILD_DIR/Tests/Google/Core/core_googletest"

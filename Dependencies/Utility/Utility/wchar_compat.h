@@ -18,6 +18,9 @@
 
 // This file contains WCHAR and related macros for compatibility with non-windows platforms.
 #pragma once
+#include <stddef.h>
+#include <wchar.h>
+#include <wctype.h>
 
 // WCHAR
 typedef wchar_t WCHAR;
@@ -26,6 +29,42 @@ typedef WCHAR* LPWSTR;
 
 #define _wcsicmp wcscasecmp
 #define wcsicmp wcscasecmp
+
+// Wide string functions for unichar, which is not wchar_t on these platforms.
+inline size_t wcslen(const unichar* str)
+{
+  const unichar* end = str;
+  while (*end)
+    ++end;
+  return end - str;
+}
+
+inline int wcscmp(const unichar* str1, const unichar* str2)
+{
+  while (*str1 && *str1 == *str2)
+  {
+    ++str1;
+    ++str2;
+  }
+  return (int)*str1 - (int)*str2;
+}
+
+inline int wcscasecmp(const unichar* str1, const unichar* str2)
+{
+  while (*str1 && towlower(*str1) == towlower(*str2))
+  {
+    ++str1;
+    ++str2;
+  }
+  return (int)towlower(*str1) - (int)towlower(*str2);
+}
+
+inline unichar* wcscpy(unichar* dst, const unichar* src)
+{
+  unichar* begin = dst;
+  while ((*dst++ = *src++) != 0) {}
+  return begin;
+}
 
 // MultiByteToWideChar
 #define CP_ACP 0

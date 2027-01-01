@@ -37,22 +37,30 @@
 
 typedef unsigned char	uint8;
 typedef unsigned short	uint16;
+#ifdef _WIN32
 typedef unsigned long	uint32;
+#else
+typedef uint32_t			uint32; // long has 64 bits on 64-bit Unix platforms
+#endif
 typedef unsigned int    uint;
 
 typedef signed char		sint8;
 typedef signed short		sint16;
+#ifdef _WIN32
 typedef signed long		sint32;
+#else
+typedef int32_t			sint32;
+#endif
 typedef signed int      sint;
 
 typedef float				float32;
 typedef double				float64;
 
-typedef unsigned long   DWORD;
+typedef uint32          DWORD;
 typedef unsigned short	WORD;
 typedef unsigned char   BYTE;
 typedef int             BOOL;
 typedef unsigned short	USHORT;
 typedef const char *		LPCSTR;
 typedef unsigned int    UINT;
-typedef unsigned long   ULONG;
+typedef uint32          ULONG;

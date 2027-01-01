@@ -53,6 +53,9 @@ endif()
 # Find/Add build dependencies and stubs shared by all projects
 if((WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows") AND ${CMAKE_SIZEOF_VOID_P} EQUAL 4)
     include(cmake/dx8.cmake)
+elseif(NOT WIN32)
+    # There is no Direct3D on other platforms.
+    add_library(d3d8lib INTERFACE)
 endif()
 
 if (IS_VS6_BUILD)
